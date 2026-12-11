@@ -993,6 +993,9 @@ def _build_fallback_media_analysis(kind: str, caption_text: str, ocr_text: str) 
 
 
 def _generate_media_analysis_with_llm(kind: str, page: int, seq_id: str, caption_text: str, ocr_text: str, image_abs_path: str) -> dict:
+    # R1-4：caption／OCR 是從論文抽出的外部文字，包成不可信資料區塊。
+    from app.llm_service.untrusted import UNTRUSTED_DATA_RULE, wrap_untrusted
+
     prompt = f"""
 你是學術論文圖表解說助手。請根據提供的資料，輸出給一般研究者可讀的繁中說明。
 
@@ -1000,8 +1003,10 @@ def _generate_media_analysis_with_llm(kind: str, page: int, seq_id: str, caption
 - 類型: {kind}
 - 頁碼: {page}
 - 區塊 ID: {seq_id}
-- caption: {caption_text[:700]}
-- OCR 文字: {ocr_text[:2200]}
+- caption:
+{wrap_untrusted("caption", caption_text[:700])}
+- OCR 文字:
+{wrap_untrusted("ocr_text", ocr_text[:2200])}
 
 請只輸出 JSON，格式必須為：
 {{
@@ -1014,6 +1019,7 @@ def _generate_media_analysis_with_llm(kind: str, page: int, seq_id: str, caption
 1) 不可捏造圖中不存在的數字。
 2) 若 OCR 品質不足，需明確說明不確定性。
 3) 內容必須使用繁體中文。
+4) {UNTRUSTED_DATA_RULE}
 """.strip()
 
     try:

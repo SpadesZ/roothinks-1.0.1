@@ -4,6 +4,8 @@
 # 主要責任: 依 Study evidence 回答閱讀問題，限制回答只使用當前專案/論文 context。
 # 上下游: matching task -> dispatcher -> LlmBus -> provider adapter；binding/usage 由 llm_match DB 與 usage store 支援。
 # 維護邊界: 不得記錄 API key 或完整 prompt；provider error、usage、cache 與 cancel_event 身分不可在層間遺失或靜默降級。
+#   論文內容、矩陣格、研究筆記、context chain 與選段引文一律以 wrap_untrusted() 包成資料區塊（R1-4），
+#   指示段落帶 UNTRUSTED_DATA_RULE；不得把檢索文字直接插進指令區。
 # 驗證: python -m pytest test/unit tests -q
 #路徑(app/llm_service/matching_tasks/task_7qachat.py) #版本 v2.0-ContextAware #更版時間 20260208-0215
 # [MVP+Prototype Handoff Header]
@@ -13,6 +15,7 @@
 import json
 import logging
 import app.llm_service.llm_bus as llm_bus
+from app.llm_service.untrusted import UNTRUSTED_DATA_RULE, wrap_untrusted
 # [Import] 引入 Loader 以獲取真實文獻內容
 from app.core_pro.study import study_loader
 
@@ -89,7 +92,8 @@ class TutorEngine:
         blocks = []
         for item in window:
             role = "contains the selection" if item["label"] == "E1" else "nearby"
-            blocks.append(f"{item['label']} (page {item['page']}, {role}):\n<<<\n{item['original']}\n>>>")
+            blocks.append(f"{item['label']} (page {item['page']}, {role}):\n"
+                          f"{wrap_untrusted(item['label'], item['original'])}")
         translation = next((w["translation"] for w in window if w["label"] == "E1" and w["translation"]), "")
         side = "machine translation (Chinese)" if selection.get("side") == "translation" else "original text"
         task = ("Critique the passage: identify assumptions, limitations, alternative explanations and the evidence "
@@ -100,13 +104,13 @@ MODE: {mode}
 You are an academic reading partner. A researcher selected a passage in a paper. {task}
 
 [Selected passage, from the {side}]
-"{selection.get('quote', '')}"
+{wrap_untrusted("selected_passage", selection.get('quote', ''))}
 
 [Evidence blocks: ORIGINAL text of the paper]
 {chr(10).join(blocks)}
 
 [Machine translation of E1, reference only, never quote it as evidence]
-{translation or "(none)"}
+{wrap_untrusted("machine_translation", translation)}
 
 [Researcher question]
 {query}
@@ -120,6 +124,7 @@ You are an academic reading partner. A researcher selected a passage in a paper.
    Do not translate, paraphrase, shorten or join sentences inside a quote. If you cannot quote, give an empty evidence list.
 3. Do not state facts that are not in the blocks. Your own reasoning belongs in "text" or "interpretation", never in "quote".
 4. Do not say that a result is verified, replicated, significant or peer reviewed unless a block says so.
+5. {UNTRUSTED_DATA_RULE} Quotes are still copied from the text inside the blocks, without the block markers.
 """
 
     def _normalize_focus_pids(self, payload):
@@ -237,16 +242,16 @@ The user is asking a question about specific papers.
 Current Focus Dimension: {dimension}
 
 [Matrix Cell Context]:
-{matrix_cell_context or "(none)"}
+{wrap_untrusted("matrix_cell_context", matrix_cell_context)}
 
 [User Study Notes]:
-{user_notes or "(none)"}
+{wrap_untrusted("user_study_notes", user_notes)}
 
 [Context Chain Hints]:
-{chain_hint or "(none)"}
+{wrap_untrusted("context_chain_hints", chain_hint)}
 
 [Grounding Knowledge / Context]:
-{knowledge}
+{wrap_untrusted("grounding_knowledge", knowledge)}
 
 [User Question]:
 {query}
@@ -257,6 +262,7 @@ Current Focus Dimension: {dimension}
 3. Use a helpful, encouraging, and academic tone (Traditional Chinese).
 4. If referring to a specific paper, cite its title explicitly.
 5. Keep the answer concise (under 500 words) unless detailed explanation is requested.
+6. {UNTRUSTED_DATA_RULE}
 """
 
 # 用於測試

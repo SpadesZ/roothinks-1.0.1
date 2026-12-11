@@ -4,10 +4,12 @@
 # 主要責任: 截取 context／attachment、要求 raw JSON schema並驗證 headers/rows。
 # 上下游: Task8Drafter -> TaskXTabulator -> dispatch_task(task_xtabulator)。
 # 安全邊界: 不執行附件內容；取消訊號必須原樣交給 dispatcher。
+# R1-4: context 與上傳檔內容以 wrap_untrusted() 包成不可信資料區塊，並附 UNTRUSTED_DATA_RULE。
 # 驗證: python -m pytest test/unit/test_llm_cancellation.py -q
 
 import json
 from app.llm_service.llm_dispatcher import dispatch_task
+from app.llm_service.untrusted import UNTRUSTED_DATA_RULE, wrap_untrusted
 
 class TaskXTabulator:
     """
@@ -28,14 +30,16 @@ class TaskXTabulator:
             
             # 將上傳的 Excel Base64 / CSV 純文字數據直接提供給 LLM 作為製表來源
             if file_content and not str(file_content).startswith("data:image"):
-                file_info += f"DATA CONTENT (Parse the following values):\n{file_content[:10000]}\n"
+                file_info += f"DATA CONTENT (Parse the following values):\n{wrap_untrusted('uploaded_data', file_content[:10000])}\n"
             else:
                 file_info += "(Image file attached. Please extract tabular data from the image via OCR vision.)"
 
         system_prompt = f"""
         Act as a Data Structuring Specialist.
         User Request: "{user_prompt}"
-        Source Text: "{context_text[:3000]}"
+        Source Text:
+        {wrap_untrusted("source_text", context_text[:3000])}
+        {UNTRUSTED_DATA_RULE}
         {file_info}
         
         Mission:

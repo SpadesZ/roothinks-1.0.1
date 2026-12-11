@@ -30,6 +30,7 @@ import os
 import re
 import logging
 import app.llm_service.llm_bus as llm_bus
+from app.llm_service.untrusted import UNTRUSTED_DATA_RULE, wrap_untrusted
 from app.core_pro.storage_layout import resolve_literature_paper_dir
 from app.core_pro.literature.literature_processing_ops import retag_section_titles
 
@@ -153,11 +154,13 @@ class Interpreter:
                 if b.get('content'):
                     raw_text += b['content'] + "\n"
 
+        # R1-4：論文全文是外部文字，包成不可信資料區塊。
         prompt = f"""
         Summarize the following academic paper into structured JSON.
+        {UNTRUSTED_DATA_RULE}
         
         Text:
-        {raw_text[:12000]}... (Truncated)
+        {wrap_untrusted("paper_text", raw_text[:12000] + "... (Truncated)")}
         
         Output Strict JSON:
         {{

@@ -10,6 +10,7 @@
 #     arXiv 一定查不到。任何「因為模型很有把握所以保留」的例外都不准加。
 #   - 對外顯示連結只走 doi.org / PubMed / arXiv / Google Scholar 四種；
 #     查不到 canonical 來源時退回 Scholar 查詢連結，不得直接貼出版社 landing page。
+# R1-4: 搜尋回顧全文與對方代理的搜尋結果以 wrap_untrusted() 包成不可信資料區塊。
 # 驗證: python -m pytest test/unit/test_literature_chat_pipeline.py -q
 #路徑(./app/llm_service/matching_tasks/task_3bc_scout.py) #版本 v0.1 #更版時間 20260817-1200
 import json
@@ -22,6 +23,7 @@ from typing import Any, Callable, Dict, List, Tuple
 from urllib.parse import quote_plus
 
 from app.llm_service.llm_dispatcher import dispatch_task
+from app.llm_service.untrusted import UNTRUSTED_DATA_RULE, wrap_untrusted
 from app.llm_service.matching_tasks.task_3search import ContextSearcher
 
 logger = logging.getLogger("app.llm_service.matching_tasks.task_3bc_scout")
@@ -203,8 +205,9 @@ def _normalize_scout_item(raw: Any) -> Dict[str, Any]:
 def _build_extract_prompt(survey_text: str, limit: int) -> str:
     return (
         "把下面這份文獻檢索回顧整理成結構化清單。\n\n"
-        f"=== 回顧全文 ===\n{survey_text}\n=== 全文結束 ===\n\n"
+        f"=== 回顧全文 ===\n{wrap_untrusted('search_survey', survey_text)}\n=== 全文結束 ===\n\n"
         "規則：\n"
+        f"0. {UNTRUSTED_DATA_RULE}\n"
         "1. **只能抽取回顧中實際提到的論文**，不得補充任何回顧沒寫到的文獻。\n"
         f"2. 最多 {limit} 篇。\n"
         "3. 回顧沒有明講的 DOI 一律填空字串，年份不確定填 null。**不要猜**。\n"
@@ -292,7 +295,8 @@ def _build_review_prompt(query: str, peer_items: List[Dict[str, Any]]) -> str:
     return (
         "你是文獻查核員。以下是另一個搜尋代理提出的論文清單，請逐筆判斷是否可疑。\n\n"
         f"研究主題：{query}\n"
-        f"待查核清單：{json.dumps(compact, ensure_ascii=False)}\n\n"
+        f"待查核清單：\n{wrap_untrusted('peer_search_results', json.dumps(compact, ensure_ascii=False))}\n"
+        f"{UNTRUSTED_DATA_RULE}\n\n"
         "判定為 suspect 的情形：\n"
         "- 標題、作者、年份、期刊的組合不合理，像是拼湊出來的\n"
         "- 與研究主題明顯無關\n"
