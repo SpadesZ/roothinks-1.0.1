@@ -126,7 +126,7 @@ def test_bearer_requires_explicit_system_permission(admin_app, acl, status):
 def test_study_pid_smuggling_never_reaches_model(admin_app, monkeypatch, body, path, status):
     from app.core_pro.study import study_routes
     calls = []
-    monkeypatch.setattr(study_routes.tutor_engine, "process_query", lambda *a: calls.append(a) or "private")
+    monkeypatch.setattr(study_routes.tutor_engine, "process_query", lambda *a, **k: calls.append(a) or "private")
     response = _client(admin_app, "editor").post(path, json=body)
     assert response.status_code == status
     assert calls == []

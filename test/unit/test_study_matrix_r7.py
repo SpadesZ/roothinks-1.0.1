@@ -267,7 +267,7 @@ def test_partial_failure_marks_only_that_column_and_calls_model_once_per_paper()
 
 def test_legacy_comparator_result_is_not_presented_as_evidence(tmp_path):
     engine = MatrixEngine(str(tmp_path))
-    engine.comparator = SimpleNamespace(compare_pair=lambda a, b, c: {"analysis": "supported result"})
+    engine.comparator = SimpleNamespace(compare_pair=lambda a, b, c, **k: {"analysis": "supported result"})
     result = engine.generate_matrix(PID, [{"paper_id": "a", "content": "A text"}, {"paper_id": "b", "content": "B text"}])
     assert result["status"] == "completed"
     cells = result["comparisons"][0]["cells"]
@@ -356,7 +356,7 @@ def test_route_without_dimensions_keeps_legacy_string_criteria(matrix_app, monke
     app, routes, _ = matrix_app
     seen = []
     monkeypatch.setattr(routes.matrix_engine, "generate_matrix",
-                        lambda pid, papers, criteria: seen.append((criteria, [p["paper_id"] for p in papers]))
+                        lambda pid, papers, criteria, **k: seen.append((criteria, [p["paper_id"] for p in papers]))
                         or {"comparisons": [{"analysis": "ok"}]})
     resp = app.test_client().post("/api/study/compare", json={"pid": PID, "paper_ids": ["pb", "base"], "criteria": "Methodology"})
     assert resp.status_code == 200

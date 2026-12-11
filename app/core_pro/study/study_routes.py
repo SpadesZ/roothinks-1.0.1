@@ -5,7 +5,9 @@
 # 上下游: Study routes/static JS 呼叫本層，讀取 Literature 素材並把筆記、對話或矩陣保存到 data/<pid>/study。
 # 維護邊界: 所有讀寫保留 PID、user 與 section scope；草稿/版本/快取不得跨使用者、跨章或以舊非同步回應覆蓋新狀態。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(app/core_pro/study/study_routes.py) #版本 v2.7-MediaGalleryVnsGuard #更版時間 20260430-1930
+#路徑(app/core_pro/study/study_routes.py) #版本 v2.8-StudyCancel #更版時間 20261211
+# v2.8（R2-5，審查 F5）：tutor 對話、選段解釋／批判、多篇比較都把 study_cancel 的 cancel_event 傳到 provider；
+#   POST /api/study/cancel 停止同一登入者、同一專案的進行中請求；被取消的請求回 409 cancelled、不寫對話或比較紀錄。
 # [MVP+Prototype Handoff Header]
 # 本檔案目前定位為 MVP/Prototype 實作；非最終產品級設計。
 # 對應規劃檔：CHANGE_PLAN_STUDY_FLOWB_2026-04-20.md
@@ -35,7 +37,7 @@ from app.security import (
     write_json_locked,
 )
 from app.core_pro.storage_layout import list_literature_papers, resolve_literature_paper_dir
-from app.core_pro.study import study_anchors, study_evidence_notes
+from app.core_pro.study import study_anchors, study_cancel, study_evidence_notes
 
 # [Upgrade] 引入新版 AI 引擎 (v2.0)
 from app.core_pro.study.study_matrix import MatrixEngine, matrix_outcome, normalize_dimensions
@@ -1541,7 +1543,12 @@ def run_matrix_comparison():
 
         # 舊呼叫（沒送 dimensions）照舊傳字串；新呼叫傳 {label, dimensions}。每篇對照論文仍只呼叫模型一次。
         criteria_arg = {"label": criteria, "dimensions": [d["label"] for d in dimensions]} if custom_dims else criteria
-        matrix_result = matrix_engine.generate_matrix(pid, papers_payload, criteria_arg)
+        with study_cancel.track(pid, data.get('request_id')) as cancel_event:
+            matrix_result = matrix_engine.generate_matrix(pid, papers_payload, criteria_arg, cancel_event=cancel_event)
+        timed_out = isinstance(matrix_result, dict) and bool((matrix_result.get('system_check') or {}).get('timed_out'))
+        if cancel_event.is_set() and not timed_out:
+            return jsonify({"ok": False, "cancelled": True, "saved": False,
+                            "error": "已停止比較；沒有保存結果，原有結果保留。"}), 409
         elapsed = round(time.time() - start_time, 2)
         
         if not isinstance(matrix_result, dict):
@@ -2079,6 +2086,19 @@ def rename_conversation(conv_id):
 # 3B. AI 家教問答 (Enhanced with Conversation Support)
 # -----------------------------------------------------------------------------
 
+@study_bp.route('/api/study/cancel', methods=['POST'])
+def cancel_study_request():
+    """停止進行中的 tutor 對話或多篇比較。Payload: {pid, request_id}；只認同一登入者、同一專案登記的請求。"""
+    data = request.get_json(silent=True) or {}
+    pid = _normalize_study_pid(data.get('pid'))
+    if not data.get('pid') or not pid:
+        return jsonify({"ok": False, "msg": "Invalid PID"}), 404
+    if not study_cancel.valid_request_id(data.get('request_id')):
+        return jsonify({"ok": False, "msg": "Invalid request_id"}), 400
+    found = study_cancel.cancel(pid, data.get('request_id'))
+    return jsonify({"ok": True, "cancelled": found})
+
+
 @study_bp.route('/api/study/chat', methods=['POST'])
 def chat_with_tutor():
     """
@@ -2165,13 +2185,26 @@ def chat_with_tutor():
             except Exception as chain_err:
                 logger.warning(f"[study.chat] context_chain hybrid query failed: {chain_err}")
 
-        # AI 處理
-        answer = tutor_engine.process_query(query, context_payload)
-        
+        # AI 處理（R2-5：cancel_event 一路傳到 adapter；使用者按停止就關掉進行中的 provider 請求）
+        with study_cancel.track(pid, data.get('request_id')) as cancel_event:
+            try:
+                answer = tutor_engine.process_query(query, context_payload, cancel_event=cancel_event)
+            except Exception:
+                if cancel_event.is_set():
+                    return _cancelled_reply()
+                raise
+            if cancel_event.is_set():
+                return _cancelled_reply()
+
         return _reply_and_save(pid, conv_id, query, answer)
 
     except Exception as e:
         return _internal_error("chat_with_tutor", e)
+
+
+def _cancelled_reply():
+    """使用者取消：不保存對話，前端保留原問題。"""
+    return jsonify({"ok": False, "cancelled": True, "saved": False, "msg": "已停止；這次問答沒有保存。"}), 409
 
 
 def _reply_and_save(pid, conv_id, query, answer, structured=None):
@@ -2237,7 +2270,15 @@ def _anchored_tutor_reply(pid, query, mode, data, conv_id):
         return jsonify({"ok": False, "anchor": anchor,
                         "msg": "選取的文字在目前原文中找不到或出現多次；請重新選取（沒有呼叫模型）"}), 409
     window = study_anchors.evidence_window(pages, anchor)
-    raw = tutor_engine.process_anchored_query(query, mode, window, anchor)
+    with study_cancel.track(pid, data.get('request_id')) as cancel_event:
+        try:
+            raw = tutor_engine.process_anchored_query(query, mode, window, anchor, cancel_event=cancel_event)
+        except Exception:
+            if cancel_event.is_set():
+                return _cancelled_reply()
+            raise
+        if cancel_event.is_set():
+            return _cancelled_reply()
     structured = study_anchors.verify_structured(raw, window, anchor, meta)
     structured["mode"] = mode
     if anchor["side"] == "translation":

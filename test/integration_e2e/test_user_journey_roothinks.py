@@ -313,7 +313,7 @@ def test_roothinks_full_user_journey_e2e(app_bundle, monkeypatch):
     monkeypatch.setattr(literature_routes, "_get_flowb_executor", lambda: ImmediateExecutor())
     monkeypatch.setenv("LITERATURE_USE_DIRECT_THREAD", "0")
 
-    def fake_generate_matrix(pid, papers_data, criteria):
+    def fake_generate_matrix(pid, papers_data, criteria, cancel_event=None):
         baseline = papers_data[0]
         target = papers_data[1]
         return {
@@ -332,7 +332,7 @@ def test_roothinks_full_user_journey_e2e(app_bundle, monkeypatch):
     monkeypatch.setattr(
         study_routes.tutor_engine,
         "process_query",
-        lambda query, context_payload: "這是測試家教回覆。",
+        lambda query, context_payload, cancel_event=None: "這是測試家教回覆。",
     )
 
     monkeypatch.setattr(

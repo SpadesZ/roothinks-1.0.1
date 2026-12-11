@@ -82,7 +82,7 @@ def test_chat_save_failure_returns_recoverable_result(study_app, monkeypatch):
     original = {"conv_id": "c1", "pid": "P-p", "title": "Original", "messages": []}
     (conv_dir / "c1.json").write_text(json.dumps(original), encoding="utf-8")
     monkeypatch.setattr(routes, "_get_conversations_dir", lambda pid: str(conv_dir))
-    monkeypatch.setattr(routes.tutor_engine, "process_query", lambda *a: "Generated answer")
+    monkeypatch.setattr(routes.tutor_engine, "process_query", lambda *a, **k: "Generated answer")
     def fail_replace(*args):
         raise OSError("synthetic disk full")
     monkeypatch.setattr("app.security.os.replace", fail_replace)
@@ -108,7 +108,7 @@ def test_matrix_outcome_and_storage_are_separate(study_app, monkeypatch, mode, s
         comparisons = [{"error": "offline"}]
     if mode == "partial":
         comparisons.append({"error": "offline"})
-    monkeypatch.setattr(routes.matrix_engine, "generate_matrix", lambda *a: {"comparisons": comparisons})
+    monkeypatch.setattr(routes.matrix_engine, "generate_matrix", lambda *a, **k: {"comparisons": comparisons})
     if mode == "disk_failed":
         def fail(*a):
             raise OSError("synthetic disk full")

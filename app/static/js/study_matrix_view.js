@@ -11,6 +11,7 @@
 // 維護邊界: 引文只表示「原文中找得到」，不表示支持描述，畫面不得用「驗證」描述；缺資料不得排名，未報告格不顯示差異描述；
 //           AI 協助比較、研究者判斷；不確定不阻擋任何寫作或匯出動作。localStorage 只存個人偏好（維度勾選）。
 // 驗證: node --check app/static/js/study_matrix_view.js；test/integration_e2e/study_matrix_r7_browser.cjs
+// 版本: v1.1（20261211，R2-5）：比較請求帶 request_id，離開頁面時呼叫 /api/study/cancel；伺服器回 cancelled 時不覆蓋原有矩陣。
 (function () {
     'use strict';
 
@@ -545,14 +546,31 @@
             }
             const dims = this.dims.length ? this.dims.slice() : DEFAULT_DIMENSIONS.slice();
             core.setLoading(true, `AI 正在比較 ${ids.length} 篇文獻（${dims.length} 個維度）...`);
+            // R2-5：帶 request_id；離開頁面時呼叫 /api/study/cancel，伺服器關掉進行中的 provider 請求。
+            const rawId = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID()
+                : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            const requestId = ('mx-' + rawId).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+            const cancelOnLeave = () => {
+                try {
+                    fetch('/api/study/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ pid, request_id: requestId }), keepalive: true }).catch(() => {});
+                } catch (err) { /* 伺服器仍有整體逾時保護 */ }
+            };
+            window.addEventListener('pagehide', cancelOnLeave);
             fetch('/api/study/compare', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ pid, paper_ids: ids, baseline_id: baselineId, dimensions: dims, criteria: this._criteriaLabel() }),
+                body: JSON.stringify({ pid, paper_ids: ids, baseline_id: baselineId, dimensions: dims,
+                                       criteria: this._criteriaLabel(), request_id: requestId }),
             })
                 .then(r => r.json())
                 .then(res => {
+                    window.removeEventListener('pagehide', cancelOnLeave);
                     core.setLoading(false);
+                    if (res.cancelled) {
+                        core.showToast(res.error || '已停止比較；原有結果保留。', 'warning');
+                        return;
+                    }
                     if (res.data && Array.isArray(res.data.comparisons)) {
                         if (!res.ok) core.showToast(res.error || '部分比較未完成；請核對標示「失敗」的欄位。', 'error');
                         if (Array.isArray(res.skipped_papers) && res.skipped_papers.length) {
@@ -569,6 +587,7 @@
                     }
                 })
                 .catch(err => {
+                    window.removeEventListener('pagehide', cancelOnLeave);
                     core.setLoading(false);
                     alert('網絡錯誤: ' + err);
                 });
