@@ -2,7 +2,8 @@
 # 驗證: python -m pytest test/unit tests -q
 # 檔案路徑: app/llm_service/llm_usage.py
 # 產生時間: 2026-07-28 +08:00
-# 版本: v1.0
+# 版本: v1.1（每次 provider attempt 都記帳）
+# 更新時間: 2026-12-11 +08:00
 # 模組定位:
 #   LLM token 用量的記錄與查詢。
 # 背景:
@@ -14,6 +15,12 @@
 #   1. 提供 usage_context()：讓呼叫端標記「接下來的 LLM 呼叫屬於哪個 pid/paper」。
 #   2. record()：把一次呼叫的用量寫進 SQLite。
 #   3. summarize_paper()：彙總單篇的用量與費用。
+#   4. (v1.1) 每一次 provider attempt 都寫一筆：outcome 為 success / provider_error /
+#      timeout / cancelled（含 provider 已回傳後才被取消的 billed 呼叫），並帶
+#      latency_ms、attempt、run_id、trial_id、exp_group。沒拿到 usage 的 attempt
+#      也寫一筆（token 記 0、usage_unknown=1），讓「失敗也可能計費」看得見。
+#   5. (v1.1) collect_provider_attempts()/report_provider_attempt()：adapter 逐次回報
+#      attempt，dispatcher 收齊後落帳；experiment_context() 給 EXP-PTSC 實驗標記。
 # 呼叫來源:
 #   app/llm_service/llm_dispatcher.py（記錄）、
 #   app/core_pro/literature/*（設定 context 與查詢）。
@@ -28,6 +35,10 @@
 #     那時要改成把 pid/paper_id 顯式傳進 dispatch_task。
 #   - 資料表與 llm_connections 同一個 DB（data/sys/llm_match.db），
 #     因為它記的是「LLM 呼叫」而不是「專案資料」。
+#   - usage_unknown=1 的列**不是零成本成功**：彙總時不得把它算進 calls/tokens/cost，
+#     而是另列 usage_unknown_calls 並讓 cost_complete=False（見 _accumulate）。
+#   - 新欄位一律走 _ADDITIVE_COLUMNS 的 ALTER TABLE ADD COLUMN，舊列取預設值
+#     （outcome='success'、attempt=1、usage_unknown=0），與 v1.0 只記成功且有 usage 的語義一致。
 
 import contextvars
 import logging
@@ -36,7 +47,7 @@ import sqlite3
 import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from app.llm_service.llm_pricing import estimate_cost_usd
 
@@ -46,6 +57,33 @@ LOGGER = logging.getLogger("LLMUsage")
 # 照樣記錄但不掛在特定 paper 上。
 _ctx_pid: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("llm_usage_pid", default=None)
 _ctx_paper: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("llm_usage_paper", default=None)
+# 實驗歸屬（EXP-PTSC-T1-001 等）：哪一次 run、哪個 trial、哪個實驗組。
+# 與 pid/paper_id 分開：一般產品流程永遠是 None，不影響既有彙總。
+_ctx_run: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("llm_usage_run", default=None)
+_ctx_trial: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("llm_usage_trial", default=None)
+_ctx_group: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("llm_usage_group", default=None)
+# 目前這一次 provider 請求的 attempt 收集器（None = 沒有人在收，adapter 回報直接丟棄）。
+_ctx_attempt_sink: contextvars.ContextVar[Optional[List[Dict[str, Any]]]] = contextvars.ContextVar(
+    "llm_attempt_sink", default=None
+)
+
+OUTCOME_SUCCESS = "success"
+OUTCOME_PROVIDER_ERROR = "provider_error"
+OUTCOME_TIMEOUT = "timeout"
+OUTCOME_CANCELLED = "cancelled"
+OUTCOMES = (OUTCOME_SUCCESS, OUTCOME_PROVIDER_ERROR, OUTCOME_TIMEOUT, OUTCOME_CANCELLED)
+
+# ALTER TABLE ADD COLUMN 的順序即 migration 順序；只加不改，舊列取預設值。
+_ADDITIVE_COLUMNS = (
+    ("cached_input_tokens", "INTEGER NOT NULL DEFAULT 0"),
+    ("outcome", "TEXT NOT NULL DEFAULT 'success'"),
+    ("latency_ms", "INTEGER"),
+    ("attempt", "INTEGER NOT NULL DEFAULT 1"),
+    ("run_id", "TEXT"),
+    ("trial_id", "TEXT"),
+    ("exp_group", "TEXT"),
+    ("usage_unknown", "INTEGER NOT NULL DEFAULT 0"),
+)
 
 _init_lock = threading.Lock()
 _initialized = False
@@ -73,23 +111,30 @@ def _ensure_table(conn: sqlite3.Connection) -> None:
             total_tokens INTEGER NOT NULL DEFAULT 0,
             cost_usd     REAL,
             price_note   TEXT,
-            cache_hit    INTEGER NOT NULL DEFAULT 0
+            cache_hit    INTEGER NOT NULL DEFAULT 0,
+            outcome      TEXT    NOT NULL DEFAULT 'success',
+            latency_ms   INTEGER,
+            attempt      INTEGER NOT NULL DEFAULT 1,
+            run_id       TEXT,
+            trial_id     TEXT,
+            exp_group    TEXT,
+            usage_unknown INTEGER NOT NULL DEFAULT 0
         )
     """)
     columns = {row[1] for row in conn.execute("PRAGMA table_info(llm_usage_log)")}
-    if "cached_input_tokens" not in columns:
-        # ponytail: v1 目前只需一個 additive migration；欄位再增加時改用 schema version。
+    for name, ddl in _ADDITIVE_COLUMNS:
+        if name in columns:
+            continue
         try:
-            conn.execute(
-                "ALTER TABLE llm_usage_log ADD COLUMN "
-                "cached_input_tokens INTEGER NOT NULL DEFAULT 0"
-            )
+            conn.execute(f"ALTER TABLE llm_usage_log ADD COLUMN {name} {ddl}")
         except sqlite3.OperationalError as exc:
             # 多個 app worker 可能同時首次記帳；另一個 worker 已加欄位就算成功。
             if "duplicate column name" not in str(exc).lower():
                 raise
     conn.execute("CREATE INDEX IF NOT EXISTS ix_usage_pid_paper "
                  "ON llm_usage_log (pid, paper_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_usage_run_trial "
+                 "ON llm_usage_log (run_id, trial_id)")
 
 
 def init_storage() -> None:
@@ -147,6 +192,107 @@ def clear_context() -> None:
     """清除歸屬。worker 收尾時必須呼叫（放在 finally）。"""
     _ctx_pid.set(None)
     _ctx_paper.set(None)
+    _ctx_run.set(None)
+    _ctx_trial.set(None)
+    _ctx_group.set(None)
+
+
+@contextmanager
+def experiment_context(run_id: Optional[str], trial_id: Optional[str] = None,
+                       exp_group: Optional[str] = None):
+    """標記接下來的 LLM 呼叫屬於哪個實驗 run / trial / 組別（E、A、B、B+、B+Delayed…）。
+
+    與 usage_context 獨立、可巢狀；離開時還原。只影響落帳欄位，不改任何呼叫行為。
+    """
+    t1 = _ctx_run.set(run_id or None)
+    t2 = _ctx_trial.set(trial_id or None)
+    t3 = _ctx_group.set(exp_group or None)
+    try:
+        yield
+    finally:
+        _ctx_run.reset(t1)
+        _ctx_trial.reset(t2)
+        _ctx_group.reset(t3)
+
+
+def current_experiment_context() -> Dict[str, Optional[str]]:
+    return {"run_id": _ctx_run.get(), "trial_id": _ctx_trial.get(), "exp_group": _ctx_group.get()}
+
+
+# --- provider attempt 回報 --------------------------------------------------
+
+@contextmanager
+def collect_provider_attempts():
+    """收集這段期間 adapter 回報的每一次 provider attempt（dispatcher 用）。
+
+    yield 一個 list；adapter 透過 report_provider_attempt() 往裡面 append。
+    巢狀時內層覆蓋外層，離開還原——同一個請求的 attempt 不會漏進別的請求。
+    """
+    sink: List[Dict[str, Any]] = []
+    token = _ctx_attempt_sink.set(sink)
+    try:
+        yield sink
+    finally:
+        _ctx_attempt_sink.reset(token)
+
+
+def report_provider_attempt(
+    outcome: str,
+    *,
+    latency_ms: Optional[float] = None,
+    usage: Any = None,
+) -> None:
+    """adapter 每**實際送出一次** provider request 就回報一次（含失敗、逾時、取消）。
+
+    沒有收集器時（adapter 被直接呼叫，例如連線測試）什麼都不做。
+    只收 outcome、延遲與 usage，**不收錯誤訊息**——錯誤字串可能夾帶 prompt 片段或 URL。
+    """
+    sink = _ctx_attempt_sink.get()
+    if sink is None:
+        return
+    if outcome not in OUTCOMES:
+        outcome = OUTCOME_PROVIDER_ERROR
+    sink.append({
+        "outcome": outcome,
+        "latency_ms": None if latency_ms is None else max(0, int(round(latency_ms))),
+        "usage": usage if isinstance(usage, dict) else None,
+    })
+
+
+def report_attempt_failure(exc: BaseException, started_monotonic: float, usage: Any = None) -> None:
+    """adapter 用：某次 provider request 以例外結束（含取消、逾時）。"""
+    import time as _time
+
+    report_provider_attempt(
+        outcome_for_exception(exc),
+        latency_ms=(_time.monotonic() - started_monotonic) * 1000.0,
+        usage=usage,
+    )
+
+
+def report_attempt_result(ok: bool, started_monotonic: float, usage: Any = None) -> None:
+    """adapter 用：某次 provider request 有回應（ok=False 代表 provider 回了錯誤／阻擋）。"""
+    import time as _time
+
+    report_provider_attempt(
+        OUTCOME_SUCCESS if ok else OUTCOME_PROVIDER_ERROR,
+        latency_ms=(_time.monotonic() - started_monotonic) * 1000.0,
+        usage=usage,
+    )
+
+
+def outcome_for_exception(exc: BaseException) -> str:
+    """把 adapter 內部例外歸類成落帳用的 outcome。"""
+    from app.llm_service.llm_cancellation import LLMRequestCancelled
+
+    if isinstance(exc, LLMRequestCancelled):
+        return OUTCOME_CANCELLED
+    if isinstance(exc, TimeoutError):
+        return OUTCOME_TIMEOUT
+    name = type(exc).__name__.lower()
+    if "timeout" in name:
+        return OUTCOME_TIMEOUT
+    return OUTCOME_PROVIDER_ERROR
 
 
 def run_in_context(pid: Optional[str], paper_id: Optional[str], fn, *args, **kwargs):
@@ -225,17 +371,34 @@ def record(
     model_name: str,
     usage: Any,
     cache_hit: bool = False,
+    *,
+    outcome: str = OUTCOME_SUCCESS,
+    latency_ms: Optional[int] = None,
+    attempt: int = 1,
+    usage_unknown: Optional[bool] = None,
 ) -> None:
-    """記錄一次 LLM 呼叫的用量。任何失敗都只寫 log，不往外拋。"""
-    try:
-        norm = normalize_usage(usage)
-        if norm["total"] <= 0 and not cache_hit:
-            # 沒拿到用量就別寫一筆全 0 的假資料進去，那會讓總計失真。
-            return
+    """記錄一次 provider attempt。任何失敗都只寫 log，不往外拋。
 
-        cost, note = estimate_cost_usd(vendor, model_name, norm["input"],
-                                       norm["output"], norm.get("cached", 0))
+    v1.1：不再略過「沒拿到 usage」的呼叫。那正是失敗／逾時／取消最常見的樣子，
+    略過就等於把中止耗費當成零。改成寫一筆 token=0、usage_unknown=1、cost=NULL，
+    由彙總端把它與「已知用量」分開計，總計因此不會失真。
+    """
+    try:
+        if outcome not in OUTCOMES:
+            outcome = OUTCOME_PROVIDER_ERROR
+        norm = normalize_usage(usage)
+        if usage_unknown is None:
+            usage_unknown = norm["total"] <= 0 and not cache_hit
+        usage_unknown = bool(usage_unknown)
+
+        if usage_unknown:
+            # 不估價：0 token 的估價會是 0.0，看起來像「免費」。維持 NULL 並標明原因。
+            cost, note = None, "usage_unknown"
+        else:
+            cost, note = estimate_cost_usd(vendor, model_name, norm["input"],
+                                           norm["output"], norm.get("cached", 0))
         ctx = current_context()
+        exp = current_experiment_context()
 
         init_storage()
         if not _initialized:
@@ -245,14 +408,20 @@ def record(
             conn.execute(
                 "INSERT INTO llm_usage_log (created_at, pid, paper_id, task_id, vendor,"
                 " model_name, input_tokens, output_tokens, cached_input_tokens,"
-                " total_tokens, cost_usd, price_note, cache_hit)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                " total_tokens, cost_usd, price_note, cache_hit, outcome, latency_ms,"
+                " attempt, run_id, trial_id, exp_group, usage_unknown)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     datetime.now(timezone.utc).isoformat(),
                     ctx["pid"], ctx["paper_id"], str(task_id or ""),
                     str(vendor or ""), str(model_name or ""),
                     norm["input"], norm["output"], norm.get("cached", 0),
                     norm["total"], cost, note, 1 if cache_hit else 0,
+                    outcome,
+                    None if latency_ms is None else max(0, int(latency_ms)),
+                    max(1, int(attempt or 1)),
+                    exp["run_id"], exp["trial_id"], exp["exp_group"],
+                    1 if usage_unknown else 0,
                 ),
             )
             conn.commit()
@@ -260,6 +429,52 @@ def record(
             conn.close()
     except Exception:
         LOGGER.exception("[usage] 記錄失敗（已忽略，不影響主流程）")
+
+
+def _new_summary() -> Dict[str, Any]:
+    return {
+        "input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0,
+        "total_tokens": 0, "cost_usd": 0.0, "calls": 0,
+        "has_unpriced": False, "unpriced_tokens": 0, "models": [],
+        # v1.1：失敗／取消與未知用量另列，不混進 calls 與金額。
+        "usage_unknown_calls": 0,
+        "cancelled_billed_tokens": 0,
+        "outcomes": {k: 0 for k in OUTCOMES},
+        "cost_complete": True,
+    }
+
+
+def _accumulate(acc: Dict[str, Any], i, o, c, t, cost, outcome, usage_unknown) -> None:
+    """單列併入彙總。usage_unknown 列只計次數，不算進 calls/tokens/cost。"""
+    outcome = outcome if outcome in OUTCOMES else OUTCOME_SUCCESS
+    acc["outcomes"][outcome] = acc["outcomes"].get(outcome, 0) + 1
+    if usage_unknown:
+        acc["usage_unknown_calls"] += 1
+        acc["cost_complete"] = False
+        return
+    acc["input_tokens"] += int(i or 0)
+    acc["output_tokens"] += int(o or 0)
+    acc["cached_input_tokens"] += int(c or 0)
+    acc["total_tokens"] += int(t or 0)
+    acc["calls"] += 1
+    if outcome == OUTCOME_CANCELLED:
+        acc["cancelled_billed_tokens"] += int(t or 0)
+    if cost is None:
+        # unpriced_tokens：未計價的**量**。只給 has_unpriced 這個布林值的話，
+        # UI 只能一律標「≥」，於是 9千 tokens 的未知會讓 55 萬 tokens 的
+        # 金額整個顯示成不確定——比例上是誤導。有了量才能讓使用者判斷
+        # 那筆未知到底重不重要。
+        acc["has_unpriced"] = True
+        acc["unpriced_tokens"] += int(t or 0)
+        acc["cost_complete"] = False
+    else:
+        acc["cost_usd"] += float(cost)
+
+
+_SUMMARY_COLUMNS = (
+    "input_tokens, output_tokens, cached_input_tokens, total_tokens, cost_usd,"
+    " vendor, model_name, outcome, usage_unknown"
+)
 
 
 def summarize_project(pid: str) -> Dict[str, Dict[str, Any]]:
@@ -277,8 +492,7 @@ def summarize_project(pid: str) -> Dict[str, Dict[str, Any]]:
         conn = sqlite3.connect(get_db_path(), timeout=10)
         try:
             rows = conn.execute(
-                "SELECT paper_id, input_tokens, output_tokens, cached_input_tokens,"
-                " total_tokens, cost_usd, vendor, model_name FROM llm_usage_log"
+                f"SELECT paper_id, {_SUMMARY_COLUMNS} FROM llm_usage_log"
                 " WHERE pid = ? AND paper_id IS NOT NULL",
                 (str(pid),),
             ).fetchall()
@@ -289,27 +503,10 @@ def summarize_project(pid: str) -> Dict[str, Dict[str, Any]]:
         return out
 
     models: Dict[str, set] = {}
-    for paper_id, i, o, c, t, cost, vendor, model in rows:
+    for paper_id, i, o, c, t, cost, vendor, model, outcome, unknown in rows:
         key = str(paper_id)
-        acc = out.setdefault(key, {
-            "input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0,
-            "total_tokens": 0, "cost_usd": 0.0, "calls": 0,
-            "has_unpriced": False, "unpriced_tokens": 0, "models": [],
-        })
-        acc["input_tokens"] += int(i or 0)
-        acc["output_tokens"] += int(o or 0)
-        acc["cached_input_tokens"] += int(c or 0)
-        acc["total_tokens"] += int(t or 0)
-        acc["calls"] += 1
-        if cost is None:
-            # unpriced_tokens：未計價的**量**。只給 has_unpriced 這個布林值的話，
-            # UI 只能一律標「≥」，於是 9千 tokens 的未知會讓 55 萬 tokens 的
-            # 金額整個顯示成不確定——比例上是誤導。有了量才能讓使用者判斷
-            # 那筆未知到底重不重要。
-            acc["has_unpriced"] = True
-            acc["unpriced_tokens"] += int(t or 0)
-        else:
-            acc["cost_usd"] += float(cost)
+        acc = out.setdefault(key, _new_summary())
+        _accumulate(acc, i, o, c, t, cost, outcome, unknown)
         if model:
             models.setdefault(key, set()).add(f"{vendor}/{model}" if vendor else str(model))
 
@@ -324,12 +521,9 @@ def summarize_paper(pid: str, paper_id: str) -> Dict[str, Any]:
 
     has_unpriced=True 代表其中有模型查不到單價，此時 cost_usd 只是「已知部分」
     的合計，UI 必須標明不完整——否則使用者會把它當成全部花費。
+    usage_unknown_calls>0 同理：那些 attempt 可能有計費，只是 provider 沒回報。
     """
-    empty = {
-        "input_tokens": 0, "output_tokens": 0, "total_tokens": 0,
-        "cost_usd": 0.0, "calls": 0, "has_unpriced": False,
-        "unpriced_tokens": 0, "models": [],
-    }
+    empty = _new_summary()
     try:
         init_storage()
         if not _initialized:
@@ -337,8 +531,7 @@ def summarize_paper(pid: str, paper_id: str) -> Dict[str, Any]:
         conn = sqlite3.connect(get_db_path(), timeout=10)
         try:
             rows = conn.execute(
-                "SELECT input_tokens, output_tokens, total_tokens, cost_usd,"
-                " vendor, model_name FROM llm_usage_log"
+                f"SELECT {_SUMMARY_COLUMNS} FROM llm_usage_log"
                 " WHERE pid = ? AND paper_id = ?",
                 (str(pid), str(paper_id)),
             ).fetchall()
@@ -348,23 +541,40 @@ def summarize_paper(pid: str, paper_id: str) -> Dict[str, Any]:
         LOGGER.exception("[usage] 查詢失敗")
         return empty
 
-    if not rows:
-        return empty
-
-    out = dict(empty)
+    out = _new_summary()
     models = set()
-    for i, o, t, cost, vendor, model in rows:
-        out["input_tokens"] += int(i or 0)
-        out["output_tokens"] += int(o or 0)
-        out["total_tokens"] += int(t or 0)
-        out["calls"] += 1
-        if cost is None:
-            out["has_unpriced"] = True
-            out["unpriced_tokens"] += int(t or 0)
-        else:
-            out["cost_usd"] += float(cost)
+    for i, o, c, t, cost, vendor, model, outcome, unknown in rows:
+        _accumulate(out, i, o, c, t, cost, outcome, unknown)
         if model:
             models.add(f"{vendor}/{model}" if vendor else str(model))
     out["cost_usd"] = round(out["cost_usd"], 6)
     out["models"] = sorted(models)
+    return out
+
+
+def summarize_run(run_id: str) -> Dict[str, Dict[str, Any]]:
+    """實驗用：依 (trial_id, exp_group) 彙總某次 run 的全部 attempt（含失敗與取消）。"""
+    out: Dict[str, Dict[str, Any]] = {}
+    try:
+        init_storage()
+        if not _initialized:
+            return out
+        conn = sqlite3.connect(get_db_path(), timeout=10)
+        try:
+            rows = conn.execute(
+                f"SELECT trial_id, exp_group, {_SUMMARY_COLUMNS} FROM llm_usage_log"
+                " WHERE run_id = ?",
+                (str(run_id),),
+            ).fetchall()
+        finally:
+            conn.close()
+    except Exception:
+        LOGGER.exception("[usage] run 彙總查詢失敗")
+        return out
+    for trial_id, group, i, o, c, t, cost, _vendor, _model, outcome, unknown in rows:
+        key = f"{trial_id or ''}|{group or ''}"
+        acc = out.setdefault(key, _new_summary())
+        _accumulate(acc, i, o, c, t, cost, outcome, unknown)
+    for acc in out.values():
+        acc["cost_usd"] = round(acc["cost_usd"], 6)
     return out
