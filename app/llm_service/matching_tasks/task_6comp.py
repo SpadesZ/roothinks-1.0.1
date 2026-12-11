@@ -6,6 +6,7 @@
 #         呼叫端 study_matrix.MatrixEngine 先依章節挑段落（帶 p{page}-b{n} 標籤），回來後由它逐字核對引文。
 # 維護邊界: 不得記錄 API key 或完整 prompt；provider error、usage、cache 與 cancel_event 身分不可在層間遺失或靜默降級。
 #           本層不截斷模型文字、不補缺的維度、不判斷優劣；引文是否存在由 study 層核對。
+#           兩篇論文的段落以 wrap_untrusted() 包成不可信資料區塊（R1-4），規則段帶 UNTRUSTED_DATA_RULE。
 # 驗證: python -m pytest test/unit/test_study_matrix_r7.py test/unit/test_study_failure_states.py -q
 #路徑(app/llm_service/matching_tasks/task_6comp.py) #版本 v3.0 #更版時間 20261102
 import hashlib
@@ -14,6 +15,7 @@ import re
 import logging
 from logging.handlers import RotatingFileHandler
 import app.llm_service.llm_bus as llm_bus
+from app.llm_service.untrusted import UNTRUSTED_DATA_RULE, wrap_untrusted
 from flask import has_app_context, current_app
 
 # 設定 Log
@@ -190,12 +192,12 @@ DIMENSIONS_JSON: {dims_json}
 [Paper A (Baseline)]:
 Title: {base.get('title') or base['id']}
 {coverage_line(base)} Each line starts with its location label [ref | section].
-{base_text}
+{wrap_untrusted("paper_a_excerpts", base_text)}
 
 [Paper B (Target)]:
 Title: {target.get('title') or target['id']}
 {coverage_line(target)} Each line starts with its location label [ref | section].
-{target_text}
+{wrap_untrusted("paper_b_excerpts", target_text)}
 
 [Rules]
 1. Answer every dimension in DIMENSIONS_JSON, in that order, copying its "id" into "dimension_id".
@@ -206,7 +208,8 @@ Title: {target.get('title') or target['id']}
 3. "comparability": use "not_comparable" when conditions, populations, units, metrics or reference baselines differ, and give the concrete reason (e.g. "77 K vs 300 K", "% vs mW/K"). Use "unclear" if you cannot tell.
 4. "relation": neutral description of what differs and under which conditions. Do not say which paper is better, do not rank, do not score. Leave it empty if either paper is "not_reported".
 5. Language: Traditional Chinese (繁體中文) for text, reasons and relation; quotes stay in the original language.
-6. Output STRICT JSON only, no markdown, following this schema:
+6. {UNTRUSTED_DATA_RULE} Quotes are copied from the text inside the blocks, without the block markers.
+7. Output STRICT JSON only, no markdown, following this schema:
 {json.dumps(self.output_schema, ensure_ascii=False, indent=1)}
 """
         meta = {"prompt_version": PROMPT_MARKER, "prompt_chars": len(prompt), "dimensions": len(dims),

@@ -4,10 +4,12 @@
 # 主要責任: 將使用者需求、受限 context 與附件摘要組成視覺化 prompt並解析回傳格式。
 # 上下游: Task8Drafter -> Task9Visioner -> dispatch_task(task_9visioner)。
 # 安全邊界: 附件只截取有限內容；取消訊號必須原樣交給 dispatcher。
+# R1-4: context 與上傳檔內容以 wrap_untrusted() 包成不可信資料區塊，並附 UNTRUSTED_DATA_RULE。
 # 驗證: python -m pytest test/unit/test_llm_cancellation.py -q
 
 import json
 from app.llm_service.llm_dispatcher import dispatch_task
+from app.llm_service.untrusted import UNTRUSTED_DATA_RULE, wrap_untrusted
 
 class Task9Visioner:
     """
@@ -28,14 +30,16 @@ class Task9Visioner:
             
             # 若為非圖片的 Base64 或純文字 (例如 Excel CSV, MD, Code)，直接注入提示詞
             if file_content and not str(file_content).startswith("data:image"):
-                file_info += f"FILE CONTENT (Raw/Base64 Text):\n{file_content[:5000]}\n"
+                file_info += f"FILE CONTENT (Raw/Base64 Text):\n{wrap_untrusted('uploaded_file', file_content[:5000])}\n"
             else:
                 file_info += "(Image/Binary file attached. Extract system logic from it if multi-modal LLM is active.)"
 
         system_prompt = f"""
         Act as a Senior System Architect & UI Designer.
         User Request: "{user_prompt}"
-        Context: "{context_text[:1500]}"
+        Context:
+        {wrap_untrusted("context", context_text[:1500])}
+        {UNTRUSTED_DATA_RULE}
         {file_info}
         
         Mission:
