@@ -3,7 +3,8 @@
 - 狀態：**草案，尚未開始收真實資料**（Owner Gate 未過）。
 - 版本：prereg-v0.2（2026-12-11 +08:00；v0.1 → v0.2：補上 Incorrect-Hypothesis Contamination 與
   Specialization Retention 的操作型定義、每次呼叫進 R1-1 帳本、真實 provider 模式、超額訊號改為延後。
-  仍在收資料之前，依本檔規則留下版本紀錄）
+  仍在收資料之前，依本檔規則留下版本紀錄。2026-12-11 文件註記：§7 補上 ptsc_t1 綁定與 CLI 結束碼的操作說明
+  （審查 M1），指標與規則定義不變，所以版本號不升）
 - 依據：NOUS PTSC v0.2.1 §2.1、§3、§3.1、§4、§4.1、§5、§6。本檔的假說、指標與 Kill/Defer 條件
   依研究文件的實質內容抄錄；操作型定義是本實驗的補充，改動須在開始收資料前留下版本紀錄。
 - 實作：`app/orchestration/ptsc_t1.py`（框架）、`app/orchestration/controller.py`（Track 1 控制語義）、
@@ -140,7 +141,9 @@ python scripts/ptsc_t1_run.py --out /tmp/ptsc_real --provider llm --task-id ptsc
     --confirm-real-provider --model-label <模型名> --repeats 1
 ```
 
-先在 `/llm` 頁把模型綁到 `--task-id`。呼叫經 `app/llm_service/ptsc_bridge.DispatcherProvider` →
+先在 `/llm` 頁把模型綁到 `--task-id`（`ptsc_t1` 由 `LLMModel.init_db()` 預先建立，列在 `/llm` 清單最後；
+2026-12-11 以前它會被 init_db 清掉、綁不上 —— 審查 M1，已修）。`/binding/update` 對不存在的 task 回 404。
+若每個 trial 都 `provider_failed`（例如沒綁模型 → `LLM_NOT_BOUND`），CLI 結束碼為 3，不是 0。呼叫經 `app/llm_service/ptsc_bridge.DispatcherProvider` →
 `llm_dispatcher.dispatch_task(max_retries=0)`：重試只在 adapter 一層，每一次 attempt（含失敗）由 dispatcher 落帳，
 證據與主張以 `<untrusted_data>` 包裝。輸出 `simulation: false`。
 

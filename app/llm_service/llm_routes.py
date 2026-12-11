@@ -5,7 +5,9 @@
 # 上下游: matching task -> dispatcher -> LlmBus -> provider adapter；binding/usage 由 llm_match DB 與 usage store 支援。
 # 維護邊界: 不得記錄 API key 或完整 prompt；provider error、usage、cache 與 cancel_event 身分不可在層間遺失或靜默降級。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/llm_service/llm_routes.py) #版本 v0.6 #更版時間 20261211
+#路徑(./app/llm_service/llm_routes.py) #版本 v0.7 #更版時間 20261211
+# [v0.7] Round 2 fix M1：TASK_BINDING_ORDER 加入 ptsc_t1；/binding/update、/binding/lock、/binding/unlock
+#   在 UPDATE 沒有改到任何列時回 404（以前照樣回 success）。
 # [v0.6] R2-2/F8：/connection/test 改經 LlmBus + llm_usage.ledger_direct_call 呼叫 provider，
 #   每一次實際送出的 request 都寫進 llm_usage_log（task_id=llm_connection_test）。
 # [v0.5] 補上 v0.4 沒堵到的洞：/binding/update 不得把 task 綁到非生成模型，
@@ -110,6 +112,8 @@ TASK_BINDING_ORDER = [
     "task_8drafter",
     "task_9visioner",
     "task_xtabulator",
+    # 實驗用（EXP-PTSC-T1-001 真實 provider 模式），排在產品 task 之後。
+    "ptsc_t1",
 ]
 TASK_BINDING_ORDER_MAP = {task_id: idx for idx, task_id in enumerate(TASK_BINDING_ORDER)}
 
@@ -546,6 +550,13 @@ def list_bindings():
         return _server_error()
 
 
+def _unknown_task(task_id):
+    return (
+        jsonify({"success": False, "message": f"沒有這個 task_id：{str(task_id)[:80]!r}，沒有任何綁定被修改。"}),
+        404,
+    )
+
+
 @bp.route("/binding/update", methods=["POST"])
 @limiter.limit(MUTATE_LIMIT)
 def update_binding():
@@ -574,11 +585,14 @@ def update_binding():
                     400,
                 )
 
-        LLMModel.execute_query(
+        changed = LLMModel.execute_update(
             "UPDATE task_bindings SET connection_id = ? WHERE task_id = ?",
             (conn_id, task_id),
-            commit=True,
         )
+        if not changed:
+            # M1：UPDATE 沒有改到任何列 = 沒有這個 task（init_db 只保留白名單 task）。
+            # 以前照樣回 success，操作者以為綁好了，實際上 dispatch 永遠 LLM_NOT_BOUND。
+            return _unknown_task(task_id)
         return jsonify({"success": True}), 200
     except Exception:
         LOGGER.exception("Update binding failed")
@@ -607,11 +621,12 @@ def lock_binding():
     try:
         data = request.get_json(silent=True) or {}
         task_id = data.get("task_id")
-        LLMModel.execute_query(
+        changed = LLMModel.execute_update(
             "UPDATE task_bindings SET is_locked = 1 WHERE task_id = ?",
             (task_id,),
-            commit=True,
         )
+        if not changed:
+            return _unknown_task(task_id)
         return jsonify({"success": True}), 200
     except Exception:
         LOGGER.exception("Lock binding failed")
@@ -624,11 +639,12 @@ def unlock_binding():
     try:
         data = request.get_json(silent=True) or {}
         task_id = data.get("task_id")
-        LLMModel.execute_query(
+        changed = LLMModel.execute_update(
             "UPDATE task_bindings SET is_locked = 0 WHERE task_id = ?",
             (task_id,),
-            commit=True,
         )
+        if not changed:
+            return _unknown_task(task_id)
         return jsonify({"success": True}), 200
     except Exception:
         LOGGER.exception("Unlock binding failed")

@@ -141,10 +141,12 @@ python ebm-rag/tools/run_track1_eval.py --help
 3. **Roothinks**：用真的 provider 跑 EXP-PTSC-T1-001 的 E 組和 A 組。
    - Round 2 前這一步缺前置工作（審查 F6：沒有真實 provider、沒有接帳本）。Round 2 已補上 `ptsc_bridge.DispatcherProvider`、
      帳本與 prereg-v0.2 的兩個指標，但**還沒有**用真實模型跑過。
-   - 還要先做：Owner Gate、在 `/llm` 把模型綁到 task id（例如 `ptsc_t1`）、確認費率表、真實任務集與人工標註
+   - 還要先做：Owner Gate、在 `/llm` 把模型綁到 `ptsc_t1`（init_db 會建好這個 task，列在清單最後；
+     Round 2 第一輪審查 M1 之前它會被 init_db 清掉、綁不上，已修）、確認費率表、真實任務集與人工標註
      （含 `incorrect_hypotheses`）、樣本數規則，prereg 再升版。
    - 指令：`python scripts/ptsc_t1_run.py --out /tmp/ptsc_real --provider llm --task-id ptsc_t1 --confirm-real-provider --groups E,A --repeats 1`。
-     成本用 `llm_usage.summarize_run(run_id)` 查（run_id 會印在輸出裡）。
+     成本用 `llm_usage.summarize_run(run_id)` 查（run_id 會印在輸出裡）。每個 trial 都 `provider_failed` 時
+     結束碼是 3（例如忘了綁模型），請看 stderr 與帳本裡的錯誤列。
 4. **Roothinks**：升級 pip-audit 報出的 dnspython、filelock、pyasn1（REPORT 第 5 節）；把 `google-generativeai` 換成
    `google-genai`（F9）；比較矩陣加可見的停止按鈕。
 5. **Rootmedicals**：

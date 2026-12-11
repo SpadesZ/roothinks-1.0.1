@@ -1,6 +1,6 @@
 # 檔案路徑: test/unit/test_llm_binding_guard.py
 # 產生時間: 2026-08-06 15:00 +08:00
-# 版本: v1.0
+# 版本: v1.1（2026-12-11：假 DB 補 execute_update，配合 llm_routes v0.7 的影響列數檢查；斷言未改）
 # 模組定位:
 #   task_bindings 不得被綁到非生成模型的回歸測試。
 # 背景:
@@ -75,11 +75,18 @@ class _FakeDB:
             ]
         return []
 
+    def execute_update(self, sql, params=None):
+        # llm_routes v0.7（M1）起 /binding/update 改走 execute_update 取得影響列數；
+        # 這裡照樣記下寫入，並假裝 task 存在（回 1 列）—— 本檔測的是非生成模型的擋，不是 task 存在與否。
+        self.writes.append((" ".join(sql.split()), params))
+        return 1
+
 
 @pytest.fixture
 def db(monkeypatch):
     fake = _FakeDB()
     monkeypatch.setattr(LLMModel, "execute_query", staticmethod(fake.execute_query))
+    monkeypatch.setattr(LLMModel, "execute_update", staticmethod(fake.execute_update))
     monkeypatch.setattr(
         LLMModel, "sanitize_connection_for_output", staticmethod(lambda row: dict(row or {}))
     )
