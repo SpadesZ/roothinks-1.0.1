@@ -98,3 +98,10 @@ button.rt-quote:hover { background: #e3f3e8; }
     .rt-matrix-table .rt-dim-col { min-width: 96px; width: 96px; }
     .rt-matrix-table .rt-paper-col, .rt-matrix-table td.rt-cell { min-width: 210px; width: 210px; }
 }
+
+/* Round 3：[n] 來源編號（描述後面的小標號；對應下方同號引文） */
+.rt-cites { font-size: .78rem; color: #495057; margin: 2px 0 4px; }
+.rt-cite { border: 0; background: none; padding: 0 2px; color: #0b5ed7; font-weight: 700; font-size: .78rem; cursor: pointer; }
+.rt-cite:hover, .rt-cite:focus-visible { text-decoration: underline; }
+.rt-cite--static { color: #495057; cursor: default; }
+.rt-cite-n { font-weight: 700; color: #0b5ed7; }
