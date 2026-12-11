@@ -5,7 +5,9 @@
 # 上下游: matching task -> dispatcher -> LlmBus -> provider adapter；binding/usage 由 llm_match DB 與 usage store 支援。
 # 維護邊界: 不得記錄 API key 或完整 prompt；provider error、usage、cache 與 cancel_event 身分不可在層間遺失或靜默降級。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/llm_service/llm_routes.py) #版本 v0.5 #更版時間 20260806-1500
+#路徑(./app/llm_service/llm_routes.py) #版本 v0.6 #更版時間 20261211
+# [v0.6] R2-2/F8：/connection/test 改經 LlmBus + llm_usage.ledger_direct_call 呼叫 provider，
+#   每一次實際送出的 request 都寫進 llm_usage_log（task_id=llm_connection_test）。
 # [v0.5] 補上 v0.4 沒堵到的洞：/binding/update 不得把 task 綁到非生成模型，
 #   /connection/list 額外回 is_non_generative 讓前端把該選項關掉。
 #   v0.4 只擋「寫入新模型」與「選單來源」，既有的髒連線（例如事故當下已經躺在
@@ -26,7 +28,8 @@ from typing import Dict, List
 from flask import Blueprint, g, jsonify, request
 
 from app import limiter
-from app.llm_service.llm_bus import get_bus
+from app.llm_service import llm_usage
+from app.llm_service.llm_bus import LlmBus, get_bus
 from app.llm_service.llm_dispatcher import dispatcher
 from app.llm_service.llm_model import LLMModel
 from app.models import _get_kv, _set_kv
@@ -34,6 +37,9 @@ from app.security import require_system_admin
 from app.system_runtime import apply_cpu_thread_limit_env, apply_torch_thread_limits, cap_worker_count, get_cpu_limit_info
 
 bp = Blueprint("llm_service", __name__, url_prefix="/api/llm")
+
+# /connection/test 的帳本 task_id（R2-2/F8）：不是任何業務 task，彙總時可以單獨篩出來。
+CONNECTION_TEST_TASK_ID = "llm_connection_test"
 LOGGER = logging.getLogger("llm_routes")
 LIST_LIMIT = "120 per minute"
 MUTATE_LIMIT = "30 per minute"
@@ -503,9 +509,16 @@ def test_connection():
             return jsonify({"success": False, "message": f"Unsupported vendor {vendor}: {err}"}), 400
             
         client = ClientCls(api_key=api_key, model=model_name)
-        ok, _, msg = client.send_text_and_optional_images(
-            "Hello, this is a system connection test. Please reply with 'OK'."
-        )
+        # R2-2/F8：連線測試也是一次計費的 provider 呼叫，要進 llm_usage 帳本。
+        # 經 LlmBus._call_client 呼叫：自報 attempt 的 adapter 逐次回報，其他 adapter 由 bus 代報。
+        probe = LlmBus()
+        probe._client = client
+        probe._provider_name = vendor
+        probe._model_name = model_name
+        with llm_usage.ledger_direct_call(CONNECTION_TEST_TASK_ID, vendor, model_name):
+            ok, _, msg = probe.send_message(
+                "Hello, this is a system connection test. Please reply with 'OK'."
+            )
         
         if ok:
             return jsonify({"success": True, "message": "Connection successful! API is active."}), 200

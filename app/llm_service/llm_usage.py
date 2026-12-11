@@ -2,7 +2,7 @@
 # 驗證: python -m pytest test/unit tests -q
 # 檔案路徑: app/llm_service/llm_usage.py
 # 產生時間: 2026-07-28 +08:00
-# 版本: v1.1（每次 provider attempt 都記帳）
+# 版本: v1.2（每次 provider attempt 都記帳；直接呼叫 adapter 的路徑也記帳）
 # 更新時間: 2026-12-11 +08:00
 # 模組定位:
 #   LLM token 用量的記錄與查詢。
@@ -21,6 +21,8 @@
 #      也寫一筆（token 記 0、usage_unknown=1），讓「失敗也可能計費」看得見。
 #   5. (v1.1) collect_provider_attempts()/report_provider_attempt()：adapter 逐次回報
 #      attempt，dispatcher 收齊後落帳；experiment_context() 給 EXP-PTSC 實驗標記。
+#   6. (v1.2) ledger_direct_call()：dispatcher 以外直接呼叫 adapter 的地方（/llm 連線測試、
+#      OpenRouter generate_content）也逐筆落帳（R2-2/F8）。
 # 呼叫來源:
 #   app/llm_service/llm_dispatcher.py（記錄）、
 #   app/core_pro/literature/*（設定 context 與查詢）。
@@ -234,6 +236,33 @@ def collect_provider_attempts():
         yield sink
     finally:
         _ctx_attempt_sink.reset(token)
+
+
+@contextmanager
+def ledger_direct_call(task_id: str, vendor: str, model_name: str):
+    """給 dispatcher 以外、直接呼叫 adapter 的地方（例如 /llm 連線測試）落帳用（R2-2/F8）。
+
+    期間 adapter 回報的每一次 attempt 在離開時逐筆寫進 llm_usage_log（task_id 由呼叫端指定）。
+    若外層已經有收集器（例如這段程式碼本身就在 dispatcher 裡被呼叫），就交給外層記，
+    不另外記，避免同一次 provider request 被記兩次。
+    """
+    if _ctx_attempt_sink.get() is not None:
+        yield None
+        return
+    with collect_provider_attempts() as sink:
+        try:
+            yield sink
+        finally:
+            for idx, row in enumerate(list(sink), start=1):
+                record(
+                    task_id=task_id,
+                    vendor=vendor,
+                    model_name=model_name,
+                    usage=row.get("usage"),
+                    outcome=row.get("outcome") or OUTCOME_PROVIDER_ERROR,
+                    latency_ms=row.get("latency_ms"),
+                    attempt=idx,
+                )
 
 
 def report_provider_attempt(
