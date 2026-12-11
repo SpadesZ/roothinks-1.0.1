@@ -10,7 +10,7 @@
 //     插進 onclick 或 href 屬性**。
 //   - meta.stage_errors 與被剔除筆數必須顯示；只呈現通過的部分等於謊報搜尋完整。
 // 驗證: node --check app/static/js/literature_chat.js
-//路徑(./app/static/js/literature_chat.js) #版本 v0.1 #更版時間 20260817-1200
+//路徑(./app/static/js/literature_chat.js) #版本 v0.2 #更版時間 20261211
 class LiteratureChatHandler {
     constructor() {
         this.pid = this.resolvePid();
@@ -187,10 +187,10 @@ class LiteratureChatHandler {
             });
     }
 
-    clearHistory() {
+    async clearHistory() {
         this.pid = this.resolvePid();
         if (!this.pid) return;
-        if (!confirm('確定清除這個專案的找文獻對話紀錄？（不影響文獻庫）')) return;
+        if (!(await RtUI.confirm('要清除這個研究的「AI 找文獻」對話紀錄嗎？文獻庫不受影響。', {title: '清除對話', confirmLabel: '清除', danger: true}))) return;
 
         fetch('/api/literature/chat/clear', {
             method: 'POST',

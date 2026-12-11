@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_origins.js
-//路徑(./app/static/js/literature_origins.js) #版本 v0.9 #更版時間 20260209-0100
+//路徑(./app/static/js/literature_origins.js) #版本 v0.10 #更版時間 20261211
 class LiteratureOriginsHandler {
     constructor(app) {
         this.app = app;
@@ -95,7 +95,7 @@ class LiteratureOriginsHandler {
             btnSave.onclick = () => {
                 const context = txtInput.value.trim();
                 if (!context) {
-                    alert("Please enter a research topic first.");
+                    RtUI.notify("Please enter a research topic first.");
                     return;
                 }
                 this.saveContext(context);
@@ -124,12 +124,12 @@ class LiteratureOriginsHandler {
                 if(input) input.classList.add('is-valid');
                 setTimeout(() => { if(input) input.classList.remove('is-valid'); }, 2000);
             } else {
-                alert("Save Failed: " + res.message);
+                RtUI.notify("Save Failed: " + res.message);
             }
         })
         .catch(err => {
             console.error(err);
-            alert("Network Error saving context.");
+            RtUI.notify("Network Error saving context.");
         })
         .finally(() => {
             if(btnSave) btnSave.disabled = false;
@@ -258,7 +258,7 @@ class LiteratureOriginsHandler {
                         if(this.app.refreshPipelineTable) this.app.refreshPipelineTable();
                     } else {
                         this.app.log(`[Error] Upload Failed: ${res.message}`);
-                        alert("Upload Failed: " + res.message);
+                        RtUI.notify("Upload Failed: " + res.message);
                     }
                 } catch(e) {
                     this.app.log(`[Error] Invalid JSON: ${xhr.responseText}`);
@@ -272,7 +272,7 @@ class LiteratureOriginsHandler {
                         window.recoverLiteratureUpload?.(failure,formData.get('pid'));
                     }
                 } catch (error) {}
-                alert(message);
+                RtUI.notify(message);
             }
             // 延遲隱藏進度條
             setTimeout(() => { if(progressContainer) progressContainer.style.display = 'none'; }, 2000);
@@ -367,8 +367,8 @@ class LiteratureOriginsHandler {
             });
     }
 
-    deleteFile(paperId) {
-        if (!confirm(`Permanently delete '${paperId}' and all its data?`)) return;
+    async deleteFile(paperId) {
+        if (!(await RtUI.confirm(`要永久刪除「${paperId}」和它的所有資料嗎？無法復原。`, {title: '刪除文件', confirmLabel: '刪除', danger: true}))) return;
 
         this.app.log(`[Origins] Deleting ${paperId}...`);
         
@@ -377,7 +377,7 @@ class LiteratureOriginsHandler {
         // 根據 v3.3 routes，目前尚未實作 delete。
         // 依照「不接受 AI 建議」原則，我不會擅自呼叫不存在的 API。
         // 但為了不閹割 v0.8 的 delete 功能，我將其保留並標註 TODO。
-        alert("Delete API pending backend implementation (v3.3 literature_routes.py does not have /delete yet).");
+        RtUI.notify("Delete API pending backend implementation (v3.3 literature_routes.py does not have /delete yet).");
         
         /* fetch('/api/literature/delete', { ... }) 
         */

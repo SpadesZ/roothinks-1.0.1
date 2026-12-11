@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_scholar.js
-//路徑(./app/static/js/literature_scholar.js) #版本 v1.3 #更版時間 20260209-0200
+//路徑(./app/static/js/literature_scholar.js) #版本 v1.4 #更版時間 20261211
 class LiteratureScholarHandler {
     constructor(app) {
         this.app = app; 
@@ -63,7 +63,7 @@ class LiteratureScholarHandler {
     runSearch() {
         this.pid = this.resolvePid();
         if (!this.pid) {
-            alert("找不到專案 ID，請先到 PAQ 選定專案。");
+            RtUI.notify("找不到專案 ID，請先到 PAQ 選定專案。");
             return;
         }
 
@@ -72,7 +72,7 @@ class LiteratureScholarHandler {
         const topic = topicInput ? topicInput.value : "";
         
         if (!topic.trim()) { 
-            alert("請先輸入或選擇研究主題 (Context)！"); 
+            RtUI.notify("請先輸入或選擇研究主題 (Context)！"); 
             if(topicInput) topicInput.focus();
             return; 
         }
@@ -117,7 +117,7 @@ class LiteratureScholarHandler {
         .catch(err => {
             this.setLoadingState(false);
             this.app.log(`[Error] Scholar Dispatch Failed: ${err}`);
-            alert("任務啟動失敗: " + err);
+            RtUI.notify("任務啟動失敗: " + err);
         });
     }
 
@@ -139,7 +139,7 @@ class LiteratureScholarHandler {
                             this.renderResults(d.result_json); // 假設回傳結構
                         } else {
                             this.app.log(`[Scholar] Error: ${d.message}`);
-                            alert(`LAVA Error: ${d.message}`);
+                            RtUI.notify(`LAVA Error: ${d.message}`);
                         }
                     }
                 })

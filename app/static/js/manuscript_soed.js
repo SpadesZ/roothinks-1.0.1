@@ -6,7 +6,7 @@
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/manuscript_soed.js
 //路徑(./app/static/js/manuscript_soed.js)
-//版本 v1.2 (Drafter multiline input + visible cancellation lifecycle)
+//版本 v1.3 (Drafter multiline input + visible cancellation lifecycle)
 //更版時間 20260806-0130
 // inner comment: 保留 v1.0 全量代碼與防呆邏輯。本版變更：
 //   [R6] 2B 存檔按鈕不再用 800ms 計時器假裝成功：成功只認伺服器 save_ack（同章節、同 req_token），
@@ -207,7 +207,7 @@ class ManuSoed {
     importToEditor(content) {
         if (!content || content.includes('bi-arrow-left') || content.includes('恢復 2A')) {
             console.error("[logic violation] prevented copying non-academic metadata.");
-            alert("錯誤：系統攔截了非草稿內容。請點擊草稿桌布（黃底區塊）中的藍色按鈕。");
+            RtUI.notify("錯誤：系統攔截了非草稿內容。請點擊草稿桌布（黃底區塊）中的藍色按鈕。");
             return;
         }
         const currentSection = this.app.drafterTargetSection.value;
@@ -1836,7 +1836,7 @@ class ManuSoed {
     }
 
     // [v0.5 修復] 開啟舊檔流程 (2C) - 升級判斷邏輯
-    openOldPaperFlow() {
+    async openOldPaperFlow() {
         const rawText = this.app.fusionCanvas.innerText.trim();
         // 剔除佔位文字後計算真實長度
         const cleanText = rawText.replace(/來自 2B 的段落將會依序插入於此處\.\.\./g, '').trim();
@@ -1848,7 +1848,7 @@ class ManuSoed {
             return;
         }
 
-        if(confirm("即將開啟舊版檔案！系統會先自動將目前 2C 的內容備份為新版本。確定繼續嗎？")) {
+        if (await RtUI.confirm('開啟舊版全文前，會先把「全文預覽」目前的內容另存成新版本，不會遺失。', {title: '開啟舊版全文', confirmLabel: '存檔並開啟'})) {
             this.app.pendingOpenPaperModal = true;
             // [v1.8] 不再需要重設 lastSavedGVer 來逼出版號遞增——
             // 版號由伺服器指派，每次存檔一定產生新版。
@@ -1871,7 +1871,7 @@ class ManuSoed {
             .some(el => String(el.innerText || '').trim().length > 0);
     }
 
-    openOldBlockFlow() {
+    async openOldBlockFlow() {
         if (!this._editorHasContent()) {
             this.renderOldBlockSelect();
             this.fetchOldBlocks();
@@ -1879,7 +1879,7 @@ class ManuSoed {
             return;
         }
 
-        if(confirm("即將開啟舊版檔案(或切換章節)！系統會先自動將目前 2B 畫布上的內容強制備份 (S.Ver + 1.0)。確定繼續嗎？")) {
+        if (await RtUI.confirm('開啟舊版章節（或切換章節）前，會先把「章節編輯」目前的內容另存成新版本，不會遺失。', {title: '開啟舊版章節', confirmLabel: '存檔並開啟'})) {
             this.app.pendingOpenBlockModal = true;
             this.saveAllBlocks();
             this.renderOldBlockSelect();
@@ -1987,7 +1987,7 @@ class ManuSoed {
                 const cleanText = rawText.replace(/來自 2B 的段落將會依序插入於此處\.\.\./g, '').trim();
                 
                 if (cleanText.length < 10) {
-                    alert("畫布中沒有實質內容，無法執行存檔！");
+                    RtUI.notify("畫布中沒有實質內容，無法執行存檔！");
                     return; // 強制中斷，不允許跳號存檔
                 }
 
@@ -2023,10 +2023,11 @@ class ManuSoed {
 
         // [v1.8] 主論文版本選單：選取即依 manifest 還原全文與各章節組合。
         if (this.app.globalVersion) {
-            this.app.globalVersion.addEventListener('change', (e) => {
+            this.app.globalVersion.addEventListener('change', async (e) => {
                 const ver = e.target.value;
                 if (!ver) return;
-                if (!confirm(`要還原主論文 ${ver} 嗎？\n\n目前 2C 畫布的內容會被取代（尚未存檔的變更會遺失）。`)) {
+                if (!(await RtUI.confirm(`要還原全文版本 ${ver} 嗎？\n「全文預覽」目前的內容會被取代，尚未存檔的變更會遺失。`, {title: '還原全文版本', confirmLabel: '還原', danger: true}))) {
+                    e.target.value = '';
                     return;
                 }
                 this.app.socket.emit('cmd_restore_paper_version', {

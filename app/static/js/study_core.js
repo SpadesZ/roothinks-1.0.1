@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/study_core.js
-// #路徑(app/static/js/study_core.js) #版本 v2.2-Merged #更版時間 20260209-1400
+// #路徑(app/static/js/study_core.js) #版本 v2.3-Merged #更版時間 20261211
 /* [MVP+Prototype Handoff Header]
  * 本檔案目前定位為 MVP/Prototype 實作；非最終產品級設計。
  * 對應規劃檔：CHANGE_PLAN_STUDY_FLOWB_2026-04-20.md
@@ -150,7 +150,7 @@ class StudyCore {
         fetch(`/api/literature/get_full_json?pid=${this.pid}&paper_id=${this.currentPaperId}&type=fulltext`)
             .then(r => r.json())
             .then(data => {
-                if (data.error) return alert("Error loading text: " + data.error);
+                if (data.error) return RtUI.notify("Error loading text: " + data.error);
                 this.renderFullText(data.content || []);
             });
 
@@ -554,7 +554,7 @@ class StudyCore {
         const selectedIds = Array.from(checkboxes).map(cb => cb.value);
 
         if (selectedIds.length < 2) {
-            alert("請至少勾選 2 篇文獻進行比較！");
+            RtUI.notify("請至少勾選 2 篇文獻進行比較！");
             return;
         }
 
@@ -585,13 +585,13 @@ class StudyCore {
                 }
             } else {
                 console.error('[StudyCore] Matrix generation failed:', res.error);
-                alert("生成失敗: " + (res.error || "Unknown Error"));
+                RtUI.notify("生成失敗: " + (res.error || "Unknown Error"));
             }
         })
         .catch(err => {
             this.setLoading(false);
             console.error('[StudyCore] Network error:', err);
-            alert("網絡錯誤: " + err);
+            RtUI.notify("網絡錯誤: " + err);
         });
     }
 
@@ -790,7 +790,7 @@ class StudyCore {
         }
     }
 
-    renameMatrixRecord(matrixId) {
+    async renameMatrixRecord(matrixId) {
         const pid = this.resolvePidRuntime();
         if (!pid || !matrixId) return;
         if (String(matrixId).startsWith('legacy::')) {
@@ -798,7 +798,7 @@ class StudyCore {
             return;
         }
         const currentName = this.currentLoadedMatrixId === matrixId ? this.currentLoadedMatrixName : matrixId;
-        const displayName = prompt('請輸入新的記錄名稱：', currentName || matrixId);
+        const displayName = await RtUI.prompt('新的矩陣名稱：', {title: '重新命名比較矩陣', defaultValue: currentName || matrixId, confirmLabel: '儲存'});
         if (displayName === null) return;
         const trimmed = String(displayName || '').trim();
         if (!trimmed) {
@@ -829,10 +829,10 @@ class StudyCore {
             });
     }
 
-    deleteMatrixRecord(matrixId) {
+    async deleteMatrixRecord(matrixId) {
         const pid = this.resolvePidRuntime();
         if (!pid || !matrixId) return;
-        if (!confirm(`確定要刪除記錄 ${matrixId} 嗎？`)) return;
+        if (!(await RtUI.confirm(`要刪除比較矩陣「${matrixId}」嗎？刪除後無法復原。`, {title: '刪除比較矩陣', confirmLabel: '刪除', danger: true}))) return;
         fetch(`/api/study/${pid}/matrix/${encodeURIComponent(matrixId)}`, {
             method: 'DELETE'
         })

@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/lava_setup.js
-/* 路徑(./app/static/js/lava_setup.js) #版本 v0.9 #更版時間 20260806-1500 */
+/* 路徑(./app/static/js/lava_setup.js) #版本 v0.10 #更版時間 20261211 */
 /* [v0.9] 配對下拉選單把非生成模型（is_non_generative）關成 disabled，
  *   並讓 updateBinding 真的去看 /binding/update 的回應。
  *   原本這兩件都沒做：guardrail 模型照樣出現在選單，選下去後端就算擋了，
@@ -51,6 +51,27 @@ function escapeJsSingle(value) {
 // 1. Connection Logic (三階段狀態機與 CRUD)
 // =========================================
 
+// Round 3 U4：設定頁與確認框改用使用者看得懂的功能名稱；未知的 task id 原樣顯示。
+const TASK_LABELS = {
+    task_1paqswot: '題目分類軸（PAQ 步驟 1）',
+    task_2cubegen: '研究立方體（PAQ 步驟 2）',
+    task_2a_chat: 'PAQ AI 討論',
+    task_3search: '文獻搜尋',
+    task_3a_litchat: '文獻 AI 討論',
+    task_3bc_scout: '文獻探勘（引用追蹤）',
+    task_4cv: '論文版面解析（讀圖）',
+    task_5interpret: '論文內容解讀',
+    task_5b_reflow: '論文翻譯與重排',
+    task_6comp: '研讀比較矩陣',
+    task_7qachat: '研讀 AI 問答',
+    task_8drafter: '手稿 AI 起草',
+    task_9visioner: '手稿圖表建議',
+};
+function taskLabel(taskId) {
+    const key = String(taskId || '');
+    return TASK_LABELS[key] || key;
+}
+
 async function loadConnections() {
     const container = document.getElementById('connection-list-container');
     container.innerHTML = ''; 
@@ -95,18 +116,18 @@ async function createConnection() {
             result.connection.visual_id = container.children.length + 1;
             renderConnection(container, result.connection);
         } else {
-            alert('新增失敗: ' + (result.message || 'Unknown API format'));
+            RtUI.notify('新增失敗: ' + (result.message || 'Unknown API format'));
             loadConnections();
         }
     } catch (e) {
         console.error('Create Error:', e);
-        alert('系統錯誤: 無法建立線路');
+        RtUI.notify('系統錯誤: 無法建立線路');
     }
 }
 
 // 將真實 ID 與視覺顯示名稱分開處理
 async function deleteConnection(connId, visualName, rowElement) {
-    if (!confirm(`確定要刪除 ${visualName} 線路嗎？\n注意：此動作將同步解除依賴此線路的任務綁定！`)) {
+    if (!(await RtUI.confirm(`要刪除模型連線「${visualName}」嗎？\n使用這條連線的功能會一併解除設定，之後需要重新指定模型。`, {title: '刪除模型連線', confirmLabel: '刪除', danger: true}))) {
         return;
     }
 
@@ -128,11 +149,11 @@ async function deleteConnection(connId, visualName, rowElement) {
             loadConnections(); 
             loadBindings();
         } else {
-            alert('刪除失敗: ' + (result.message || 'Unknown error'));
+            RtUI.notify('刪除失敗: ' + (result.message || 'Unknown error'));
         }
     } catch (e) {
         console.error('Delete Error:', e);
-        alert('系統錯誤: 無法刪除線路');
+        RtUI.notify('系統錯誤: 無法刪除線路');
     }
 }
 
@@ -192,7 +213,7 @@ function renderConnection(container, conn) {
             updateRowUIByStatus(newStatus, { selectVendor, inputKey, btnFetch, selectModel, statusBadge, btnTest, btnLock, btnDel });
             refreshBindingDropdowns();
         } catch(e) {
-            alert('儲存狀態失敗: ' + e.message);
+            RtUI.notify('儲存狀態失敗: ' + e.message);
             updateRowUIByStatus(conn.status, { selectVendor, inputKey, btnFetch, selectModel, statusBadge, btnTest, btnLock, btnDel });
         }
     };
@@ -211,7 +232,7 @@ function renderConnection(container, conn) {
     // [v0.8 核心升級] 改寫 fetch 行為，精準處理 Object Array 並高亮免費模型
     btnFetch.addEventListener('click', async () => {
         if (!inputKey.value) {
-            alert('請先輸入 API Key');
+            RtUI.notify('請先輸入 API Key');
             return;
         }
         btnFetch.disabled = true;
@@ -256,10 +277,10 @@ function renderConnection(container, conn) {
                 selectModel.disabled = false;
                 saveChanges('fetched');
             } else {
-                alert('無法取得模型: ' + (result.message || 'Key 無效或無可用模型'));
+                RtUI.notify('無法取得模型: ' + (result.message || 'Key 無效或無可用模型'));
             }
         } catch (e) {
-            alert('Fetch Error: ' + e.message);
+            RtUI.notify('Fetch Error: ' + e.message);
         } finally {
             btnFetch.disabled = false;
             btnFetch.innerHTML = '<i class="bi bi-cloud-download"></i> Fetch';
@@ -268,7 +289,7 @@ function renderConnection(container, conn) {
 
     btnTest.addEventListener('click', async () => {
         if (!selectModel.value || !inputKey.value) {
-            alert('請確認已輸入 API Key 並選擇模型');
+            RtUI.notify('請確認已輸入 API Key 並選擇模型');
             return;
         }
         
@@ -285,14 +306,14 @@ function renderConnection(container, conn) {
             const result = await res.json();
             
             if (result.success) {
-                alert('連線測試成功！伺服器已回應。');
+                RtUI.notify('連線測試成功！伺服器已回應。');
                 saveChanges('connected');
             } else {
-                alert('測試失敗: ' + result.message);
+                RtUI.notify('測試失敗: ' + result.message);
                 updateRowUIByStatus(conn.status, { selectVendor, inputKey, btnFetch, selectModel, statusBadge, btnTest, btnLock, btnDel });
             }
         } catch(e) {
-            alert('網路異常，測試中斷。');
+            RtUI.notify('網路異常，測試中斷。');
             updateRowUIByStatus(conn.status, { selectVendor, inputKey, btnFetch, selectModel, statusBadge, btnTest, btnLock, btnDel });
         } finally {
             btnTest.disabled = false;
@@ -300,8 +321,8 @@ function renderConnection(container, conn) {
         }
     });
 
-    btnLock.addEventListener('click', () => {
-        if (confirm('鎖定後將正式提供服務且無法修改，確定嗎？')) {
+    btnLock.addEventListener('click', async () => {
+        if (await RtUI.confirm('鎖定後這條連線會正式提供服務，設定不能再修改（要改需先解除鎖定）。', {title: '鎖定模型連線', confirmLabel: '鎖定'})) {
             const originalHtml = btnLock.innerHTML;
             btnLock.disabled = true;
             btnLock.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
@@ -429,16 +450,16 @@ function saveRuntimeCpuSettings() {
             btn.disabled = false;
             btn.innerHTML = original;
             if (!res.ok) {
-                alert(`套用失敗: ${res.msg || '未知錯誤'}`);
+                RtUI.notify(`套用失敗: ${res.msg || '未知錯誤'}`);
                 return;
             }
             loadRuntimeCpuSettings();
-            alert(`CPU 核數已套用（Effective: ${res.cpu_limit?.effective ?? '-'}）`);
+            RtUI.notify(`CPU 核數已套用（Effective: ${res.cpu_limit?.effective ?? '-'}）`);
         })
         .catch(err => {
             btn.disabled = false;
             btn.innerHTML = original;
-            alert(`套用失敗: ${err.message}`);
+            RtUI.notify(`套用失敗: ${err.message}`);
         });
 }
 
@@ -461,16 +482,16 @@ function saveFlowaWorkersSettings() {
             btn.disabled = false;
             btn.innerHTML = original;
             if (!res.ok) {
-                alert(`套用失敗: ${res.msg || '未知錯誤'}`);
+                RtUI.notify(`套用失敗: ${res.msg || '未知錯誤'}`);
                 return;
             }
             loadRuntimeCpuSettings();
-            alert(`Flow A workers 已套用（Effective: ${res.effective_workers ?? '-'}）`);
+            RtUI.notify(`Flow A workers 已套用（Effective: ${res.effective_workers ?? '-'}）`);
         })
         .catch(err => {
             btn.disabled = false;
             btn.innerHTML = original;
-            alert(`套用失敗: ${err.message}`);
+            RtUI.notify(`套用失敗: ${err.message}`);
         });
 }
 
@@ -650,22 +671,22 @@ function renderBindingRow(tbody, task) {
     });
 
     tr.innerHTML = `
-        <td><i class="bi bi-cpu-fill text-primary"></i> ${safeTaskId}</td>
+        <td><i class="bi bi-cpu-fill text-primary" aria-hidden="true"></i> ${escapeHtml(taskLabel(task.task_id))}<div class="small text-muted">${safeTaskId}</div></td>
         <td>
-            <select class="form-select form-select-sm binding-select" onchange="updateBinding('${safeTaskIdJs}', this.value)" ${isLocked ? 'disabled' : ''}>
+            <select class="form-select form-select-sm binding-select" aria-label="${escapeHtml(taskLabel(task.task_id))} 使用的模型連線" onchange="updateBinding('${safeTaskIdJs}', this.value)" ${isLocked ? 'disabled' : ''}>
                 ${optionsHtml}
             </select>
         </td>
         <td>
             <div class="btn-group btn-group-sm">
                 <button class="btn btn-outline-primary" onclick="testBinding('${safeTaskIdJs}', this)" ${!isBound ? 'disabled' : ''}>
-                    <i class="bi bi-play-fill"></i> Test
+                    <i class="bi bi-play-fill" aria-hidden="true"></i> 測試
                 </button>
                 <button class="btn btn-outline-success" onclick="lockBinding('${safeTaskIdJs}', this)" ${(!isBound || isLocked) ? 'disabled' : ''}>
-                    <i class="bi bi-lock-fill"></i> Lock
+                    <i class="bi bi-lock-fill" aria-hidden="true"></i> 鎖定
                 </button>
                 <button class="btn btn-outline-secondary" onclick="unlockBinding('${safeTaskIdJs}', this)" ${!isLocked ? 'disabled' : ''}>
-                    <i class="bi bi-unlock-fill"></i> Unlock
+                    <i class="bi bi-unlock-fill" aria-hidden="true"></i> 解除鎖定
                 </button>
             </div>
         </td>
@@ -690,12 +711,12 @@ async function updateBinding(taskId, connId) {
         // 重畫回舊值，使用者看到「我選的沒存進去」卻拿不到任何理由。
         const result = await res.json().catch(() => ({}));
         if (!res.ok || result.success === false) {
-            alert('更新配對失敗: ' + (result.message || `HTTP ${res.status}`));
+            RtUI.notify('更新配對失敗: ' + (result.message || `HTTP ${res.status}`));
         }
         loadBindings();
     } catch(e) {
         console.error(e);
-        alert('更新配對失敗');
+        RtUI.notify('更新配對失敗');
         loadBindings();
     }
 }
@@ -713,12 +734,12 @@ async function testBinding(taskId, btnEl) {
         });
         const result = await res.json();
         if (result.success) {
-            alert('任務綁定測試成功: ' + result.message);
+            RtUI.notify('任務綁定測試成功: ' + result.message);
         } else {
-            alert('測試失敗: ' + result.message);
+            RtUI.notify('測試失敗: ' + result.message);
         }
     } catch(e) {
-        alert('系統錯誤: 無法執行測試');
+        RtUI.notify('系統錯誤: 無法執行測試');
     } finally {
         btnEl.disabled = false;
         btnEl.innerHTML = originalHtml;
@@ -726,7 +747,7 @@ async function testBinding(taskId, btnEl) {
 }
 
 async function lockBinding(taskId, btnEl) {
-    if (!confirm(`確定要鎖定 ${taskId} 的綁定狀態嗎？鎖定後將正式啟用此線路任務。`)) return;
+    if (!(await RtUI.confirm(`要鎖定「${taskLabel(taskId)}」使用的模型嗎？鎖定後這個功能會正式使用這條連線。`, {title: '鎖定功能設定', confirmLabel: '鎖定'}))) return;
     
     const originalHtml = btnEl.innerHTML;
     btnEl.disabled = true;
@@ -742,19 +763,19 @@ async function lockBinding(taskId, btnEl) {
         if (result.success) {
             loadBindings();
         } else {
-            alert('鎖定失敗: ' + result.message);
+            RtUI.notify('鎖定失敗: ' + result.message);
             btnEl.disabled = false;
             btnEl.innerHTML = originalHtml;
         }
     } catch(e) {
-        alert('系統錯誤: 無法鎖定');
+        RtUI.notify('系統錯誤: 無法鎖定');
         btnEl.disabled = false;
         btnEl.innerHTML = originalHtml;
     }
 }
 
 async function unlockBinding(taskId, btnEl) {
-    if (!confirm(`確定要解除 ${taskId} 的鎖定嗎？解除後可重新調整綁定。`)) return;
+    if (!(await RtUI.confirm(`要解除「${taskLabel(taskId)}」的鎖定嗎？解除後可以改用其他模型連線。`, {title: '解除鎖定', confirmLabel: '解除鎖定'}))) return;
 
     const originalHtml = btnEl.innerHTML;
     btnEl.disabled = true;
@@ -770,12 +791,12 @@ async function unlockBinding(taskId, btnEl) {
         if (result.success) {
             loadBindings();
         } else {
-            alert('解除鎖定失敗: ' + result.message);
+            RtUI.notify('解除鎖定失敗: ' + result.message);
             btnEl.disabled = false;
             btnEl.innerHTML = originalHtml;
         }
     } catch(e) {
-        alert('系統錯誤: 無法解除鎖定');
+        RtUI.notify('系統錯誤: 無法解除鎖定');
         btnEl.disabled = false;
         btnEl.innerHTML = originalHtml;
     }

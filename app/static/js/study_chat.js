@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/study_chat.js
-// #路徑(./app/static/js/study_chat.js) #版本 v2.2-StopRequest #更版時間 20261211
+// #路徑(./app/static/js/study_chat.js) #版本 v2.3-StopRequest #更版時間 20261211
 // v2.2（R2-5）：每個 tutor 請求帶 request_id；輸入指示器上的「停止」與離開頁面都呼叫 /api/study/cancel，
 //   伺服器把同一個 cancel_event 傳到 provider，進行中的模型請求會被關掉。
 /* [MVP+Prototype Handoff Header]
@@ -196,7 +196,7 @@ class StudyChat {
 
         if (!this.pid) {
             if (!silent) {
-                alert('無有效 PID，無法建立對話');
+                RtUI.notify('無有效 PID，無法建立對話');
             }
             return null;
         }
@@ -218,7 +218,7 @@ class StudyChat {
             
             if (!data.ok) {
                 if (!silent) {
-                    alert('創建對話失敗: ' + (data.msg || '未知錯誤'));
+                    RtUI.notify('創建對話失敗: ' + (data.msg || '未知錯誤'));
                 }
                 return null;
             }
@@ -248,7 +248,7 @@ class StudyChat {
         } catch (error) {
             console.error('[StudyChat] Error creating conversation:', error);
             if (!silent) {
-                alert('創建對話失敗: ' + error.message);
+                RtUI.notify('創建對話失敗: ' + error.message);
             }
             return null;
         } finally {
@@ -303,7 +303,7 @@ class StudyChat {
             const data = await response.json();
             
             if (!data.ok) {
-                alert('載入對話失敗: ' + (data.msg || '未知錯誤'));
+                RtUI.notify('載入對話失敗: ' + (data.msg || '未知錯誤'));
                 return;
             }
             
@@ -338,7 +338,7 @@ class StudyChat {
             
         } catch (error) {
             console.error('[StudyChat] Error loading conversation:', error);
-            alert('載入對話失敗: ' + error.message);
+            RtUI.notify('載入對話失敗: ' + error.message);
         }
     }
 
@@ -346,7 +346,7 @@ class StudyChat {
      * 刪除對話
      */
     async deleteConversation(convId) {
-        if (!confirm('確定要刪除這個對話嗎？此操作無法撤銷。')) {
+        if (!(await RtUI.confirm('要刪除這個對話嗎？刪除後無法復原。', {title: '刪除對話', confirmLabel: '刪除', danger: true}))) {
             return;
         }
         
@@ -360,11 +360,11 @@ class StudyChat {
             const data = await response.json();
             
             if (response.status === 403) {
-                alert('只有專案 owner 或這個對話的建立者可以刪除。');
+                RtUI.notify('只有專案 owner 或這個對話的建立者可以刪除。');
                 return;
             }
             if (!data.ok) {
-                alert('刪除失敗: ' + (data.msg || '未知錯誤'));
+                RtUI.notify('刪除失敗: ' + (data.msg || '未知錯誤'));
                 return;
             }
             
@@ -381,7 +381,7 @@ class StudyChat {
             
         } catch (error) {
             console.error('[StudyChat] Error deleting conversation:', error);
-            alert('刪除失敗: ' + error.message);
+            RtUI.notify('刪除失敗: ' + error.message);
         }
     }
 
@@ -389,7 +389,7 @@ class StudyChat {
      * 重新命名對話
      */
     async renameConversation(convId) {
-        const newTitle = prompt('請輸入新的對話標題:');
+        const newTitle = await RtUI.prompt('新的對話標題：', {title: '重新命名對話', confirmLabel: '儲存'});
         if (!newTitle || newTitle.trim() === '') {
             return;
         }
@@ -404,7 +404,7 @@ class StudyChat {
             const data = await response.json();
             
             if (!data.ok) {
-                alert('重新命名失敗: ' + (data.msg || '未知錯誤'));
+                RtUI.notify('重新命名失敗: ' + (data.msg || '未知錯誤'));
                 return;
             }
             
@@ -418,7 +418,7 @@ class StudyChat {
             
         } catch (error) {
             console.error('[StudyChat] Error renaming conversation:', error);
-            alert('重新命名失敗: ' + error.message);
+            RtUI.notify('重新命名失敗: ' + error.message);
         }
     }
 

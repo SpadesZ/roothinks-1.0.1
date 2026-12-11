@@ -2,7 +2,7 @@
 // 檔案路徑: app/static/js/manuscript_collab.js
 // 驗證: node --check app/static/js/manuscript_collab.js
 //路徑(./app/static/js/manuscript_collab.js)
-//版本 v1.3
+//版本 v1.4
 //更版時間 20260727-1400
 // v1.3 角色語意變更（依產品決策）：
 //   - 限定編輯（coauthor）改為「只讀得到也只寫得到被指派的章節」，
@@ -286,7 +286,7 @@ class ManuCollab {
             );
             const data = await res.json();
             if (!data.success) {
-                alert(data.message || '沒有權限變更此設定（僅擁有者可調整）。');
+                RtUI.notify(data.message || '沒有權限變更此設定（僅擁有者可調整）。');
                 await this.refreshOpenAccess();
                 return;
             }
@@ -299,7 +299,7 @@ class ManuCollab {
             }
             await this.loadPermissions();
         } catch (err) {
-            alert('設定變更失敗。');
+            RtUI.notify('設定變更失敗。');
             await this.refreshOpenAccess();
         }
     }
@@ -391,7 +391,7 @@ class ManuCollab {
     }
 
     async removeAssignment(assignmentId) {
-        if (!confirm('確定要取消這筆章節指派嗎？')) return;
+        if (!(await RtUI.confirm('要取消這筆章節指派嗎？對方將不能再編輯這個章節。', {title: '取消指派', confirmLabel: '取消指派', cancelLabel: '保留', danger: true}))) return;
         await fetch(
             `/manuscript/api/chapter/${encodeURIComponent(this.app.pid)}/assignments/${assignmentId}`,
             { method: 'DELETE' }
@@ -593,7 +593,7 @@ class ManuCollab {
         );
         const data = await res.json();
         if (!data.success) {
-            alert(data.message || '留言失敗');
+            RtUI.notify(data.message || '留言失敗');
             return;
         }
         input.value = '';
@@ -610,18 +610,18 @@ class ManuCollab {
                 body: JSON.stringify({ resolved: resolved }),
             }
         );
-        if (!res.ok) { alert('沒有權限變更這則留言。'); return; }
+        if (!res.ok) { RtUI.notify('沒有權限變更這則留言。'); return; }
         await this.refreshComments();
         this.refreshCommentBadge();
     }
 
     async deleteComment(commentId) {
-        if (!confirm('確定要刪除這則留言嗎？')) return;
+        if (!(await RtUI.confirm('要刪除這則留言嗎？', {title: '刪除留言', confirmLabel: '刪除', danger: true}))) return;
         const res = await fetch(
             `/manuscript/api/chapter/${encodeURIComponent(this.app.pid)}/comments/${commentId}`,
             { method: 'DELETE' }
         );
-        if (!res.ok) { alert('沒有權限刪除這則留言。'); return; }
+        if (!res.ok) { RtUI.notify('沒有權限刪除這則留言。'); return; }
         await this.refreshComments();
         this.refreshCommentBadge();
     }

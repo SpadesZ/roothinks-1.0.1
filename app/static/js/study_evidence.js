@@ -692,7 +692,7 @@
                 const data = await res.json().catch(() => ({}));
                 if (res.status === 409 && data.stale_suggestion && !allowStale) {
                     // 建議是根據較舊的版本提出：讓作者明確決定，不默默覆蓋之後的改寫。
-                    if (window.confirm(`${data.msg}\n\n仍要用這則建議取代目前的內容嗎？目前內容會保留在協作紀錄。`)) {
+                    if (await RtUI.confirm(`${data.msg}\n\n仍要用這則建議取代目前的內容嗎？目前內容會保留在協作紀錄。`, {title: '建議比目前版本舊', confirmLabel: '仍要取代'})) {
                         return this._resolveSuggestion(note, sg, decision, msg, true);
                     }
                     msg.textContent = '沒有接受：建議比目前版本舊。';

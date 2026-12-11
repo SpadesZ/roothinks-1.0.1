@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/manuscript_citation.js
-//路徑(./app/static/js/manuscript_citation.js) #版本 v0.1 #更版時間 20260719
+//路徑(./app/static/js/manuscript_citation.js) #版本 v0.2 #更版時間 20261211
 // Manuscript 引用建議面板：選段落 → 取得 evidence-based 建議 → 人確認採用/拒絕。
 // 設計原則：系統只建議與記錄，永不自動把 citation 寫入正文。
 // 依賴 window.wsApp（pid / drafterTargetSection / selectedSections / editorCanvas）。
@@ -132,7 +132,7 @@
     }
 
     function loadSuggestions() {
-        if (!pid()) { alert('請先選擇正式專案'); return; }
+        if (!pid()) { RtUI.notify('請先選擇正式專案'); return; }
         const section = currentSection();
         _lastClaim = currentClaimText();
         document.getElementById('citSectionLabel').innerText = section;
@@ -173,9 +173,9 @@
                     `<div class="small mt-1 ${status === 'accepted' ? 'text-success' : 'text-danger'}">已記錄：${status === 'accepted' ? '採用' : '拒絕'}（未寫入正文）</div>`);
                 card.querySelectorAll('button').forEach(b => b.disabled = true);
             } else {
-                alert('記錄失敗：' + ((data && data.message) || 'unknown'));
+                RtUI.notify('記錄失敗：' + ((data && data.message) || 'unknown'));
             }
-        }).catch(err => alert('記錄失敗：' + err));
+        }).catch(err => RtUI.notify('記錄失敗：' + err));
     }
 
     function toggleHistory() {

@@ -6,7 +6,7 @@
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/manuscript_wsui.js
 //路徑(./app/static/js/manuscript_wsui.js)
-//版本 v0.6 (Section Dropdown + Word Direct Import to 2B/2C)
+//版本 v0.7 (Section Dropdown + Word Direct Import to 2B/2C)
 //更版時間 20260421-1445
 // inner comment: 嚴格保留 v0.2 全量佈局邏輯。新增游標追蹤機制與素材庫 Modal 渲染邏輯，支援 2B/2C 富文本畫布的精準圖表注入。
 // CHANGE_PLAN_STUDY_FLOWB_2026-04-20: MVP prototype - add Word direct import path into 2B/2C and keep .doc guardrails.
@@ -49,7 +49,7 @@ class ManuUI {
     }
 
     /**
-     * 非阻塞提示條。**取代這支檔案裡所有的 alert()。**
+     * 非阻塞提示條。**取代這支檔案裡所有的 RtUI.notify()。**
      *
      * NOTE(NOTE-035) 原生 alert()/confirm() 會凍住整個 renderer —— 不是「使用者
      * 覺得煩」而已，是 renderer 行程真的停住：實測自動化的 preview_eval 直接逾時，
@@ -627,9 +627,9 @@ class ManuUI {
         this.renderManagerList();
     }
 
-    removeSectionItem(idx) { 
+    async removeSectionItem(idx) { 
         if(this.app.sections[idx].is_fixed) return;
-        if(confirm("Warning: Deleting this section will also remove its associated editor blocks. Continue?")) { 
+        if (await RtUI.confirm('刪除這個章節，也會一併移除它在章節編輯裡的內容。', {title: '刪除章節', confirmLabel: '刪除', danger: true})) { 
             this.app.sections.splice(idx, 1); 
             this.renderManagerList(); 
         } 

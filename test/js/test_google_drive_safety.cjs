@@ -2,7 +2,7 @@
 // 驗證：node test/js/test_google_drive_safety.cjs。全程合成值與 API 替身，非真 OAuth 驗收。
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const notices=[];
-const context=vm.createContext({console,window:{},document:{getElementById:()=>null},alert:message=>notices.push(message),setTimeout,clearTimeout,Date,URL,AbortController});
+const context=vm.createContext({console,window:{},document:{getElementById:()=>null},alert:message=>notices.push(message),RtUI:{notify:message=>notices.push(message)},setTimeout,clearTimeout,Date,URL,AbortController});
 vm.runInContext(fs.readFileSync('app/static/js/google_driveapi.js','utf8'),context);
 const adapter=context.window.driveAdapter;
 adapter.API_KEY='synthetic-browser-key';adapter.CLIENT_ID='synthetic-client';adapter.APP_ID='synthetic-project';
