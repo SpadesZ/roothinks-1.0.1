@@ -1,7 +1,7 @@
 # 檔案路徑: app/llm_service/llm_dispatcher.py
 # 產生時間: 2026-07-04 19:10 +08:00
-# 版本: v0.7（grounding passthrough）
-# 更新時間: 2026-08-17 +08:00
+# 版本: v0.8（逐次 attempt 記帳、單層重試）
+# 更新時間: 2026-12-11 +08:00
 # 模組定位:
 #   LLM task dispatcher：Task ID -> binding -> bus -> provider。
 # 主要責任:
@@ -9,15 +9,24 @@
 #   2. 新增結構化 error_code，避免只靠中文訊息判斷 fatal。
 #   3. 以 opt-in file cache 保守快取成功 response。
 #   4. 將 Manuscript cancel_event 傳到 bus，取消時禁止 cache 與 retry；若 provider
-#      已回傳，usage 仍照實記錄已消耗的 token。
+#      已回傳，usage 仍照實記錄已消耗的 token（outcome=cancelled）。
+#   5. (v0.8) 每一次 provider attempt 都落帳（success/provider_error/timeout/cancelled），
+#      不只成功那次；attempt 由 adapter 回報、bus 補位、本層統一寫入。
+#   6. (v0.8) 只有一層重試：暫時性 provider 錯誤只在 adapter 內重試
+#      （GOOGLE/OPENAI/OPENROUTER_*_MAX_RETRIES）。dispatch_task 的 max_retries 只
+#      重試「還沒碰到 provider」的失敗（bus 載入、系統錯誤），所以同一個請求實際打到
+#      provider 的次數 ≤ adapter max_retries+1，與呼叫端傳多少 max_retries 無關。
 # 上下游:
 #   matching task -> dispatch_task -> LlmDispatcher -> LlmBus -> provider adapter。
 # 維護提醒:
 #   - cache 預設關閉；不可保存 API key 或 connection raw row。
 #   - cancellation 是終止狀態，不得包成一般 provider error 後重試。
 #   - grounding=True 一律略過 cache，且 provider 不支援時是 fatal（不重試、不降級）。
+#   - 不要在 dispatch_task 重新加 provider-level 重試：adapter 已經重試過，兩層相乘
+#     會讓 2×3=6 次以上的實際呼叫（與計費）藏在一次「失敗」後面。
 # 驗證方式:
-#   python -m pytest test/unit/test_llm_cancellation.py test/unit/test_llm_usage_and_pricing.py -q
+#   python -m pytest test/unit/test_llm_cancellation.py test/unit/test_llm_usage_and_pricing.py \
+#     test/unit/test_llm_attempt_ledger.py -q
 # -----------------------------------------------------------------------------
 from app.llm_service.llm_model import LLMModel
 from app.llm_service.llm_bus import LlmBus
@@ -31,6 +40,7 @@ from app.services.llm_response_cache import (
 import time
 import logging
 from app.llm_service.llm_cancellation import LLMRequestCancelled, is_cancelled
+from app.llm_service import llm_usage
 
 _LOGGER = logging.getLogger("LLMDispatcher")
 
@@ -54,6 +64,7 @@ class LlmDispatcher:
         :param grounding: 要求 provider 開 Google Search grounding（只有 Google adapter 支援）
         :return: (Success: bool, Result: dict, Message: str)
         """
+        sent_to_bus = False
         try:
             if is_cancelled(cancel_event):
                 return False, {"cancelled": True}, "LLM request cancelled"
@@ -106,38 +117,90 @@ class LlmDispatcher:
                     return True, response, "Success"
             
             # 3. 執行生成
-            # 調用 Bus 的統一介面發送請求
-            ok, res, err = bus.send_message(
-                text, images, cancel_event=cancel_event, grounding=grounding
-            )
+            # 調用 Bus 的統一介面發送請求。adapter（或 bus 補位）逐次回報 attempt，
+            # 這裡收齊後在 finally 落帳——例外（含取消）也不會漏記。
+            vendor = getattr(bus, "_provider_name", "") or ""
+            model_name = getattr(bus, "_model_name", "") or ""
+            ok, res, err = False, {}, ""
+            post_return_cancel = False
+            with llm_usage.collect_provider_attempts() as attempts:
+                try:
+                    sent_to_bus = True
+                    ok, res, err = bus.send_message(
+                        text, images, cancel_event=cancel_event, grounding=grounding
+                    )
+                    # provider 已回傳、但使用者在這之後才取消：token 已計費，
+                    # 結果卻不會被使用。照實記成 cancelled（billed），不寫 cache。
+                    post_return_cancel = bool(ok) and is_cancelled(cancel_event)
+                finally:
+                    _record_attempts(
+                        task_id, vendor, model_name, attempts,
+                        fallback_usage=(res or {}).get("usage") if ok else None,
+                        fallback_ok=bool(ok),
+                        post_return_cancel=post_return_cancel,
+                    )
+            provider_attempts = len(attempts)
+
+            if post_return_cancel:
+                return False, {"cancelled": True, "provider_called": True}, "LLM request cancelled"
 
             if ok:
-                # [usage] 記在這裡而不是各個 task 類別裡：這是唯一同時知道
-                # task_id、vendor、model 與 usage 的地方，改一處就全流程涵蓋。
-                # 記錄失敗只寫 log，絕不影響回傳——使用者要的是結果不是記帳。
-                try:
-                    from app.llm_service.llm_usage import record as _record_usage
-                    _record_usage(
-                        task_id=task_id,
-                        vendor=getattr(bus, "_provider_name", "") or "",
-                        model_name=getattr(bus, "_model_name", "") or "",
-                        usage=(res or {}).get("usage"),
-                    )
-                except Exception:
-                    _LOGGER.warning("[dispatcher] usage 記錄失敗（已忽略）", exc_info=True)
-
                 if cache_key:
                     save_cached_response(cache_key, {"ok": True, "text": res.get("text", "")})
                 return True, res, "Success"
             else:
                 app_err = AppError(ErrorCode.LLM_PROVIDER_ERROR, f"Provider Error: {err}")
-                return False, {"error_code": app_err.code.value}, str(app_err)
+                return False, {
+                    "error_code": app_err.code.value,
+                    # dispatch_task 靠這個欄位判斷能不能重試：已經打到 adapter 的請求，
+                    # adapter 自己重試過了，外層再重試就是重試相乘。
+                    "provider_called": True,
+                    "provider_attempts": provider_attempts,
+                }, str(app_err)
 
         except LLMRequestCancelled:
             return False, {"cancelled": True}, "LLM request cancelled"
         except Exception as e:
             app_err = AppError(ErrorCode.LLM_PROVIDER_ERROR, "Dispatcher system error", ErrorSeverity.RECOVERABLE, e)
-            return False, {"error_code": app_err.code.value}, str(app_err)
+            # 例外若發生在 adapter 內，請求已經送出過；標成 provider_called 讓外層不再重試。
+            return False, {"error_code": app_err.code.value, "provider_called": sent_to_bus}, str(app_err)
+
+def _record_attempts(task_id, vendor, model_name, attempts, *, fallback_usage=None,
+                     fallback_ok=False, post_return_cancel=False):
+    """把收集到的 attempt 逐筆寫進 llm_usage_log。記帳失敗只寫 log，不影響回傳。
+
+    - attempts 為空但 bus 回了成功（例如被整個替換掉的 bus）：補一筆 success，
+      維持 v0.7「成功一定記帳」的行為。
+    - attempts 為空且失敗：沒有證據顯示 provider 被呼叫（quota gate 擋下、
+      grounding 不支援），不捏造 attempt。
+    - post_return_cancel：最後一筆 success 改記 cancelled（token 照算，屬於
+      cancelled_billed_tokens）。
+    """
+    try:
+        rows = [dict(a) for a in attempts]
+        if not rows and fallback_ok:
+            rows = [{"outcome": llm_usage.OUTCOME_SUCCESS, "latency_ms": None,
+                     "usage": fallback_usage}]
+        if post_return_cancel and rows:
+            for row in reversed(rows):
+                if row.get("outcome") == llm_usage.OUTCOME_SUCCESS:
+                    row["outcome"] = llm_usage.OUTCOME_CANCELLED
+                    break
+        for idx, row in enumerate(rows, start=1):
+            # [usage] 記在這裡而不是各個 task 類別裡：這是唯一同時知道
+            # task_id、vendor、model 與 usage 的地方，改一處就全流程涵蓋。
+            llm_usage.record(
+                task_id=task_id,
+                vendor=vendor,
+                model_name=model_name,
+                usage=row.get("usage"),
+                outcome=row.get("outcome") or llm_usage.OUTCOME_PROVIDER_ERROR,
+                latency_ms=row.get("latency_ms"),
+                attempt=idx,
+            )
+    except Exception:
+        _LOGGER.warning("[dispatcher] usage 記錄失敗（已忽略）", exc_info=True)
+
 
 # [Critical Fix] 實例化全域物件，供 Task 腳本 Import 使用
 dispatcher = LlmDispatcher()
@@ -149,6 +212,9 @@ def dispatch_task(
 ):
     """
     向後相容函式：回傳舊版 dict 結構，供 task_3~task_7直接使用。
+
+    max_retries 只適用於「provider 還沒被呼叫」的失敗；provider 暫時性錯誤的重試
+    由 adapter 負責（見檔頭 v0.8 第 6 點）。取消後不重試、不寫 cache。
 
     grounding=True 時額外回 `grounding` 欄位（webSearchQueries / 命中網域 / chunk 數），
     呼叫端要靠 chunk_count 判斷這次是不是真的有搜尋。
@@ -182,6 +248,11 @@ def dispatch_task(
             return {"ok": False, "cancelled": True, "msg": "LLM request cancelled"}
 
         last_msg = msg
+        # NOTE(R1-3): 單層重試。請求一旦送進 adapter（provider_called），adapter 已經依
+        # *_MAX_RETRIES 重試過暫時性錯誤；這裡再重試就是兩層相乘。只有「還沒碰到
+        # provider」的失敗（bus 載入、DB 暫時性錯誤）才用呼叫端的 max_retries。
+        if (res or {}).get("provider_called"):
+            break
         # 避免在安全阻擋或設定錯誤時做無效重試
         fatal_error_codes = {ErrorCode.LLM_NOT_BOUND.value, ErrorCode.SECRET_CONFIG_ERROR.value}
         fatal_keywords = [

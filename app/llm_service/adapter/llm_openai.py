@@ -1,12 +1,16 @@
 # 檔案路徑: app/llm_service/adapter/llm_openai.py
-# 版本: v0.3；更新時間: 2026-08-10 +08:00
+# 版本: v0.4；更新時間: 2026-12-11 +08:00
 # 模組定位: OpenAI provider adapter，含跨 worker quota gate 與 usage 正規化前置資料。
 # 主要責任: 組合文字／圖片 message、Redis 優先節流、有限重試及 provider 錯誤分類。
 # 上下游: LlmBus 傳入 prompt/filepaths/cancel_event；成功 usage 交 dispatcher 記帳。
 # 安全邊界: API key 不得寫入 log/cache；quota backend 失效才退回 process-local counters。
 # 取消契約: Manuscript job 使用 AsyncOpenAI，event 必須中止 quota wait、HTTP request 與
 #   retry backoff；無 event 的既有 task 保持同步 OpenAI client。
-# 驗證: python -m pytest test/unit/test_llm_cancellation.py test/unit/test_llm_usage_and_pricing.py -q
+# 重試／記帳契約（v0.4）: 本 adapter 是暫時性錯誤唯一的重試層（OPENAI_LLM_MAX_RETRIES）；
+#   SDK client 一律 max_retries=0（SDK 預設會再自己重試 2 次，等於第三層相乘）。
+#   每次實際送出的 request 都經 llm_usage.report_attempt_* 回報，REPORTS_ATTEMPTS=True。
+# 驗證: python -m pytest test/unit/test_llm_cancellation.py test/unit/test_llm_usage_and_pricing.py \
+#       test/unit/test_llm_attempt_ledger.py -q
 import os
 import time
 import re
@@ -27,6 +31,7 @@ from app.llm_service.llm_cancellation import (
     is_cancelled,
     run_cancellable_async,
 )
+from app.llm_service.llm_usage import report_attempt_failure, report_attempt_result
 
 logger = logging.getLogger("app.llm_service.adapter.llm_openai")
 
@@ -49,13 +54,17 @@ class OpenAIClient:
     負責與 OpenAI API 進行底層通訊，具備全域限流與多模態圖片支援
     """
 
+    # 逐次回報 provider attempt（見檔頭重試／記帳契約）。
+    REPORTS_ATTEMPTS = True
+
     def __init__(self, api_key: str, model: str = None):
         if not api_key:
             raise ValueError("OpenAI API Key is required.")
 
         self.api_key = api_key
         # 配置 SDK Client
-        self.client = OpenAI(api_key=self.api_key)
+        # R1-3：重試只在本 adapter 的迴圈做一次；SDK 內建重試關掉，避免 3×3 相乘。
+        self.client = OpenAI(api_key=self.api_key, max_retries=0)
 
         # 預設使用 gpt-4o-mini 以節省成本並保持高效能
         self.model_name = model or "gpt-4o-mini"
@@ -426,6 +435,7 @@ return {1, 0}
                 if not ok_to_send:
                     return False, {}, f"OpenAI quota throttle: {quota_msg}"
 
+                started = time.monotonic()
                 try:
                     if cancel_event is None:
                         response = self.client.chat.completions.create(
@@ -458,6 +468,7 @@ return {1, 0}
                         # 檢查是否被 Safety 攔截 (OpenAI 若違反 Policy 通常會拋出 APIError)
                         finish_reason = response.choices[0].finish_reason
                         if finish_reason == "content_filter":
+                            report_attempt_result(False, started)
                             return False, {}, "Blocked by OpenAI safety filters."
                             
                         # [usage] response.usage 原本被整個丟掉。文獻解析全走
@@ -481,25 +492,34 @@ return {1, 0}
                                 "total_tokens": getattr(usage, "total_tokens", 0) or 0,
                                 "cached_input_tokens": cached,
                             }
+                        report_attempt_result(True, started, usage=usage_dict)
                         return True, {"text": ans_text, "usage": usage_dict}, ""
                     else:
+                        report_attempt_result(False, started)
                         return False, {}, "Empty response from OpenAI."
 
-                except LLMRequestCancelled:
+                except LLMRequestCancelled as exc:
+                    report_attempt_failure(exc, started)
                     raise
                 except openai.RateLimitError as rle:
+                    report_attempt_failure(rle, started)
                     last_err = str(rle)
-                except openai.APIConnectionError as ace:
-                    last_err = f"Connection Error: {str(ace)}"
+                # APITimeoutError 是 APIConnectionError 的子類，必須先接，否則永遠記成 provider_error。
                 # [v0.2 Fix] 修正為最新的 APITimeoutError 捕捉機制
                 except openai.APITimeoutError as to_err:
+                    report_attempt_failure(to_err, started)
                     last_err = f"Timeout Error: {str(to_err)}"
+                except openai.APIConnectionError as ace:
+                    report_attempt_failure(ace, started)
+                    last_err = f"Connection Error: {str(ace)}"
                 except openai.APIStatusError as ase:
+                    report_attempt_failure(ase, started)
                     last_err = f"API Status Error ({ase.status_code}): {str(ase)}"
                     # 若為嚴重的 API 金鑰或權限錯誤，直接中斷重試
                     if ase.status_code in [401, 403]:
                         return False, {}, f"OpenAI Authentication/Permission error: {last_err}"
                 except Exception as e:
+                    report_attempt_failure(e, started)
                     last_err = str(e)
                     
                 # 檢查是否為日配額/計費耗盡錯誤：直接停，避免重試風暴
