@@ -1,6 +1,7 @@
 # Roothinks source maintenance contract
 # 檔案路徑: app/env_flags.py
 # 模組定位: 安全相關環境變數的預設值（純函式，不匯入 Flask，可單獨測試）。
+# 版本: v1.1（第二輪審查 L5：weak_secret_reason——正式環境拒絕太短或字元種類太少的 SECRET_KEY）；更新 2026-12-11
 # 主要責任: 把「預設關閉、只能用環境變數明確打開」的安全開關集中在一處，create_app 與 deploy_preflight 共用同一個判斷。
 # 維護邊界: 只讀傳入的 mapping，不讀檔、不寫任何狀態。
 # 驗證: python -m pytest test/unit/test_env_flags.py -q
@@ -53,3 +54,20 @@ def is_placeholder_secret(value: Optional[str]) -> bool:
     if "your-domain.example" in v or "example.com" in v:
         return True
     return "<" in v and ">" in v
+
+
+# 第二輪審查 L5：`SECRET_KEY=dev`、`secret`、`x`*40 不是範本值，但一樣能被猜到或暴力破解。
+# 正式環境（非 dev、非程式內 TESTING）要求至少 32 字元、至少 10 種不同字元；
+# secrets.token_urlsafe(32)／token_hex(32) 產生的值都遠超過這個門檻。
+SECRET_MIN_LENGTH = 32
+SECRET_MIN_DISTINCT = 10
+
+
+def weak_secret_reason(value: Optional[str]) -> Optional[str]:
+    """回傳密鑰太弱的原因（給操作者看的英文句子）；夠強時回傳 None。範本值另由 is_placeholder_secret 判斷。"""
+    v = (value or "").strip()
+    if len(v) < SECRET_MIN_LENGTH:
+        return f"is shorter than {SECRET_MIN_LENGTH} characters"
+    if len(set(v)) < SECRET_MIN_DISTINCT:
+        return f"uses fewer than {SECRET_MIN_DISTINCT} distinct characters"
+    return None

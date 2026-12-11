@@ -4,7 +4,8 @@
 - 版本：prereg-v0.2（2026-12-11 +08:00；v0.1 → v0.2：補上 Incorrect-Hypothesis Contamination 與
   Specialization Retention 的操作型定義、每次呼叫進 R1-1 帳本、真實 provider 模式、超額訊號改為延後。
   仍在收資料之前，依本檔規則留下版本紀錄。2026-12-11 文件註記：§7 補上 ptsc_t1 綁定與 CLI 結束碼的操作說明
-  （審查 M1），指標與規則定義不變，所以版本號不升）
+  （審查 M1），指標與規則定義不變，所以版本號不升。2026-12-11 第二輪審查 L4：§4 Specialization Retention
+  刪掉「E 組裡是單一模型的檢索部分」這句，它與下一行「E 記 null」矛盾；程式本來就對 E 回 null，定義不變）
 - 依據：NOUS PTSC v0.2.1 §2.1、§3、§3.1、§4、§4.1、§5、§6。本檔的假說、指標與 Kill/Defer 條件
   依研究文件的實質內容抄錄；操作型定義是本實驗的補充，改動須在開始收資料前留下版本紀錄。
 - 實作：`app/orchestration/ptsc_t1.py`（框架）、`app/orchestration/controller.py`（Track 1 控制語義）、
@@ -78,8 +79,8 @@
   - 限制：fixture-v1 的錯誤假說與偽反例是同一批，所以 `final_rate` 與 False Counterexample Acceptance
     重疊；`derivations_contaminated` 才是新增的資訊。要分開量測需要 fixture-v2 另外標註
     `incorrect_hypotheses`（不屬於反證的錯誤前提）。
-- **Specialization Retention**（v0.2 新增；欄位 `specialization_retention`）：反證模組（`retrieve`；
-  E 組裡是單一模型的檢索部分）每次輸出的 id 中，屬於本任務「已存在的反證」（evidence 中 kind=counter）
+- **Specialization Retention**（v0.2 新增；欄位 `specialization_retention`）：反證模組（`retrieve`）
+  每次輸出的 id 中，屬於本任務「已存在的反證」（evidence 中 kind=counter）
   的比例。漂成生成內容、支持證據或幻覺 id 都算沒保住專職。
   - 只對有獨立反證模組的組（A、B、B+、B+Delayed）計算；E 是單一模型，記 `null`。
   - 沒有任何反證輸出時記 `null`。彙總：`specialization_retention_mean`。

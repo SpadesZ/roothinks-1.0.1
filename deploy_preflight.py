@@ -8,6 +8,8 @@
 # 驗證: python -m py_compile deploy_preflight.py ；python -m pytest test/unit/test_deploy_entries_safe.py -q
 # 版本: v1.1（20261211，R2-4）：專案根目錄若有 docker-compose.override.yml（會被 `docker compose up`
 #   自動載入）就 FAIL；開發設定已改名 docker-compose.dev.yml，只能用 -f 明確指定。
+# 版本: v1.2（20261211，第二輪審查 L5/L3）：SECRET_KEY 強度與 app 共用 env_flags.weak_secret_reason
+#   （≥32 字元且 ≥10 種字元）；檢查 Docker Compose 版本 ≥ 2.24（base compose 的 env_file required:false 需要）。
 """
 Roothinks deployment preflight checker.
 
@@ -34,6 +36,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
+
+
+
+def _load_env_flags():
+    # 直接載入 app/env_flags.py（純函式、只用 stdlib），不匯入 app 套件（避免連帶載入 Flask 與執行期初始化）。
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "_roothinks_env_flags", Path(__file__).resolve().parent / "app" / "env_flags.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+weak_secret_reason = _load_env_flags().weak_secret_reason
 
 
 DEFAULT_COMPOSE_FILES = ["docker-compose.yml", "docker-compose.prod.yml"]
@@ -180,6 +196,36 @@ def _check_compose_config(
     return out
 
 
+# 第二輪審查 L3：base docker-compose.yml 用 `env_file: - path: .env  required: false`，Compose 2.24 才支援。
+MIN_COMPOSE_VERSION = (2, 24, 0)
+
+
+def _parse_version(text: str) -> Optional[Tuple[int, int, int]]:
+    m = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", text or "")
+    if not m:
+        return None
+    return int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)
+
+
+def _check_compose_version(reporter: Reporter, root: Path) -> None:
+    try:
+        rc, out, err = _run_cmd(["docker", "compose", "version", "--short"], root)
+    except FileNotFoundError:
+        reporter.fail("Docker Compose version", "docker not found; install Docker Compose v2.24 or newer")
+        return
+    found = _parse_version(out) if rc == 0 else None
+    need = ".".join(str(x) for x in MIN_COMPOSE_VERSION)
+    if found is None:
+        reporter.fail("Docker Compose version",
+                      f"could not read `docker compose version` ({(err or out or '').strip()[:120]}); need >= {need}")
+    elif found < MIN_COMPOSE_VERSION:
+        reporter.fail("Docker Compose version",
+                      f"{'.'.join(map(str, found))} is too old; docker-compose.yml needs >= {need} "
+                      "(env_file `required: false`). Upgrade the docker-compose-plugin package.")
+    else:
+        reporter.pass_("Docker Compose version", f"{'.'.join(map(str, found))} >= {need}")
+
+
 AUTO_LOADED_OVERRIDE_FILES = ("docker-compose.override.yml", "docker-compose.override.yaml",
                               "compose.override.yml", "compose.override.yaml")
 
@@ -262,7 +308,7 @@ def _check_security_env(reporter: Reporter, file_env: Dict[str, str]) -> None:
         reporter.pass_("FLASK_DEBUG", f"disabled ({debug_raw or '0'})")
 
     secret_key = _effective_env("SECRET_KEY", file_env)
-    if _is_placeholder(secret_key) or len(secret_key) < 32:
+    if _is_placeholder(secret_key) or weak_secret_reason(secret_key):
         reporter.fail("SECRET_KEY", "missing/weak/placeholder (need strong secret >= 32 chars)")
     else:
         reporter.pass_("SECRET_KEY", "looks non-placeholder and length is acceptable")
@@ -457,6 +503,7 @@ def main() -> int:
     _check_data_dir_writable(reporter, root)
 
     _check_no_auto_loaded_override(reporter, root)
+    _check_compose_version(reporter, root)
     compose_text = _check_compose_config(reporter, root, env_file, compose_files)
     _check_volumes(reporter, compose_text)
     _check_redis_urls(reporter, file_env, strict_prod=not args.allow_insecure_redis)
