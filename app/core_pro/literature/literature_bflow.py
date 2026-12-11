@@ -2,7 +2,7 @@
 # 上下游: Literature routes/runner 呼叫本層，讀寫 data/<pid>/literature、EvidenceSegment 與 LLM task，結果回到 Literature UI。
 # 檔案路徑: app/core_pro/literature/literature_bflow.py
 # 產生時間: 2026-07-04 21:10 +08:00
-# 版本: v0.3
+# 版本: v0.4（Round 3：按「停止」後還沒開始的翻譯不做，狀態回到排入前）
 # 模組定位:
 #   Flow B translation/reflow route adapter and runtime helpers.
 # 主要責任: 組裝 Flow B runtime dependencies、翻譯與 job config，讓 route/CLI 共用同一執行路徑。
@@ -257,6 +257,8 @@ def run_translation_impl(deps: FlowBRouteDeps):
     run_ids = {}
     flow_a_not_ready = []
     busy_ids = []
+    prior_status = {}
+    queued_at = time.time()   # Round 3 U5：之後按「停止」的話，還沒開始的翻譯不做
 
     for pid_paper in paper_ids:
         paper_row = deps.Paper.query.filter_by(paper_id=pid_paper, pid=pid).first()
@@ -282,6 +284,7 @@ def run_translation_impl(deps: FlowBRouteDeps):
             continue
 
         queued_ids.append(pid_paper)
+        prior_status[pid_paper] = (paper_row.interpretation_status if paper_row else "") or "gold_ready"
         run_id = deps._new_run_id("flow_b", pid, pid_paper)
         run_ids[pid_paper] = run_id
         deps._write_job_config(pid, pid_paper, flow="flow_b", run_id=run_id)
@@ -344,6 +347,14 @@ def run_translation_impl(deps: FlowBRouteDeps):
         with app_obj.app_context():
             run_id = str(target_run_id or "")
             pid_paper = str(target_paper_id or "")
+            from app.core_pro.literature import literature_stop
+            if literature_stop.stop_requested(target_pid, queued_at):
+                # 還沒開始就被停止：回到排入前的狀態，不產生任何翻譯產物。
+                deps._update_paper_status(target_pid, pid_paper, prior_status.get(pid_paper) or "gold_ready",
+                                          "已停止：使用者按了停止，這篇尚未翻譯")
+                deps._append_flow_event(target_pid, pid_paper, flow="flow_b", event="cancelled", run_id=run_id,
+                                        status="cancelled", message="stopped by user before start")
+                return
             trans_output = ""
             try:
                 started_ts = time.time()

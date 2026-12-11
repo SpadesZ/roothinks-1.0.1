@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_app.js
-//路徑(app/static/js/literature_app.js) #版本 v4.1-StatusResilience #更版時間 20261211
+//路徑(app/static/js/literature_app.js) #版本 v4.2-StopProcessing #更版時間 20261211
 
 /**
  * Roothinks Literature Application Logic (Merged v3.8)
@@ -1139,6 +1139,46 @@ window.literatureApp = {
         });
         tbody.innerHTML = html;
         this.updateFlowBButtonState();
+        this.updateStopButton();
+    },
+
+    // Round 3 U5：有文件在解析／翻譯（含排隊）時顯示「停止處理」與件數。
+    updateStopButton: function() {
+        const running = Object.values(this.paperStatusMap || {}).filter(s => s === 'processing_A' || s === 'processing_B'
+            || s === 't5_queued' || s === 't5_running' || s === 'translating_local' || s === 'judging_llm').length;
+        const btn = document.getElementById('btnStopProcessing');
+        const hint = document.getElementById('pipelineRunningHint');
+        if (btn) btn.classList.toggle('d-none', running === 0 && !this.stopPending);
+        if (hint) {
+            hint.classList.toggle('d-none', running === 0);
+            hint.textContent = running ? `處理中 ${running} 篇（每篇約需數分鐘）` : '';
+        }
+        if (running === 0 && this.stopPending) {
+            this.stopPending = false;
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-stop-circle me-1" aria-hidden="true"></i>停止處理'; btn.classList.add('d-none'); }
+            RtUI.notify('已停止處理。沒處理完的文件可以之後再按「文獻解析」或「文獻翻譯」重新開始。', 'success');
+        }
+    },
+
+    stopProcessing: async function() {
+        if (!(await RtUI.confirm('要停止這個研究目前的解析與翻譯嗎？正在處理的那一步會先做完（避免留下半成品），還沒開始的文件不會處理。已完成的結果都會保留。',
+            {title: '停止處理', confirmLabel: '停止處理', cancelLabel: '繼續處理', danger: true}))) return;
+        const btn = document.getElementById('btnStopProcessing');
+        if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>正在停止…'; }
+        try {
+            const res = await fetch('/api/literature/stop_processing', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ pid: this.currentPid }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.status !== 'success') throw new Error(data.message || `HTTP ${res.status}`);
+            this.stopPending = true;
+            RtUI.notify(data.message || '已要求停止。', 'info');
+            this.loadPipelineTable();
+        } catch (err) {
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-stop-circle me-1" aria-hidden="true"></i>停止處理'; }
+            RtUI.notify('沒有送出停止要求：' + (err.message || err) + '。請再試一次。', 'danger');
+        }
     },
 
     triggerPipeline: function(paperId, btnElement) {
