@@ -4,7 +4,7 @@
 #   2. 稿件存檔不落盤 token；讀取舊版本時去除 token，但不改寫舊檔（不動既有資料）。
 #   3. 圖片路由：session 成員不需要 token（main 的全域模組守衛本來就擋非成員；這裡再明確檢查一次）。
 #   4. 只有 token 的用戶端：標頭 token 換到限定本專案圖片路徑的 HttpOnly 票證 cookie；票證不含 token、
-#      換專案無效、竄改無效、token 從設定移除後立即無效。網址 token 預設仍相容，可設 API_QUERY_TOKEN_ALLOWED=0 關閉。
+#      換專案無效、竄改無效、token 從設定移除後立即無效。網址 token 預設拒絕，只有 API_QUERY_TOKEN_ALLOWED=1 明確打開才接受。
 #   5. gunicorn 存取日誌遮罩 token 值。
 #   6. 前端程式不再組出 access_token= 網址。
 # 驗證：python -m pytest test/unit/test_url_credentials.py -q
@@ -105,6 +105,7 @@ def test_session_plus_api_mode_members_need_no_url_token(monkeypatch, tmp_path):
 
 @pytest.fixture()
 def token_app(monkeypatch, tmp_path):
+    monkeypatch.delenv("API_QUERY_TOKEN_ALLOWED", raising=False)
     app = _app(monkeypatch, tmp_path, AUTH_MODE="none", API_AUTH_ENABLED=True, API_BEARER_TOKENS=[GOOD, PROJECT_ONLY],
                TOKEN_ACL_MAP={GOOD: {"allowed_pids": [PID]}, PROJECT_ONLY: {"allowed_pids": [OTHER]}})
     yield app
@@ -142,13 +143,28 @@ def test_ticket_tamper_expiry_and_revocation(token_app):
         assert image_ticket_cookie_name(PID) != image_ticket_cookie_name(OTHER)
 
 
-def test_query_token_is_compatible_by_default_and_can_be_disabled(token_app):
+def test_query_token_is_rejected_by_default_and_only_opt_in_accepts(token_app):
     c = token_app.test_client()
     img = f"/manuscript/image/{PID}/fig.png"
-    assert c.get(f"{img}?access_token={GOOD}").status_code == 200
-    token_app.config["API_QUERY_TOKEN_ALLOWED"] = False
+    assert token_app.config["API_QUERY_TOKEN_ALLOWED"] is False, "未設定環境變數時預設拒絕網址 token"
     assert c.get(f"{img}?access_token={GOOD}").status_code == 401
+    assert c.get(f"{img}?token={GOOD}").status_code == 401
     assert c.get(img, headers={"Authorization": f"Bearer {GOOD}"}).status_code == 200
+    token_app.config["API_QUERY_TOKEN_ALLOWED"] = True  # 舊用戶端過渡：明確打開
+    c2 = token_app.test_client(use_cookies=False)
+    assert c2.get(f"{img}?access_token={GOOD}").status_code == 200
+
+
+def test_query_token_opt_in_is_read_from_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("API_QUERY_TOKEN_ALLOWED", "1")
+    app = _app(monkeypatch, tmp_path, AUTH_MODE="none", API_AUTH_ENABLED=True, API_BEARER_TOKENS=[GOOD],
+               TOKEN_ACL_MAP={GOOD: {"allowed_pids": [PID]}})
+    try:
+        assert app.config["API_QUERY_TOKEN_ALLOWED"] is True
+        c = app.test_client(use_cookies=False)
+        assert c.get(f"/manuscript/image/{PID}/fig.png?access_token={GOOD}").status_code == 200
+    finally:
+        _dispose(app)
 
 
 def test_manuscript_save_strips_and_legacy_read_does_not_rewrite(monkeypatch, tmp_path):
@@ -253,7 +269,7 @@ def test_shutoff_check_script_before_and_after(monkeypatch, tmp_path, allowed):
 
 
 @pytest.mark.parametrize("env,levels", [
-    ({}, {"SESSION_COOKIE_SECURE": "PASS", "API_QUERY_TOKEN_ALLOWED": "WARN"}),
+    ({}, {"SESSION_COOKIE_SECURE": "PASS", "API_QUERY_TOKEN_ALLOWED": "PASS"}),
     ({"SESSION_COOKIE_SECURE": "0", "API_QUERY_TOKEN_ALLOWED": "1"}, {"SESSION_COOKIE_SECURE": "FAIL", "API_QUERY_TOKEN_ALLOWED": "WARN"}),
     ({"SESSION_COOKIE_SECURE": "1", "API_QUERY_TOKEN_ALLOWED": "0"}, {"SESSION_COOKIE_SECURE": "PASS", "API_QUERY_TOKEN_ALLOWED": "PASS"}),
 ])

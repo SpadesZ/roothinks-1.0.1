@@ -1,5 +1,8 @@
 # Runbook：關閉網址 token（`API_QUERY_TOKEN_ALLOWED=0`）與 token 輪替
 
+> 2026-12-11 更新：程式預設已改為**拒絕**網址 token（`app/env_flags.py`）。未設定 `API_QUERY_TOKEN_ALLOWED` 就等於 0；
+> 仍有舊用戶端時，必須明確設 `API_QUERY_TOKEN_ALLOWED=1` 才會接受。下面的流程改讀為「從明確設 1 的過渡狀態切回 0」。
+
 狀態：**準備好，未執行**。每一步都需要 Owner 授權。工程端不輪替、不部署、不讀正式日誌。
 
 ## 0. 前提

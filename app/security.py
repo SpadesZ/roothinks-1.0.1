@@ -169,10 +169,10 @@ def _extract_bearer_fallback() -> str:
     if header:
         return header
     # 網址參數 token 會被存取日誌、代理與瀏覽器紀錄保存。前端已不再這樣送；
-    # 為了相容舊用戶端預設仍接受，Owner 可設 API_QUERY_TOKEN_ALLOWED=0 關閉。
+    # 預設拒絕（設定缺漏時也拒絕），只有 API_QUERY_TOKEN_ALLOWED=1 時為舊用戶端暫時打開。
     query = request.args.get("access_token", "").strip() or request.args.get("token", "").strip()
     if query:
-        if not current_app.config.get("API_QUERY_TOKEN_ALLOWED", True):
+        if not current_app.config.get("API_QUERY_TOKEN_ALLOWED", False):
             return ""
         LOGGER.warning("[auth] token sent in URL query for %s; use the Authorization header", request.path)
     return query
@@ -233,7 +233,7 @@ def require_socket_auth(auth_payload: Optional[Dict[str, Any]]) -> str:
 
     if not token:
         query = request.args.get("token", "").strip() or request.args.get("access_token", "").strip()
-        if query and not current_app.config.get("API_QUERY_TOKEN_ALLOWED", True):
+        if query and not current_app.config.get("API_QUERY_TOKEN_ALLOWED", False):
             query = ""
         token = query or _extract_bearer_from_header()
 
