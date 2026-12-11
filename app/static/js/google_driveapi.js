@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 //路徑(./app/static/js/google_driveapi.js)
-//版本 v0.2 (Google Drive Adapter + Word import mime)
+//版本 v0.3 (Google Drive Adapter + Word import mime)
 //更版時間 20260421-1415
 // CHANGE_PLAN_STUDY_FLOWB_2026-04-20: MVP prototype - enable Word (.docx/.doc) selection in Drive picker.
 
@@ -93,7 +93,7 @@ class GoogleDriveAdapter {
                 client_id: this.CLIENT_ID,
                 scope: this.SCOPES,
                 callback: () => {}, // defined at request time
-                error_callback: () => { this.accessToken = null; this.tokenExpiresAt = 0; alert('Google 授權未完成；可稍後重試或使用本機匯入。'); },
+                error_callback: () => { this.accessToken = null; this.tokenExpiresAt = 0; RtUI.notify('Google 授權未完成；可稍後重試或使用本機匯入。'); },
             });
             this.gisInited = true;
             console.log("[DriveAdapter] GIS Loaded.");
@@ -106,11 +106,11 @@ class GoogleDriveAdapter {
      */
     openPicker(callback) {
         if (![this.API_KEY, this.CLIENT_ID, this.APP_ID].every(value => value && !value.startsWith('YOUR_'))) {
-            alert('Google Drive 尚未由管理者配置；可使用本機匯入。');
+            RtUI.notify('Google Drive 尚未由管理者配置；可使用本機匯入。');
             return false;
         }
         if (!this.pickerInited || !this.gisInited || !this.tokenClient) {
-            alert('Google SDK 尚未就緒或無法連線；可稍後重試或使用本機匯入。');
+            RtUI.notify('Google SDK 尚未就緒或無法連線；可稍後重試或使用本機匯入。');
             return false;
         }
 
@@ -126,7 +126,7 @@ class GoogleDriveAdapter {
                 if (!response || response.error !== undefined || !response.access_token || !(Number(response.expires_in) > 0)) {
                     this.accessToken = null;
                     this.tokenExpiresAt = 0;
-                    alert('Google 授權未完成；未匯入任何內容。');
+                    RtUI.notify('Google 授權未完成；未匯入任何內容。');
                     return;
                 }
                 this.accessToken = response.access_token;
@@ -146,7 +146,7 @@ class GoogleDriveAdapter {
 
     createPicker() {
         if (!this.pickerInited) {
-            alert("Google API 尚未完全載入，請稍後再試。");
+            RtUI.notify("Google API 尚未完全載入，請稍後再試。");
             return;
         }
 
@@ -195,7 +195,7 @@ class GoogleDriveAdapter {
                 }
             } catch (err) {
                 console.error("[DriveAdapter] Download Error:", err);
-                alert("無法下載檔案內容，請確認權限或檔案類型。");
+                RtUI.notify("無法下載檔案內容，請確認權限或檔案類型。");
             }
         }
     }

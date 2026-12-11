@@ -2,7 +2,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 檔案路徑: roothinks/app/static/js/dashboard.js
 // 產生時間: 2026-07-19 11:40 +08:00
-// 版本: v2.0
+// 版本: v2.1
 // 模組定位:
 //   Dashboard 專案管理中心前端:專案列表、建立/編輯 modal、刪除流程。
 // 主要責任: 初始化 Dashboard 專案清單、workflow status、成員選單與導頁狀態，依 server 授權結果顯示操作。
@@ -14,9 +14,9 @@
 //     (1) 建立驗證改為與後端/UI 標示一致——只有「專案名稱」與「一位主持人
 //         (姓名至少一種)」必填;舊版強制 Table 1 全欄位+PI 單位,
 //         但 UI 只在名稱標 *,使用者必被 alert 擋下。
-//     (2) submitCreate 流程的 alert() 改為 modal 內 inline 錯誤(#create-form-error)
+//     (2) submitCreate 流程的 RtUI.notify() 改為 modal 內 inline 錯誤(#create-form-error)
 //         與非阻塞 toast;原生 alert 會凍住頁面且自動化不可測。
-//   - 其餘既有 alert()(約 120 處)尚未替換,屬後續 UX 債。
+//   - 其餘既有 RtUI.notify()(約 120 處)尚未替換,屬後續 UX 債。
 //   - v2.0 本次新增成員管理 modal(#membersModal):owner 可新增/改角色/移除成員;
 //     非 owner 唯讀+退出;AUTH_MODE=none(me 401)顯示單機提示。
 // 驗證方式:
@@ -733,7 +733,7 @@ function addEmailField(btn) {
     const container = btn.closest('.email-container');
     const rows = container.querySelectorAll('.email-row');
     if (rows.length >= 3) {
-        alert('最多只能新增 3 組 Email (Max 3 emails allowed)');
+        RtUI.notify('最多只能新增 3 組 Email (Max 3 emails allowed)');
         return;
     }
     const newRow = document.createElement('div');
@@ -768,7 +768,7 @@ function showCreateFormError(msg) {
         box.classList.remove('d-none');
         box.scrollIntoView({ block: 'nearest' });
     } else {
-        alert(msg); // 後備:error div 不存在時退回 alert
+        RtUI.notify(msg); // 後備:error div 不存在時退回 alert
     }
 }
 
@@ -893,7 +893,7 @@ async function deleteProject(event, pid) {
         event.stopPropagation();
     }
 
-    if (!confirm(`確定要刪除專案 ${pid} 嗎？\n此動作僅刪除目前專案，不會連帶刪除配對專案。`)) return;
+    if (!(await RtUI.confirm(`要刪除研究「${pid}」嗎？\n只刪除這個研究，不會連帶刪除配對的待擬／正式研究。刪除後無法復原。`, {title: '刪除研究', confirmLabel: '刪除', danger: true}))) return;
 
     try {
         const encodedPid = encodeURIComponent(pid);
@@ -905,10 +905,10 @@ async function deleteProject(event, pid) {
         if (result.success) {
             fetchProjects(currentStatus);
         } else {
-            alert('刪除失敗: ' + result.message);
+            RtUI.notify('刪除失敗: ' + result.message);
         }
     } catch (e) {
-        alert('系統錯誤: ' + e.message);
+        RtUI.notify('系統錯誤: ' + e.message);
     }
 }
 

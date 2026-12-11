@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_library.js
-//路徑(./app/static/js/literature_library.js) #版本 v0.1 #更版時間 20260719
+//路徑(./app/static/js/literature_library.js) #版本 v0.2 #更版時間 20261211
 // 持久文獻庫最小面板：列表/篩選/狀態更新/匯入/匯出/索引重建。
 // 依賴 window.literatureApp.currentPid；所有寫入皆走後端 API，前端不持狀態。
 (function () {
@@ -26,13 +26,13 @@
     let loadedEntries = [];
 
     window.recoverLiteratureUpload = async function (failure, projectId) {
-        if (!failure.original_saved || !confirm(`原件 ${failure.paper_id} 已保留。現在只補登記？原件不會重寫；未完成的文獻連結請到清單核對。`)) return;
+        if (!failure.original_saved || !(await RtUI.confirm(`原始檔「${failure.paper_id}」已經存好，只是登記沒完成。要現在補登記嗎？原始檔不會被改寫；完成後請到文獻清單核對連結。`, {title: '補登記上傳', confirmLabel: '補登記'}))) return;
         const response = await fetch('/api/literature/recover_upload', {
             method:'POST', headers:{'Content-Type':'application/json'},
             body:JSON.stringify({pid:projectId,paper_id:failure.paper_id})
         });
         const result = await response.json();
-        alert(response.ok ? `補登記完成：${result.paper_id}。請核對文獻連結與納入理由。` : (result.message || '補登記失敗；原件仍保留。'));
+        RtUI.notify(response.ok ? `補登記完成：${result.paper_id}。請核對文獻連結與納入理由。` : (result.message || '補登記失敗；原件仍保留。'));
         if (response.ok && projectId === pid()) await loadLibrary();
     };
 
@@ -197,7 +197,7 @@
             items = JSON.parse(box.value);
             if (!Array.isArray(items)) throw new Error("需要 JSON 陣列");
         } catch (err) {
-            alert(`JSON 解析失敗: ${err}`);
+            RtUI.notify(`JSON 解析失敗: ${err}`);
             return;
         }
         try {
@@ -208,19 +208,19 @@
             });
             const data = await res.json();
             if (data.status === "success") {
-                alert(`匯入完成: +${data.added} 新增, ${data.updated} 更新, ${data.skipped} 略過`);
+                RtUI.notify(`匯入完成: +${data.added} 新增, ${data.updated} 更新, ${data.skipped} 略過`);
                 box.value = "";
                 loadLibrary();
             } else {
-                alert(`匯入失敗: ${data.message || "unknown"}`);
+                RtUI.notify(`匯入失敗: ${data.message || "unknown"}`);
             }
         } catch (err) {
-            alert(`匯入失敗: ${err}`);
+            RtUI.notify(`匯入失敗: ${err}`);
         }
     }
 
     async function rebuildIndex() {
-        if (!confirm("重建本專案 evidence index？（冪等，可重複執行）")) return;
+        if (!(await RtUI.confirm('要重建這個研究的證據索引嗎？可以重複執行，不會改動文獻內容。', {title: '重建證據索引', confirmLabel: '重建'}))) return;
         try {
             const res = await fetch("/api/literature/rebuild_evidence_index", {
                 method: "POST",
@@ -229,12 +229,12 @@
             });
             const data = await res.json();
             if (data.status === "success") {
-                alert(`索引完成: ${data.papers_indexed} 篇入索引, ${data.papers_skipped} 篇無 artifacts`);
+                RtUI.notify(`索引完成: ${data.papers_indexed} 篇入索引, ${data.papers_skipped} 篇無 artifacts`);
             } else {
-                alert(`重建失敗: ${data.message || "unknown"}`);
+                RtUI.notify(`重建失敗: ${data.message || "unknown"}`);
             }
         } catch (err) {
-            alert(`重建失敗: ${err}`);
+            RtUI.notify(`重建失敗: ${err}`);
         }
     }
 

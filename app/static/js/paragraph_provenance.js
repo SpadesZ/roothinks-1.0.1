@@ -307,7 +307,7 @@
     }
 
     async function retract(linkId) {
-        const reason = window.prompt('撤回原因（會保留在紀錄中）', '');
+        const reason = await RtUI.prompt('撤回原因（會保留在紀錄中）', {title: '撤回這筆來源連結', defaultValue: '', confirmLabel: '撤回'});
         if (reason === null) return;
         try {
             await api('/manuscript/api/provenance/retract', { pid, link_id: linkId, base_rev: rev, reason });

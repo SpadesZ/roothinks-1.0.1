@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_app.js
-//路徑(app/static/js/literature_app.js) #版本 v4.0-StatusResilience #更版時間 20260430-1915
+//路徑(app/static/js/literature_app.js) #版本 v4.1-StatusResilience #更版時間 20261211
 
 /**
  * Roothinks Literature Application Logic (Merged v3.8)
@@ -99,10 +99,10 @@ window.literatureApp = {
                 if (data.status !== 'success') {
                     throw new Error(data.message || 'preload failed');
                 }
-                alert('翻譯模組已就緒。');
+                RtUI.notify('翻譯模組已就緒。');
             })
             .catch(err => {
-                alert('預熱失敗: ' + err.message);
+                RtUI.notify('預熱失敗: ' + err.message);
             })
             .finally(() => {
                 if (btn) {
@@ -268,8 +268,8 @@ window.literatureApp = {
         });
     },
 
-    unlockProject: function() {
-        const newPid = prompt('請輸入新的專案ID:', this.currentPid);
+    unlockProject: async function() {
+        const newPid = await RtUI.prompt('輸入要切換的研究代碼（可在 Dashboard 的研究卡片上看到）：', {title: '切換研究', defaultValue: this.currentPid, confirmLabel: '切換'});
         if (newPid && newPid.trim() !== '') {
             this.currentPid = newPid.trim();
             document.getElementById('currentPid').innerText = this.currentPid;
@@ -285,7 +285,7 @@ window.literatureApp = {
             if (typeof this.refreshPipelineStatus === 'function') {
                 this.refreshPipelineStatus();
             }
-            alert(`已切換至專案: ${this.currentPid}`);
+            RtUI.notify(`已切換至專案: ${this.currentPid}`);
         }
     },
 
@@ -348,7 +348,7 @@ window.literatureApp = {
     // --- Context Logic (Preserved v3.7) ---
     saveContext: function() {
         const text = document.getElementById('manualTopic').value;
-        if(!text) { alert("Context cannot be empty"); return; }
+        if(!text) { RtUI.notify("Context cannot be empty"); return; }
 
         fetch('/api/literature/save_context', {
             method: 'POST',
@@ -358,10 +358,10 @@ window.literatureApp = {
         .then(res => res.json())
         .then(data => {
             if(data.status === 'success') {
-                alert("Context saved!");
+                RtUI.notify("Context saved!");
                 this.loadContextHistory();
             } else {
-                alert("Error: " + data.message);
+                RtUI.notify("Error: " + data.message);
             }
         });
     },
@@ -394,8 +394,8 @@ window.literatureApp = {
     },
 
     // [New] Delete Paper Function
-    deletePaper: function(paperId) {
-        if (!confirm(`確定要刪除文件 ${paperId} 嗎？此操作無法復原。`)) return;
+    deletePaper: async function(paperId) {
+        if (!(await RtUI.confirm(`要刪除文件「${paperId}」嗎？原始 PDF、解析與翻譯結果會一起刪除，無法復原。`, {title: '刪除文件', confirmLabel: '刪除', danger: true}))) return;
         
         fetch(`/api/literature/delete_paper`, {
             method: 'POST',
@@ -405,17 +405,17 @@ window.literatureApp = {
         .then(res => res.json().then(data => ({ status: res.status, data })))
         .then(({ status, data }) => {
             if(data.status === 'success') {
-                alert('文件已刪除');
+                RtUI.notify('文件已刪除');
                 this.loadPipelineTable();
             } else if (status === 403) {
-                alert('只有專案 owner 可以刪除文件（會一併刪除原始 PDF，無法復原）。');
+                RtUI.notify('只有專案 owner 可以刪除文件（會一併刪除原始 PDF，無法復原）。');
             } else {
-                alert('刪除失敗: ' + (data.message || 'Unknown error'));
+                RtUI.notify('刪除失敗: ' + (data.message || 'Unknown error'));
             }
         })
         .catch(err => {
             console.error('Delete error:', err);
-            alert('刪除錯誤: ' + err.message);
+            RtUI.notify('刪除錯誤: ' + err.message);
         });
     },
 
@@ -452,7 +452,7 @@ window.literatureApp = {
 
     executeSearch: function() {
         const context = document.getElementById('manualTopic').value;
-        if(!context) { alert("Please define context first."); return; }
+        if(!context) { RtUI.notify("Please define context first."); return; }
 
         const btn = document.getElementById('btnSearch');
         const spinner = document.getElementById('btnSearchSpinner');
@@ -490,7 +490,7 @@ window.literatureApp = {
         .catch(err => {
             btn.disabled = false;
             spinner.style.display = 'none';
-            alert("Search failed: " + err);
+            RtUI.notify("Search failed: " + err);
         });
     },
 
@@ -629,11 +629,11 @@ window.literatureApp = {
         console.log(`[literatureApp._displaySearchResults] ✓ Rendered ${citations.length} citations`);
     },
 
-    clearSearchResults: function() {
+    clearSearchResults: async function() {
         /**
          * 清除已保存的搜尋結果
          */
-        if(!confirm("確定要清除搜尋結果嗎？")) return;
+        if (!(await RtUI.confirm('要清除這次的搜尋結果嗎？已加入文獻庫的文獻不受影響。', {title: '清除搜尋結果', confirmLabel: '清除', danger: true}))) return;
         
         fetch('/api/literature/clear_search_results', {
             method: 'POST',
@@ -645,7 +645,7 @@ window.literatureApp = {
             if(data.status === 'success') {
                 document.getElementById('searchResultArea').style.display = 'none';
                 document.getElementById('apaList').innerHTML = '';
-                alert("搜尋結果已清除，您可以重新搜尋");
+                RtUI.notify("搜尋結果已清除，您可以重新搜尋");
             }
         });
     },
@@ -678,17 +678,17 @@ window.literatureApp = {
             }
             
             if (data.status === 'success') {
-                alert(`上傳成功。\n文件 ID: ${data.paper_id}`);
+                RtUI.notify(`上傳成功。\n文件 ID: ${data.paper_id}`);
                 this.loadPipelineTable();
                 window.literatureLibrary?.loadLibrary();
             } else {
-                alert('上傳失敗: ' + data.message);
+                RtUI.notify('上傳失敗: ' + data.message);
                 window.recoverLiteratureUpload?.(data,formData.get('pid'));
             }
         })
         .catch(err => {
             console.error(err);
-            alert('上傳錯誤: ' + err.message);
+            RtUI.notify('上傳錯誤: ' + err.message);
         });
     },
 
@@ -1148,7 +1148,7 @@ window.literatureApp = {
             btnElement = document.querySelector(`.btn-trigger-ai[data-id="${paperId}"]`);
         }
         if (!btnElement) {
-            alert('按鈕元素錯誤');
+            RtUI.notify('按鈕元素錯誤');
             return;
         }
 
@@ -1164,7 +1164,7 @@ window.literatureApp = {
             .then(res => res.json())
             .then(data => {
                 if (data.status !== 'success') {
-                    alert('觸發失敗：' + (data.message || '未知錯誤'));
+                    RtUI.notify('觸發失敗：' + (data.message || '未知錯誤'));
                     btnElement.disabled = false;
                     btnElement.innerHTML = originalText;
                 } else {
@@ -1175,7 +1175,7 @@ window.literatureApp = {
                 }
             })
             .catch(err => {
-                alert('觸發失敗：' + err.message);
+                RtUI.notify('觸發失敗：' + err.message);
                 btnElement.disabled = false;
                 btnElement.innerHTML = originalText;
             });
@@ -1183,7 +1183,7 @@ window.literatureApp = {
 
     triggerTranslation: function(paperId, btnElement) {
         if (!this.canRunFlowBForPaper(paperId)) {
-            alert('此文件尚未完成解析，請先執行「文獻解析」。');
+            RtUI.notify('此文件尚未完成解析，請先執行「文獻解析」。');
             return;
         }
 
@@ -1191,7 +1191,7 @@ window.literatureApp = {
             btnElement = document.querySelector(`.btn-trigger-translation[data-id="${paperId}"]`);
         }
         if (!btnElement) {
-            alert('按鈕元素錯誤');
+            RtUI.notify('按鈕元素錯誤');
             return;
         }
 
@@ -1211,7 +1211,7 @@ window.literatureApp = {
             .then(res => res.json())
             .then(data => {
                 if (data.status !== 'success') {
-                    alert('觸發失敗：' + (data.message || '未知錯誤'));
+                    RtUI.notify('觸發失敗：' + (data.message || '未知錯誤'));
                     btnElement.disabled = false;
                     btnElement.innerHTML = originalText;
                 } else {
@@ -1222,22 +1222,22 @@ window.literatureApp = {
                 }
             })
             .catch(err => {
-                alert('觸發失敗：' + err.message);
+                RtUI.notify('觸發失敗：' + err.message);
                 btnElement.disabled = false;
                 btnElement.innerHTML = originalText;
             });
     },
 
-    runPipelineBatch: function() {
+    runPipelineBatch: async function() {
         const checkboxes = document.querySelectorAll('.paper-checkbox:checked');
         const ids = Array.from(checkboxes).map(cb => cb.value);
 
         if (ids.length === 0) {
-            alert('請先勾選至少一份文件！');
+            RtUI.notify('請先勾選至少一份文件！');
             return;
         }
 
-        if (!confirm(`確定要對 ${ids.length} 份文件執行文獻解析?`)) return;
+        if (!(await RtUI.confirm(`要解析勾選的 ${ids.length} 份文件嗎？每份大約需要幾分鐘；進行中可以在下方表格看進度，也可以取消。`, {title: '解析全文', confirmLabel: '開始解析'}))) return;
 
         fetch('/api/literature/run_batch', {
             method: 'POST',
@@ -1248,32 +1248,32 @@ window.literatureApp = {
             .then(data => {
                 if (data.status !== 'success') {
                     const detailText = this.formatQueueDetails(data.details);
-                    alert(`觸發失敗: ${data.message || '未知錯誤'}${detailText ? '\n' + detailText : ''}`);
+                    RtUI.notify(`觸發失敗: ${data.message || '未知錯誤'}${detailText ? '\n' + detailText : ''}`);
                     return;
                 }
                 const detailText = this.formatQueueDetails(data.details);
-                alert(`${data.message || '已啟動'}${detailText ? '\n' + detailText : ''}`);
+                RtUI.notify(`${data.message || '已啟動'}${detailText ? '\n' + detailText : ''}`);
                 this.loadPipelineTable();
             });
     },
 
-    runTranslationBatch: function() {
+    runTranslationBatch: async function() {
         const checkboxes = document.querySelectorAll('.paper-checkbox:checked');
         const ids = Array.from(checkboxes).map(cb => cb.value);
 
         if (ids.length === 0) {
-            alert('請先勾選至少一份文件！');
+            RtUI.notify('請先勾選至少一份文件！');
             return;
         }
 
         const blocked = ids.filter(id => !this.canRunFlowBForPaper(id));
         if (blocked.length > 0) {
-            alert(`以下文件尚未完成解析：${blocked.join(', ')}`);
+            RtUI.notify(`以下文件尚未完成解析：${blocked.join(', ')}`);
             this.updateFlowBButtonState();
             return;
         }
 
-        if (!confirm(`確定要對 ${ids.length} 份文件執行文獻翻譯?`)) return;
+        if (!(await RtUI.confirm(`要翻譯勾選的 ${ids.length} 份文件嗎？翻譯會使用 AI 模型（會產生費用）；進行中可以取消。`, {title: '翻譯全文', confirmLabel: '開始翻譯'}))) return;
 
         fetch('/api/literature/run_translation', {
             method: 'POST',
@@ -1284,11 +1284,11 @@ window.literatureApp = {
             .then(data => {
                 if (data.status !== 'success') {
                     const detailText = this.formatQueueDetails(data.details);
-                    alert(`觸發失敗: ${data.message || '未知錯誤'}${detailText ? '\n' + detailText : ''}`);
+                    RtUI.notify(`觸發失敗: ${data.message || '未知錯誤'}${detailText ? '\n' + detailText : ''}`);
                     return;
                 }
                 const detailText = this.formatQueueDetails(data.details);
-                alert(`${data.message || '已啟動'}${detailText ? '\n' + detailText : ''}`);
+                RtUI.notify(`${data.message || '已啟動'}${detailText ? '\n' + detailText : ''}`);
                 this.loadPipelineTable();
             });
     },
@@ -1515,7 +1515,7 @@ window.literatureApp = {
 
         saveAndRerun: function() {
             if(!this.rawJsonData) {
-                alert("沒有可儲存的數據");
+                RtUI.notify("沒有可儲存的數據");
                 return;
             }
 
@@ -1557,26 +1557,26 @@ window.literatureApp = {
                             .then(res => res.json())
                             .then(runResp => {
                                 if (runResp.status === 'success') {
-                                    alert('✅ 修改已儲存，翻譯已送出（排隊中）...');
+                                    RtUI.notify('✅ 修改已儲存，翻譯已送出（排隊中）...');
                                 } else {
-                                    alert('⚠️ 修改已儲存，但翻譯啟動失敗：' + (runResp.message || '未知錯誤'));
+                                    RtUI.notify('⚠️ 修改已儲存，但翻譯啟動失敗：' + (runResp.message || '未知錯誤'));
                                 }
                                 this.modal.hide();
                                 literatureApp.loadPipelineTable();
                                 setTimeout(() => literatureApp.refreshView(), 1200);
                             })
                             .catch(err => {
-                                alert('⚠️ 修改已儲存，但翻譯啟動失敗（網路錯誤）：' + err.message);
+                                RtUI.notify('⚠️ 修改已儲存，但翻譯啟動失敗（網路錯誤）：' + err.message);
                                 this.modal.hide();
                                 literatureApp.loadPipelineTable();
                                 setTimeout(() => literatureApp.refreshView(), 1200);
                             });
                     } else {
-                        alert('❌ 儲存失敗: ' + (result.message || '未知錯誤'));
+                        RtUI.notify('❌ 儲存失敗: ' + (result.message || '未知錯誤'));
                     }
                 })
                 .catch(err => {
-                    alert('❌ 網路錯誤: ' + err.message);
+                    RtUI.notify('❌ 網路錯誤: ' + err.message);
                 })
                 .finally(() => {
                     btn.innerHTML = originalText;

@@ -1,5 +1,5 @@
 // 檔案路徑: app/static/js/mentor.js
-// 版本: v2.1；更新時間: 2026-08-10 +08:00
+// 版本: v2.2；更新時間: 2026-12-11 +08:00
 // 模組定位: Mentor / Reviewer 的 2C 主論文審閱工作台控制器。
 // 主要責任:
 //   1. 載入已授權的 mentee 與可審閱 2C 專案。
@@ -116,7 +116,7 @@ class MentorDashboard {
     }
 
     async removeMentee(menteeId) {
-        if (!confirm('確定解除這位指導對象嗎？不會刪除對方資料。')) return;
+        if (!(await RtUI.confirm('要解除這位指導對象嗎？不會刪除對方的資料。', {title: '解除指導關係', confirmLabel: '解除', danger: true}))) return;
         try {
             this.menteeRequestSeq += 1;
             this.reviewRequestSeq += 1;

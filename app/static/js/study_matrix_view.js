@@ -11,7 +11,7 @@
 // 維護邊界: 引文只表示「原文中找得到」，不表示支持描述，畫面不得用「驗證」描述；缺資料不得排名，未報告格不顯示差異描述；
 //           AI 協助比較、研究者判斷；不確定不阻擋任何寫作或匯出動作。localStorage 只存個人偏好（維度勾選）。
 // 驗證: node --check app/static/js/study_matrix_view.js；test/integration_e2e/study_matrix_r7_browser.cjs
-// 版本: v1.1（20261211，R2-5）：比較請求帶 request_id，離開頁面時呼叫 /api/study/cancel；伺服器回 cancelled 時不覆蓋原有矩陣。
+// 版本: v1.2（20261211，R2-5）：比較請求帶 request_id，離開頁面時呼叫 /api/study/cancel；伺服器回 cancelled 時不覆蓋原有矩陣。
 (function () {
     'use strict';
 
@@ -530,7 +530,7 @@
         runFromSidebar(core) {
             const ids = this.orderedSelection();
             if (ids.length < 2) {
-                alert('請至少勾選 2 篇文獻進行比較！');
+                RtUI.notify('請至少勾選 2 篇文獻進行比較！');
                 return;
             }
             this.runCompare(core, ids, ids[0]);
@@ -583,13 +583,13 @@
                         core.loadMatrixHistory();
                         if (res.matrix_id && res.saved) core.showToast(`矩陣已保存 (${res.matrix_id})`, 'success');
                     } else {
-                        alert('生成失敗: ' + (res.error || 'Unknown Error'));
+                        RtUI.notify('生成失敗: ' + (res.error || 'Unknown Error'));
                     }
                 })
                 .catch(err => {
                     window.removeEventListener('pagehide', cancelOnLeave);
                     core.setLoading(false);
-                    alert('網絡錯誤: ' + err);
+                    RtUI.notify('網絡錯誤: ' + err);
                 });
         }
     }
