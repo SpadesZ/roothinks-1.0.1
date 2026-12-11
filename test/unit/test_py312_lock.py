@@ -79,3 +79,30 @@ def test_public_models_have_fixed_provenance():
     ocr = json.loads((ROOT / 'scripts/easyocr-source.json').read_text())
     assert {item['filename'] for item in ocr['files']} == {'craft_mlt_25k.pth', 'chinese.pth', 'english_g2.pth'}
     assert all(len(item['sha256']) == len(item['archive_sha256']) == 64 for item in ocr['files'])
+
+
+# Round 2 審查 L5：pip-audit（CI dependency-audit job）在 b0e68bc／74d15e0 的 lock 上報出 35 個已知漏洞，
+# 全部在這三個套件；修正版本如下。這裡守「lock 不得退回有已知漏洞的版本」。新的 advisory 出現時，
+# 由 CI 的 pip-audit 報告發現，升級後把下限補進這張表。
+ADVISORY_FLOORS = {
+    'filelock': '4.3.0',    # GHSA-v72p-9mx4-gh3c 等 30 筆
+    'dnspython': '2.9.2',   # GHSA-vvf4-9x63-8xvv
+    'pyasn1': '0.6.5',      # GHSA-2qm8-x737-gmw5、GHSA-fm9c-5rcf-2q5p、GHSA-mm57-4v3p-rchx、GHSA-9m75-vc3g-4x39
+}
+
+
+def test_lock_has_no_known_advisory_versions_of_audited_packages():
+    from packaging.version import Version
+
+    pins = locked()
+    constraints = {}
+    for line in (ROOT / 'requirements-py312.constraints.txt').read_text(encoding='utf-8').splitlines():
+        if '==' in line and not line.startswith('#'):
+            name, version = line.split('==', 1)
+            constraints[canonicalize_name(name)] = version.strip()
+    for name, floor in ADVISORY_FLOORS.items():
+        locked_version = pins[name]['version']
+        assert Version(locked_version) >= Version(floor), (
+            f'{name} {locked_version} 在 lock 裡仍是有已知漏洞的版本（修正版 {floor}）')
+        assert constraints[name] == locked_version, f'{name}：constraints 與 lock 不一致'
+        assert len(pins[name]['hashes']) == 2, f'{name}：lock 應有 wheel 與 sdist 兩個 hash'
