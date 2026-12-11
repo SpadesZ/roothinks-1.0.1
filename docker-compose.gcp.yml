@@ -28,6 +28,7 @@ services:
       - SESSION_COOKIE_SECURE=0
       - API_AUTH_ENABLED=0
       # ↓↓↓ 部署前務必修改為自己的固定值 ↓↓↓
-      - SECRET_KEY=${SECRET_KEY:-CHANGE_ME_fixed_secret_key}
-      - FERNET_KEY=${FERNET_KEY:-CHANGE_ME_run_Fernet_generate_key}
+      # 不給預設值：沒設定就讓 compose 直接報錯，避免用公開的範例值簽 session（app 也會拒絕 CHANGE_ME_ 開頭的值）。
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY to a random value}
+      - FERNET_KEY=${FERNET_KEY:?set FERNET_KEY to a generated Fernet key}
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://35.221.224.128}

@@ -44,7 +44,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.pool import NullPool
 from werkzeug.exceptions import HTTPException
 
-from app.env_flags import query_token_allowed
+from app.env_flags import is_placeholder_secret, query_token_allowed
 from app.security import is_api_request_path, parse_allowed_origins, require_request_auth, require_system_admin
 from app.status import ProcessStatus
 from app.system_runtime import apply_cpu_thread_limit_env, setup_system_logging, start_system_monitor
@@ -344,6 +344,9 @@ def create_app(test_config=None):
     secret_key = (os.environ.get("SECRET_KEY") or "").strip()
     if not secret_key and not is_dev:
         raise RuntimeError("SECRET_KEY must be set in non-development environments")
+    if secret_key and not is_dev and is_placeholder_secret(secret_key):
+        # 範本值（例如 compose 的 CHANGE_ME_...）是公開的：沿用就能偽造 session cookie。
+        raise RuntimeError("SECRET_KEY is a template placeholder; generate a random value for non-development environments")
     if not secret_key:
         secret_key = "dev-only-change-me"
     fernet_key = (os.environ.get("FERNET_KEY") or "").strip()

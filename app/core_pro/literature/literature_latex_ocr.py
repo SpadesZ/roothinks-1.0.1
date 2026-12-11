@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional
 
 import cv2
 from app.errors import ErrorCode
+from app.input_safety import build_command_argv
 
 logger = logging.getLogger("LiteratureLatexOCR")
 
@@ -457,21 +458,21 @@ class LatexOCREngine:
             return None
 
         try:
-            if "{image}" in cmd_template:
-                cmd = cmd_template.format(
-                    image=image_path,
-                    seq_id=seq_id,
-                    page=page_num,
-                    bbox=json.dumps(bbox, ensure_ascii=True),
-                    page_w=page_w,
-                    page_h=page_h,
-                )
-            else:
-                cmd = f'{cmd_template} "{image_path}"'
+            # 不經 shell：seq_id／圖檔路徑來自文件內容，代入後只會是單一參數，不能注入指令。
+            argv = build_command_argv(
+                cmd_template,
+                image_path,
+                image=image_path,
+                seq_id=seq_id,
+                page=page_num,
+                bbox=json.dumps(bbox, ensure_ascii=True),
+                page_w=page_w,
+                page_h=page_h,
+            )
 
             proc = subprocess.run(
-                cmd,
-                shell=True,
+                argv,
+                shell=False,
                 capture_output=True,
                 text=True,
                 timeout=self.unimernet_timeout_sec,
