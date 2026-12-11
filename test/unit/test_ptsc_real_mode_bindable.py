@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/unit/test_ptsc_real_mode_bindable.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.0
+# 建立時間: 2026-12-11 +08:00；版本: v1.1（加第二輪審查 L2：回應快取不能吃掉實驗呼叫）
 # 模組定位: Round 2 獨立審查 M1 的回歸測試（PTSC 真實 provider 模式照文件跑不起來，而且靜默失敗）。
 # 主要責任:
 #   1. init_db() 之後 task_bindings 有 ptsc_t1 這一列（以前被 DELETE ... NOT IN 清掉），/llm 清單也列出它。
@@ -196,3 +196,34 @@ def test_cli_partial_failure_still_exits_zero(binding_db, tmp_path, monkeypatch)
     trials = [json.loads(x) for x in (out / "trials.jsonl").read_text(encoding="utf-8").splitlines()]
     assert any(t["provider_failed"] for t in trials) and not all(t["provider_failed"] for t in trials)
     assert rc == 0
+
+
+# ---------------------------------------------------------------------------
+# 第二輪審查 L2：回應快取開著時，配對反事實分支的共用前綴不能變成未送出、未落帳的快取命中
+# ---------------------------------------------------------------------------
+def test_response_cache_cannot_swallow_ptsc_calls(binding_db, tmp_path, monkeypatch):
+    conn_id = _add_connection(binding_db)
+    _post(llm_routes.update_binding, "/api/llm/binding/update",
+          {"task_id": "ptsc_t1", "connection_id": conn_id})
+    monkeypatch.setenv("LLM_RESPONSE_CACHE_ENABLED", "1")
+    monkeypatch.chdir(tmp_path)  # 回應快取寫在 cwd/.cache，留在 tmp_path
+    _FakeBus.sent = []
+    monkeypatch.setattr(dispatcher_mod, "LlmBus", _FakeBus)
+    from app.llm_service.ptsc_bridge import DispatcherProvider, UsageLedger
+    from app.orchestration import ptsc_t1
+
+    provider = DispatcherProvider(task_id="ptsc_t1")
+    task = next(t for t in ptsc_t1.load_fixture()["tasks"] if t["task_id"] == "T01")
+    fixture = {"version": "t", "segments": 2, "tasks": [task]}
+    # 同一個 run 跑兩次：第二次的 prompt 與第一次逐字相同，快取開著就會命中。
+    for run_id in ("cache-run-1", "cache-run-1"):
+        ptsc_t1.run_experiment(provider=provider, repeats=1, base_seed=3, ledger=UsageLedger(),
+                               run_id=run_id, groups=["E", "B+"], fixture=fixture)
+    assert provider.calls > 0
+    assert len(_FakeBus.sent) == provider.calls, (
+        f"harness 呼叫 {provider.calls} 次，只送出 {len(_FakeBus.sent)} 次：回應快取吃掉了實驗呼叫，"
+        "那些呼叫沒有送出也沒有落帳"
+    )
+    rows = sqlite3.connect(tmp_path / "usage.db").execute(
+        "SELECT COUNT(*) FROM llm_usage_log WHERE run_id = 'cache-run-1'").fetchone()[0]
+    assert rows == len(_FakeBus.sent)
