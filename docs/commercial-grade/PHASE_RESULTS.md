@@ -50,3 +50,13 @@
 | Rootmedicals | c14e6e8（+ 文件 commit） | 17 + 29 + 106 + 153 = 305 passed | 48765018465 success |
 - 文件 commit 只加 docs/commercial-grade/ 下的 markdown，不改程式。
 - 結論：四個系統全部通過，沒有回歸。
+
+## DTM 的 GitHub CI 與 Windows 修正（2026-12-11 ~11:45Z）
+- 使用者 11:31Z 再存一次 Actions 設定後，CI 第一次執行（run 48773940204，87357f0）：Linux 全過，**Windows 有 8 個 D2 測試卡住失敗**（test_concurrency_d2、test_confirmation_d2）。
+- 原因：Phase 2 的 D2-1 讓 tools/call 在工作執行緒跑。Windows 上子行程會繼承伺服器的 stdin（MCP 輸入管線），讀取迴圈正卡在讀取時，Popen 複製這個 handle 會一直等，工具呼叫因此卡死。這是 Phase 2 自審沒抓到的真 bug（本機只有 Linux）。
+- 修正：403c2e4，providers/cancellation.py 沒有 input 時一律 stdin=DEVNULL（taskkill 也是），加 2 個回歸測試（舊程式上先失敗）。
+- 結果：本機 282 passed、兩個 smoke exit 0；CI run 48774903068 success（ubuntu-latest 和 windows-latest 都過）。
+
+## 自審方式的限制（誠實說明）
+- 每個 phase 都是子代理實作並自驗先紅後綠，再由同一個主 session 重跑測試、看 CI、抽查程式碼。沒有任何一個 phase 用了全新、獨立 context 的審核者。
+- 所以這裡的「通過」主要證明測試會過，不證明測試測到對的東西或沒有漏做。使用者已安排獨立審核（另開任務）和 GPT audit，用 docs/commercial-grade/AUDIT_PROMPT.md。
