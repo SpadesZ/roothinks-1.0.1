@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/unit/test_orchestration_track1.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.0
+# 建立時間: 2026-12-11 +08:00；版本: v1.1（F12：上限／冷卻改為延後）
 # 模組定位: Phase 1 R1-5 的護欄：app/orchestration Track 1 控制層的語義。
 # 主要責任:
 #   1. checkpoint_id／state_version 單調；過期版本訊號丟棄並記錄。
@@ -151,10 +151,13 @@ def test_default_max_one_intervention_per_segment():
     ctl.submit(s2)
     out = ctl.adjudicate()
     assert [i.signal_id for i in out] == [s1.signal_id]
-    assert ctl.events_named("signal_dropped", "max_interventions")[0].signal_id == s2.signal_id
+    # F12（Round 2）：超過額度的有效訊號是「延後」，不是丟棄（原本這裡斷言 signal_dropped，鎖住了錯誤行為）。
+    assert ctl.events_named("signal_deferred", "max_interventions")[0].signal_id == s2.signal_id
+    assert not ctl.events_named("signal_dropped", "max_interventions")
 
     ctl.begin_segment()
     ctl.checkpoint({})
+    assert [c.signal_id for c in ctl.take_carried()] == [s2.signal_id]
     ctl.submit(_sig(ctl))
     assert len(ctl.adjudicate()) == 1, "下一片段應重新給一次額度（cooldown 預設 0）"
 
@@ -168,7 +171,10 @@ def test_cooldown_segments_blocks_restart_oscillation():
         ctl.submit(_sig(ctl, kind=SignalKind.EARLY_ABORT))
         outcomes.append(len(ctl.adjudicate()))
     assert outcomes == [1, 0, 1, 0]
-    assert len(ctl.events_named("signal_dropped", "cooldown")) == 2
+    # F12（Round 2）：冷卻中的訊號延後（signal_deferred），狀態前進後交還呼叫端（signal_carried）。
+    assert len(ctl.events_named("signal_deferred", "cooldown")) == 2
+    assert not ctl.events_named("signal_dropped", "cooldown")
+    assert len(ctl.events_named("signal_carried", "cooldown")) == 1
 
 
 def test_cooldown_seconds():

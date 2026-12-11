@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/unit/test_untrusted_prompt_inventory.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.0
+# 建立時間: 2026-12-11 +08:00；版本: v1.1（R2-6：加入 ptsc_bridge）
 # 模組定位: Round 2 R2-3（F3、F10）回歸護欄。
 # 主要責任:
 #   1. 列舉 app/ 裡每一個「組 prompt 並送進 LLM」的建構點（靜態掃描 dispatch 呼叫），
@@ -70,6 +70,9 @@ I = "test/unit/test_untrusted_prompt_inventory.py::"
 
 PROMPT_SITES = {
     # --- 放外部文字：必須包裝，並有行為測試 ---
+    # R2-6：PTSC 實驗的真實 provider 模式（主張與證據都是外部文字）。
+    "app/llm_service/ptsc_bridge.py": ("wrapped", [
+        "test/unit/test_ptsc_ledger_and_deferral.py::test_dispatcher_provider_prompt_wraps_claim_and_evidence"]),
     "app/llm_service/matching_tasks/task_7qachat.py": ("wrapped", [
         W + "test_study_qa_prompt_wraps_paper_matrix_notes_and_chain_context",
         W + "test_study_anchored_explain_prompt_wraps_evidence_selection_and_translation"]),
