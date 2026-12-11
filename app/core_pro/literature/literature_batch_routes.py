@@ -5,7 +5,7 @@
 # 上下游: Literature routes/runner 呼叫本層，讀寫 data/<pid>/literature、EvidenceSegment 與 LLM task，結果回到 Literature UI。
 # 維護邊界: 維持 PID/paper_id 隔離、來源 lineage、segment identity 與可重跑性；fallback 不得冒充高品質完成。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(app/core_pro/literature/literature_batch_routes.py) #版本 v0.2 #更版時間 20261025
+#路徑(app/core_pro/literature/literature_batch_routes.py) #版本 v0.3 #更版時間 20261211（Round 3：/api/literature/stop_processing 與解析批次的合作式停止）
 #功能概要:
 #1. 註冊 upload/run_batch/run_translation 路由。
 #2. 處理檔案上傳與 Flow A 批次背景任務排程。
@@ -241,6 +241,17 @@ def register_batch_routes(literature_bp, deps):
             deps._update_paper_status(pid, paper_id, deps.Paper.STATUS_T5_QUEUED, "Task 5 queued")
 
         app = current_app._get_current_object()
+        # Round 3 U5：記下排入時間；之後按「停止」的話，worker 在下一篇／下一步之前會停。
+        from app.core_pro.literature import literature_stop
+        queued_at = time.time()
+
+        def _stop_now(target_pid, remaining):
+            if not literature_stop.stop_requested(target_pid, queued_at):
+                return False
+            for left in remaining:
+                deps._update_paper_status(target_pid, left, deps.Paper.STATUS_PENDING, "已停止：使用者按了停止，這篇尚未處理完")
+            deps.logger.info("[%s] 使用者要求停止，略過 %d 篇", target_pid, len(remaining))
+            return True
 
         def _pipeline_worker(target_pid, target_ids, app_obj):
             """薄殼：保證離開時清除 LLM 用量歸屬（見 _pipeline_worker_body）。"""
@@ -260,7 +271,9 @@ def register_batch_routes(literature_bp, deps):
             """
             try:
                 with app_obj.app_context():
-                    for pid_paper in target_ids:
+                    for index, pid_paper in enumerate(target_ids):
+                        if _stop_now(target_pid, target_ids[index:]):
+                            break
                         # [usage] 標記接下來的 LLM 呼叫屬於哪一篇，dispatcher
                         # 記錄用量時才掛得上 pid/paper_id。逐篇覆寫即可——
                         # 這條 worker 是循序處理，且執行緒結束後 context 自動消失。
@@ -314,6 +327,8 @@ def register_batch_routes(literature_bp, deps):
                             else:
                                 deps.logger.info(f"[{pid_paper}] Step 1: Skipped (OCR already done)")
 
+                            if _stop_now(target_pid, [pid_paper] + list(target_ids[index + 1:])):
+                                break
                             deps._update_paper_status(target_pid, pid_paper, deps.Paper.STATUS_T5_RUNNING, "Task 5 running")
                             deps.logger.info(f"[{pid_paper}] Step 2: Triggering Gold Data Bridge...")
                             deps._trigger_gold_bridge(target_pid, pid_paper)
@@ -357,6 +372,21 @@ def register_batch_routes(literature_bp, deps):
                 "details": [f"{p}: Queued" for p in paper_ids],
             }
         )
+
+    @literature_bp.route('/api/literature/stop_processing', methods=['POST'])
+    def stop_processing():
+        """Round 3 U5：停止這個專案進行中的解析與翻譯（合作式：正在跑的那一步會做完，後面的不做）。"""
+        data = request.get_json(silent=True) or {}
+        pid = deps._normalize_literature_pid(data.get('pid'))
+        if not pid:
+            return jsonify({"status": "error", "message": "Invalid pid"}), 404
+        from app.core_pro.literature import literature_stop
+        literature_stop.request_stop(pid)
+        return jsonify({
+            "status": "success",
+            "batch_running": literature_stop.batch_running(pid),
+            "message": "已要求停止：正在處理的那一步會先做完，還沒開始的不會處理。",
+        })
 
     @literature_bp.route('/api/literature/run_translation', methods=['POST'])
     def run_translation():
