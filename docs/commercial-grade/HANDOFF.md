@@ -38,7 +38,13 @@ python -m pytest tests test/unit -q -p no:cacheprovider --tb=short
 ```
 PYTHONPATH=$PWD PYTHON_DOTENV_DISABLED=1 SOCKETIO_ASYNC_MODE=threading HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 EASYOCR_DOWNLOAD_ENABLED=0
 ```
-Round 2 的回歸測試都在 `test/unit/`（CI 的 unit job 整個目錄都跑）。PTSC 模擬：
+Round 2 的回歸測試都在 `test/unit/`（CI 的 unit job 整個目錄都跑）。審查後修正的本機結果：2157 passed、51 skipped。
+全新 checkout 開機驗收（不需要先設金鑰；沒設時腳本自己產生一組只給這次用的隨機金鑰）：
+```
+git worktree add --detach /tmp/rt-fresh HEAD && cd /tmp/rt-fresh && python scripts/verify_fresh_bootstrap.py
+```
+其他會開 app 的腳本（`claim_projects.py`、`export_references.py`、`review_scope_legacy_report.py`、`study_r2_eval.py --live`、
+兩支 seed 腳本）不讀 `.env`，要先 export 與目標環境相同的 SECRET_KEY／FERNET_KEY。PTSC 模擬：
 ```
 python scripts/ptsc_t1_run.py --out /tmp/ptsc_t1 --repeats 5 --budget-tokens 6000 --ledger-db /tmp/ptsc_t1/ledger.db
 ```
@@ -125,7 +131,8 @@ python ebm-rag/tools/run_track1_eval.py --help
      對外連線由前面的反向代理處理。然後 `docker compose up -d --build`。
   6. 回滾：還原備份的 override 檔並切回舊版本。
 - Roothinks Study 取消登錄表在每個 process 內：開多個 gunicorn worker 時取消可能無效（預設 1 個 worker）。
-- Roothinks 新的 LLM 呼叫點要登記在 `test/unit/test_untrusted_prompt_inventory.py` 的 `PROMPT_SITES`，
+- Roothinks 新的 LLM 呼叫點要登記在 `test/unit/test_untrusted_prompt_inventory.py` 的 `PROMPT_SITES`
+  （以「檔案::函式」為單位，含呼叫次數；在已登記的函式裡多加一個呼叫也要重新登記），
   新的 provider adapter 要在 `test_provider_503_ledger.py` 加 503 測試，新的部署入口要登記在
   `test_deploy_entries_safe.py`，否則測試會失敗。
 - 所有實驗數字都來自假 provider 或合成資料。
@@ -147,8 +154,8 @@ python ebm-rag/tools/run_track1_eval.py --help
    - 指令：`python scripts/ptsc_t1_run.py --out /tmp/ptsc_real --provider llm --task-id ptsc_t1 --confirm-real-provider --groups E,A --repeats 1`。
      成本用 `llm_usage.summarize_run(run_id)` 查（run_id 會印在輸出裡）。每個 trial 都 `provider_failed` 時
      結束碼是 3（例如忘了綁模型），請看 stderr 與帳本裡的錯誤列。
-4. **Roothinks**：升級 pip-audit 報出的 dnspython、filelock、pyasn1（REPORT 第 5 節）；把 `google-generativeai` 換成
-   `google-genai`（F9）；比較矩陣加可見的停止按鈕。
+4. **Roothinks**：dnspython、filelock、pyasn1 已在審查後升級（REPORT 第 5 節）；能連到 torch 下載主機時，照 lock 檔頭的
+   uv 指令整份重建一次並重建映像。把 `google-generativeai` 換成 `google-genai`（F9）；比較矩陣加可見的停止按鈕。
 5. **Rootmedicals**：
    - 修 `state_db.save_retrieval_log` 存原始病歷摘要的問題；
    - 讓 `evidence_backed` 在正式環境能變 true；

@@ -39,3 +39,8 @@ Torch 兩邊原版本相同；雲端獨立安裝，原 29 差異的 null 不代�
 額外安全更新保留原始掃描、官方來源與完整測試；不把更高版本當作無漏洞或科學品質改善。
 
 **2026-10-26 更新（cloud primary）**：deep-translator 1.11.4、beautifulsoup4 4.15.0、soupsieve 3.0.4 已移除（`2ccb573`）。PYSEC-2022-252 的官方資料只列已下架的 1.8.5，但範圍沒有結束版本，所以 1.11.4 被標記；另外它的請求沒有逾時，且批次路徑會把空譯文當成功。改用 `app/core_pro/literature/literature_quick_google.py`（同一協定、有逾時、找不到譯文就報錯）。鎖定檔 113 → 110 項（不含 torch／torchvision 為 111 → 108）；pip-audit 1 筆 → 0 筆。證據見 [CLOUD_PRIMARY_R1_DELIVERY_2026-10-26.md](CLOUD_PRIMARY_R1_DELIVERY_2026-10-26.md)。
+
+**2026-12-11 更新（commercial-grade Round 2 審查 L5）**：CI 的 pip-audit 對 lock 報出 dnspython 2.9.0、filelock 4.2.1、pyasn1 0.6.4
+共 35 筆 advisory。三者已升到 2.9.2、4.3.0、0.6.5（`requirements-py312.lock`、constraints、`requirements.txt`），pip-audit 回報
+0 筆（torch／torchvision 為 URL 需求，照舊跳過）。上表 dnspython 一列是 2026-10-26 的紀錄，以本段為準。因修正環境連不到
+torch 下載主機，這三筆是直接改版本與 PyPI 官方 hash，沒有整份重跑 uv；下一次能連線時照 lock 檔頭指令重建。
