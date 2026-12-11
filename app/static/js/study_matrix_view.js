@@ -14,6 +14,7 @@
 // 版本: v1.2（20261211，R2-5）：比較請求帶 request_id，離開頁面時呼叫 /api/study/cancel；伺服器回 cancelled 時不覆蓋原有矩陣。
 // 版本: v1.3（20261211，Round 3 U5）：比較進行中顯示進度面板（篇數、維度、已經過時間）與「停止比較」按鈕；
 //   停止或失敗時把原本的比較表放回畫面（不留下轉圈圈）。
+// 版本: v1.4（20261211，Round 3）：每格描述後接 [n] 來源編號，對應下方同號的原文引文，點了開閱讀器到該段。
 (function () {
     'use strict';
 
@@ -251,6 +252,18 @@
                 + (long ? '<button type="button" class="rt-expand" aria-expanded="false" data-expand>展開</button>' : '');
         }
 
+        _citeMarkersHtml(evidence) {
+            const marks = evidence.map((ev, i) => {
+                const n = i + 1;
+                const where = ev.page ? `p.${ev.page}` : '無頁碼';
+                return ev.ref
+                    ? `<button type="button" class="rt-cite" data-cite-n="${n}" data-evidence-anchor="${esc(ev.ref)}" data-evidence-index="${i}"
+                        aria-label="來源 ${n}：在閱讀器開啟 ${esc(where)} 的原文">[${n}]</button>`
+                    : `<span class="rt-cite rt-cite--static" data-cite-n="${n}" title="來源 ${n}：${esc(where)}">[${n}]</span>`;
+            });
+            return `<div class="rt-cites" data-cites aria-label="這格描述的原文來源（是否支持由你判斷）">來源 ${marks.join('')}</div>`;
+        }
+
         _cellHtml(col, dim, cell) {
             const status = STATUS[cell.status] ? cell.status : 'uncertain';
             const meta = STATUS[status];
@@ -263,11 +276,13 @@
                 if (status === 'not_reported' && col.coverage && !col.coverage.complete) reason += '（未讀到的段落可能有）';
                 html += `<div class="rt-reason" data-reason>${esc(reason)}</div>`;
             }
+            const evidence = Array.isArray(cell.evidence) ? cell.evidence : [];
             html += this._clampHtml(cell.text, 'rt-text', '');
+            // Round 3：文字後面接 [1][2]… 來源編號，對應下方同號引文；可點的編號直接開閱讀器到那段原文。
+            if (evidence.length && cell.text) html += this._citeMarkersHtml(evidence);
             if (cell.truncated) {
                 html += `<div class="rt-trunc" data-truncated>AI 文字超過保存上限，已截在前 ${esc(String((cell.text || '').length))} 字（原長 ${esc(String(cell.full_chars || ''))} 字）。</div>`;
             }
-            const evidence = Array.isArray(cell.evidence) ? cell.evidence : [];
             if (evidence.length) {
                 html += '<ul class="rt-evidence" aria-label="原文中找到的引文（是否支持描述由你判斷）">';
                 evidence.forEach((ev, i) => {
@@ -276,7 +291,7 @@
                     if (ev.ref_corrected_from) notes.push(`AI 標的位置是 ${ev.ref_corrected_from}，已改到實際所在段落`);
                     if (ev.outside_given_blocks) notes.push('這段不在送給 AI 的段落中');
                     if (ev.status === 'ambiguous_in_block') notes.push('同一段出現多次，只能定位到段落');
-                    const quote = `<span class="rt-quote-where">${esc(where)}</span>「${esc(ev.quote)}」`;
+                    const quote = `<span class="rt-cite-n" data-cite-label="${i + 1}">[${i + 1}]</span> <span class="rt-quote-where">${esc(where)}</span>「${esc(ev.quote)}」`;
                     html += ev.ref
                         ? `<li><button type="button" class="rt-quote" data-evidence-anchor="${esc(ev.ref)}" data-evidence-index="${i}"
                             aria-label="在閱讀器開啟 ${esc(where)} 的原文">${quote}</button>`

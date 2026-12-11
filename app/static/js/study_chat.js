@@ -5,7 +5,8 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/study_chat.js
-// #路徑(./app/static/js/study_chat.js) #版本 v2.3-StopRequest #更版時間 20261211
+// #路徑(./app/static/js/study_chat.js) #版本 v2.4-CiteNumbers #更版時間 20261211
+// v2.4（Round 3）：結構化回答的每個論點後接 [n] 來源編號，對應下方同號原文引文，點了在左側原文定位。
 // v2.2（R2-5）：每個 tutor 請求帶 request_id；輸入指示器上的「停止」與離開頁面都呼叫 /api/study/cancel，
 //   伺服器把同一個 cancel_event 傳到 provider，進行中的模型請求會被關掉。
 /* [MVP+Prototype Handoff Header]
@@ -636,11 +637,15 @@ class StudyChat {
         return el;
     }
 
-    _evidenceChip(anchor, label) {
+    _evidenceChip(anchor, label, n) {
         const btn = this._el('button', 'btn btn-link btn-sm p-0 text-start study-evidence-chip');
         btn.type = 'button';
         btn.setAttribute('data-evidence-anchor', anchor.ref || '');
         btn.title = '在左側原文中定位這段';
+        if (n) {
+            btn.setAttribute('data-cite-label', String(n));
+            btn.appendChild(this._el('span', 'fw-bold me-1', `[${n}]`));
+        }
         btn.appendChild(this._el('span', 'badge bg-success-subtle text-success-emphasis me-1', label || (anchor.page ? `原文 p.${anchor.page}` : '原文')));
         btn.appendChild(this._el('span', 'study-quote', `“${anchor.quote}”`));
         if (anchor.status === 'ambiguous_in_block') {
@@ -685,9 +690,19 @@ class StudyChat {
         const points = structured.points || [];
         if (points.length) {
             const list = this._el('ol', 'study-points ps-3 mb-2');
+            let citeNo = 0;  // Round 3：整張卡共用一組 [n] 編號，論點後面的 [n] 對應下方同號引文
             points.forEach(point => {
                 const li = this._el('li', 'mb-2');
                 li.appendChild(this._el('span', '', point.text));
+                const numbered = (point.evidence || []).map(ev => ({ev, n: ++citeNo}));
+                numbered.forEach(({ev, n}) => {
+                    const mark = this._el('button', 'btn btn-link btn-sm p-0 ms-1 align-baseline study-cite', `[${n}]`);
+                    mark.type = 'button';
+                    mark.setAttribute('data-cite-n', String(n));
+                    mark.setAttribute('aria-label', `來源 ${n}：在左側原文中定位${ev.page ? ` p.${ev.page}` : ''}`);
+                    mark.addEventListener('click', () => window.studyView?.revealAnchor(ev));
+                    li.appendChild(mark);
+                });
                 const supported = (point.evidence || []).length > 0;
                 // 「找到引文」≠「引文支持論點」：系統只檢查前者，後者要研究者自己判斷。
                 const tag = this._el('span', `badge ms-1 ${supported ? 'bg-light text-success border border-success' : 'bg-secondary'}`,
@@ -697,9 +712,9 @@ class StudyChat {
                 if (!supported && point.rejected_evidence) {
                     li.appendChild(this._el('span', 'badge ms-1 bg-warning text-dark', '所附引文被排除'));
                 }
-                (point.evidence || []).forEach(ev => {
+                numbered.forEach(({ev, n}) => {
                     const row = this._el('div', 'mt-1');
-                    row.appendChild(this._evidenceChip(ev));
+                    row.appendChild(this._evidenceChip(ev, undefined, n));
                     if (ev.ref_corrected_from) row.appendChild(this._el('span', 'small text-muted ms-1', `（模型標成 ${ev.ref_corrected_from}，已更正段落）`));
                     li.appendChild(row);
                 });
