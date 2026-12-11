@@ -1,5 +1,10 @@
 # HANDOFF — roothinks 正式站（給接手的 AI 讀）
 
+> **2026-12-11 更正（commercial-grade Round 2，R2-4）**：`docker-compose.override.yml` 已改名為
+> `docker-compose.dev.yml`，不再被 `docker compose up` 自動載入；單獨 `docker compose up` 現在是正式設定
+> （production、AUTH_MODE=session 寫死、SECRET_KEY／FERNET_KEY 必填）。本檔下方提到正式站用
+> `docker-compose.override.yml` 的段落是歷史紀錄；正式站搬遷步驟見 `docs/commercial-grade/HANDOFF.md`。
+
 最後更新：2026-08-13　分支 `codex/manuscript-gallery-upload`（HEAD 08d5877，本輪改動尚未 commit）
 
 **接手前先讀最後一節 §3.19。本輪只做完 P0 五項（含實機與 A/B 證據），
@@ -145,7 +150,7 @@ manuscript_routes.handle_chat → task_8drafter.process_request
 | `source_context.py` | `DRAFTER_CORPUS_MAX_TOKENS` | 16000 | 原 120000，超過 TPM 節流 → 永遠生不出東西 |
 | `task_8drafter.process_request` 與 `_generate_text_response` | `DRAFTER_MAX_CONTEXT_CHARS` | 400000 | 原 24000 **字元**，把 233544 字元語料砍到只剩第一篇開頭，使用者指名的 SEBASR **從未抵達 LLM** |
 | `_compress_context_for_prompt` | `DRAFTER_COMPRESS_CONTEXT_MAX_TOKENS` | 110000 | 原為硬寫死 2200 tokens |
-| `docker-compose.override.yml` | `GOOGLE_LLM_GLOBAL_TPM_LIMIT` | 25000 | **這才是真正的天花板**，不是 gemini-2.5-flash 的 context 視窗 |
+| `docker-compose.dev.yml`（原 override） | `GOOGLE_LLM_GLOBAL_TPM_LIMIT` | 25000 | **這才是真正的天花板**，不是 gemini-2.5-flash 的 context 視窗 |
 
 要放大語料就必須**連同 TPM 一起提高**，只改 `DRAFTER_CORPUS_MAX_TOKENS`
 會讓草稿生成整個停擺。

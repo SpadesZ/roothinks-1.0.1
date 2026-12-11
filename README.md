@@ -36,6 +36,8 @@ cd roothinks-1.0.1
 Copy-Item .env.example .env
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
+$env:SECRET_KEY = .\.venv\Scripts\python -c "import secrets; print(secrets.token_hex(32))"
+$env:FERNET_KEY = .\.venv\Scripts\python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 $env:APP_ENV = "development"
 $env:FLASK_DEBUG = "true"
 $env:ALLOW_UNSAFE_WERKZEUG = "true"
@@ -45,6 +47,9 @@ $env:SOCKETIO_ASYNC_MODE = "threading"
 ```
 
 Open http://127.0.0.1:10000. This mode is for a single-user local preview.
+Development mode still requires a real `SECRET_KEY` and `FERNET_KEY` (template
+values are refused), and `main.py` binds 127.0.0.1 unless you set `FLASK_HOST`.
+`AUTH_MODE=none` turns off login, so use it only on this loopback address.
 Create a sample project and open Manuscript to inspect the editor. Configure
 model access through LAVA Setup when you need model-backed actions.
 
@@ -191,8 +196,12 @@ python main.py
 
 ### 4. Docker 部署 (Docker Compose)
 ```bash
+# 正式設定（production、帳號登入寫死、只綁 127.0.0.1；.env 必須有 SECRET_KEY 與 FERNET_KEY）
 docker compose up -d --build
+# 本機開發（原始碼掛載、dev 模式；只綁 127.0.0.1）——必須明確指定 dev 檔
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
+不要在專案根目錄放 `docker-compose.override.yml`：compose 會自動載入它（`deploy_preflight.py` 會擋）。
 
 ---
 

@@ -4,8 +4,18 @@
 # 主要責任: 宣告服務、映像、環境鍵、volume 與啟動/驗證命令，保持各環境可重現。
 # 上下游: 開發/測試/GCP 操作者 -> Docker build/Compose -> app 與 Redis；正式 data/.env 由 host volume 提供。
 # 維護邊界: 不得把 .env/data/secrets 打進 image；正式 cutover 只重建 app、保留 Redis 身分、健康檢查與 rollback image。
-# 驗證: docker compose -f docker-compose.yml config
-# 路徑(./docker-compose.yml) #版本 v0.5 #更版時間 20260909
+# 驗證: docker compose -f docker-compose.yml config ；python -m pytest test/unit/test_deploy_entries_safe.py -q
+# 路徑(./docker-compose.yml) #版本 v0.6 #更版時間 20261211
+#
+# v0.6（R2-4／G8）：本檔本身就是安全的正式設定，單獨 `docker compose up` 不會進開發模式。
+#   - FLASK_ENV=production、FLASK_DEBUG=0、AUTH_MODE=session 寫死（不吃變數，.env 也蓋不掉；
+#     compose 的 environment: 優先於 env_file:）。
+#   - SECRET_KEY／FERNET_KEY 沒設就讓 compose 直接報錯（app 也會拒絕範本值）。
+#   - 預設只綁 127.0.0.1；改 HOST_BIND_ADDR 對外時仍強制帳號登入。
+#   - 舊的 docker-compose.override.yml（會被 `docker compose up` 自動載入、開 dev 模式、關認證）
+#     已改名為 docker-compose.dev.yml，只能明確指定：
+#       docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#   - 不要在本目錄放 docker-compose.override.yml：compose 會自動載入它（deploy_preflight 會擋）。
 # Base compose (shared by dev/prod). Keep this file free of source-code bind mount.
 
 services:
@@ -26,8 +36,18 @@ services:
       # 必須列在這裡:base compose 沒有 env_file:，光在該機 .env 設 PORT
       # 只會參與 ${PORT} 插值、不會傳進容器，容器仍用 Dockerfile 的預設值。
       - PORT=${PORT:-10000}
-      # 多人登入模式:session=帳號制(預設), none=單機免登入。
-      - AUTH_MODE=${AUTH_MODE:-session}
+      # 正式模式寫死（R2-4）：不吃 ${...} 變數，避免 .env 一行就把整台機器切進 dev 模式或關掉登入。
+      - FLASK_ENV=production
+      - FLASK_DEBUG=0
+      # 多人登入模式寫死 session（帳號制）。單機免登入只在 docker-compose.dev.yml（綁 127.0.0.1）。
+      - AUTH_MODE=session
+      # session 登入已經守住每個路由；Bearer 是額外的機器對機器通道，預設關閉（要開再設 API_BEARER_TOKENS）。
+      - API_AUTH_ENABLED=${API_AUTH_ENABLED:-0}
+      - API_BEARER_TOKENS=${API_BEARER_TOKENS:-}
+      # 不給預設值：沒設定就讓 compose 直接報錯（範本值 app 也會拒絕）。
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY to a random value (see env.prod.template)}
+      - FERNET_KEY=${FERNET_KEY:?set FERNET_KEY to a generated Fernet key (see env.prod.template)}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://127.0.0.1:10005,http://localhost:10005}
       - RATELIMIT_STORAGE_URI=${RATELIMIT_STORAGE_URI:-redis://redis:6379/0}
       - SOCKETIO_MESSAGE_QUEUE=${SOCKETIO_MESSAGE_QUEUE:-redis://redis:6379/1}
       - LOCK_ROOT=${LOCK_ROOT:-/tmp/roothinks-locks}
@@ -47,6 +67,13 @@ services:
       - NLLB_MODEL_DIR=${NLLB_MODEL_DIR:-/opt/models/nllb}
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+    # provider API key 等其餘設定從 .env 讀（可不存在）。上面 environment: 的值優先，.env 蓋不掉。
+    env_file:
+      - path: .env
+        required: false
+    # 正式資料持久化（以前只有 dev override 的 .:/app 掛載才有，單獨 up 會把資料留在容器裡）。
+    volumes:
+      - ./data:/app/data
     restart: on-failure:5
     depends_on:
       - redis
