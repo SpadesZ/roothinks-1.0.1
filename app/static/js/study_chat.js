@@ -5,7 +5,9 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/study_chat.js
-// #路徑(./app/static/js/study_chat.js) #版本 v2.1-AutoCreateOnFirstSend #更版時間 20260420
+// #路徑(./app/static/js/study_chat.js) #版本 v2.2-StopRequest #更版時間 20261211
+// v2.2（R2-5）：每個 tutor 請求帶 request_id；輸入指示器上的「停止」與離開頁面都呼叫 /api/study/cancel，
+//   伺服器把同一個 cancel_event 傳到 provider，進行中的模型請求會被關掉。
 /* [MVP+Prototype Handoff Header]
  * 本檔案目前定位為 MVP/Prototype 實作；非最終產品級設計。
  * 對應規劃檔：CHANGE_PLAN_STUDY_FLOWB_2026-04-20.md
@@ -40,7 +42,9 @@ class StudyChat {
         this.currentContext = null; // { pid, dimension, content }
         this.currentConversation = null; // { conv_id, title, messages: [] }
         this.isSending = false;
+        this.pendingRequestId = null;  // R2-5：進行中請求的 request_id（停止用）
         this._creatingConversationPromise = null;
+        window.addEventListener('pagehide', () => this.cancelPending());
         
         this.historyContainer = document.getElementById('chat-history');
         this.inputEl = document.getElementById('chat-input');
@@ -508,7 +512,8 @@ class StudyChat {
             pid: this.pid,
             question: text,
             context: this._buildContextPayload(),
-            conv_id: this.currentConversation.conv_id  // [New] 傳遞對話 ID
+            conv_id: this.currentConversation.conv_id,  // [New] 傳遞對話 ID
+            request_id: this._beginRequest()
         };
         console.log('[StudyChat.sendMessage] 準備發送 API 請求，payload:', payload);
 
@@ -535,6 +540,7 @@ class StudyChat {
             if (!this.inputEl.value) this.inputEl.value = text;
         } finally {
             this.isSending = false;
+            this.pendingRequestId = null;
         }
     }
 
@@ -577,6 +583,7 @@ class StudyChat {
                     selection,
                     conv_id: this.currentConversation.conv_id,
                     context: this._buildContextPayload(),
+                    request_id: this._beginRequest(),
                 }),
             });
             const res = await response.json().catch(() => ({}));
@@ -595,7 +602,31 @@ class StudyChat {
             if (!this.inputEl.value && typed) this.inputEl.value = typed;
         } finally {
             this.isSending = false;
+            this.pendingRequestId = null;
         }
+    }
+
+    /** 產生這次請求的 request_id（伺服器只接受 [A-Za-z0-9_-]{8,64}）。 */
+    _beginRequest() {
+        const raw = (window.crypto && window.crypto.randomUUID)
+            ? window.crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        this.pendingRequestId = ('sc-' + raw).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+        return this.pendingRequestId;
+    }
+
+    /** 停止進行中的請求：伺服器關掉 provider 請求，原本的 fetch 會收到 409 cancelled。 */
+    cancelPending() {
+        const rid = this.pendingRequestId;
+        if (!rid || !this.pid) return;
+        try {
+            fetch('/api/study/cancel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pid: this.pid, request_id: rid }),
+                keepalive: true,
+            }).catch(() => {});
+        } catch (err) { /* 離開頁面時可能失敗；伺服器仍有逾時保護 */ }
     }
 
     _el(tag, className, text) {
@@ -773,8 +804,11 @@ class StudyChat {
                     <span class="spinner-grow spinner-grow-sm" role="status" style="animation-duration: 0.8s;"></span>
                     <span class="spinner-grow spinner-grow-sm" role="status" style="animation-duration: 0.8s; animation-delay: 0.2s;"></span>
                     <span class="spinner-grow spinner-grow-sm" role="status" style="animation-duration: 0.8s; animation-delay: 0.4s;"></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary ms-2 study-stop-request">停止</button>
                 </div>
             </div>`;
+        const stopBtn = div.querySelector('.study-stop-request');
+        if (stopBtn) stopBtn.addEventListener('click', () => { stopBtn.disabled = true; this.cancelPending(); });
         this.historyContainer.appendChild(div);
         this.scrollToBottom();
         return id;

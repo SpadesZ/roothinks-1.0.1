@@ -34,7 +34,7 @@ def test_malformed_model_result_is_failure():
 
 def test_all_comparisons_failed_is_not_success(tmp_path):
     engine = MatrixEngine(str(tmp_path))
-    engine.comparator = SimpleNamespace(compare_pair=lambda *a: {"error": "offline"})
+    engine.comparator = SimpleNamespace(compare_pair=lambda *a, **k: {"error": "offline"})
     result = engine.generate_matrix("P-p", [{"paper_id": "a", "content": "A"}, {"paper_id": "b", "content": "B"}])
     assert result.get("status") == "failed"
     assert result["success_count"] == 0
@@ -43,7 +43,7 @@ def test_all_comparisons_failed_is_not_success(tmp_path):
 
 def test_partial_comparison_reports_both_counts(tmp_path):
     engine = MatrixEngine(str(tmp_path))
-    engine.comparator = SimpleNamespace(compare_pair=lambda a, b, c: {"error": "offline"} if b["id"] == "b" else {"analysis": "supported result"})
+    engine.comparator = SimpleNamespace(compare_pair=lambda a, b, c, **k: {"error": "offline"} if b["id"] == "b" else {"analysis": "supported result"})
     result = engine.generate_matrix("P-p", [{"paper_id": p, "content": p} for p in ("a", "b", "c")])
     assert result.get("status") == "partial"
     assert result["success_count"] == 1 and result["failure_count"] == 1

@@ -8,10 +8,13 @@
 # 維護邊界: 引文只判定「原文中找得到」（study_anchors，逐字、不做 NFKC），不判定是否支持描述；缺資料不得排名或補值；
 #           條件不同必須標「不可比較」並附理由；每篇對照論文仍只呼叫模型一次；不寫任何檔案（舊版在原始碼目錄寫除錯檔）。
 # 驗證: python -m pytest test/unit/test_study_matrix_r7.py test/unit/test_study_failure_states.py -q
-#路徑(./app/core_proc/study/study_matrix.py) #版本 v2.0 #更版時間 20261102
+#路徑(./app/core_proc/study/study_matrix.py) #版本 v2.1 #更版時間 20261211
+# v2.1（R2-5，審查 F5）：generate_matrix 收 cancel_event 並傳給每個 compare_pair；使用者取消或整體逾時都設這個
+#   event，進行中的 provider 請求被關掉（以前逾時只丟棄 future，背景執行緒繼續打 provider）。
 import logging
 import os
 import re
+import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError, as_completed
 
 from app.core_pro.study import study_anchors
@@ -463,12 +466,16 @@ class MatrixEngine:
             "_checker": QuoteChecker(paper, blocks, [b["ref"] for b in given]),
         }
 
-    def generate_matrix(self, pid, papers_data, criteria="Methodology"):
+    def generate_matrix(self, pid, papers_data, criteria="Methodology", cancel_event=None):
         """
         :param pid: Project ID
         :param papers_data: 論文清單（順序即欄位順序；第 0 篇是基準）
         :param criteria: 舊呼叫：焦點字串（預設五維）；新呼叫：{"label": str, "dimensions": [str]}
+        :param cancel_event: 使用者停止用的 threading.Event；沒給就建一個，整體逾時時用它關掉進行中的請求
         """
+        if cancel_event is None:
+            cancel_event = threading.Event()
+        timed_out = False
         if len(papers_data) < 2:
             return {"error": "至少需要兩篇文獻 (Need > 1 papers)"}
         label, dimensions = parse_criteria(criteria)
@@ -491,7 +498,12 @@ class MatrixEngine:
                     raw_results[idx] = {"error": "no_fulltext", "status": "failed", "target_paper_id": t_pkg["id"],
                                         "analysis": f"{which}沒有可用的全文，未進行比較。", "reason": f"{which}沒有可用的全文"}
                     continue
-                future_map[executor.submit(self.comparator.compare_pair, _public(base_pkg), _public(t_pkg), spec)] = idx
+                if cancel_event.is_set():
+                    raw_results[idx] = {"error": "cancelled", "status": "failed", "target_paper_id": t_pkg["id"],
+                                        "analysis": "比較已停止。", "reason": "使用者停止"}
+                    continue
+                future_map[executor.submit(self.comparator.compare_pair, _public(base_pkg), _public(t_pkg), spec,
+                                           cancel_event=cancel_event)] = idx
                 model_calls += 1
             completed = set()
             try:
@@ -508,7 +520,11 @@ class MatrixEngine:
                     raw_results[idx] = res
             except FuturesTimeoutError:
                 logger.warning("[matrix] timeout waiting futures after %ss", total_wait_timeout_sec)
+                timed_out = True
             finally:
+                if any(fut not in completed for fut in future_map):
+                    # 還沒完成的比較：設 cancel_event，adapter 關掉進行中的 provider 請求並記成 cancelled。
+                    cancel_event.set()
                 for fut, idx in future_map.items():
                     if fut in completed:
                         continue
@@ -547,6 +563,7 @@ class MatrixEngine:
             "baseline_cells": baseline_cells,
             "comparisons": comparisons,
             "system_check": {"model_calls": model_calls, "quotes_found": found, "quotes_rejected": rejected,
+                             "timed_out": timed_out,
                              "rule": "引文只核對是否逐字出現在原文（不判斷是否支持描述）；缺資料不排名；不可比較須附理由"},
         }
         final_matrix.update(matrix_outcome(comparisons))
