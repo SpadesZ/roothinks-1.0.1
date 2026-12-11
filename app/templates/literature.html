@@ -275,7 +275,7 @@
                 <div class="vr mx-2"></div>
                 <div class="dropdown">
                     <button class="btn btn-outline-primary btn-sm px-3 fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="bi bi-list-ul me-1"></i>1.1 研究列表
+                        <i class="bi bi-list-ul me-1" aria-hidden="true"></i>我的研究列表
                     </button>
                     <ul id="formalProjectList" class="dropdown-menu shadow-sm" style="max-height: 360px; overflow-y: auto; overflow-x: hidden; min-width: 360px; width: clamp(360px, 68vw, 760px); max-width: calc(100vw - 24px);">
                         <li><span class="dropdown-item-text text-muted small">Loading formal projects...</span></li>
@@ -300,7 +300,7 @@
         <div class="col-12">
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-warning-subtle text-dark fw-bold py-2 border-bottom border-warning border-opacity-25">
-                    <i class="bi bi-lightbulb-fill me-2"></i>2.1 研究主題定義 (Context Definition)
+                    <i class="bi bi-lightbulb-fill me-2" aria-hidden="true"></i>研究主題（搜尋文獻時會用到）
                 </div>
                 <div class="card-body">
                     <div class="row">
@@ -333,7 +333,7 @@
 <div class="col-12">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-white border-bottom fw-bold py-3 d-flex justify-content-between">
-                    <span><i class="bi bi-search text-primary me-2"></i>2.2A 開啟文獻搜尋 (Search)</span>
+                    <h2 class="h6 fw-bold m-0"><i class="bi bi-search text-primary me-2" aria-hidden="true"></i>步驟 1：搜尋文獻</h2>
                 </div>
                 <div class="card-body d-flex flex-column">
                     <button class="btn btn-dark w-100 py-1 mb-3 fw-bold" id="btnSearch">
@@ -357,48 +357,61 @@
         <div class="col-12">
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-white border-bottom fw-bold py-3 d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-collection-fill text-primary me-2"></i>2.2B 文獻庫 (Library)</span>
-                    <span class="badge bg-secondary" id="libCountBadge">0 entries</span>
+                    <h2 class="h6 fw-bold m-0"><i class="bi bi-collection-fill text-primary me-2" aria-hidden="true"></i>步驟 2：篩選文獻</h2>
+                    <span class="badge bg-secondary" id="libCountBadge">0 篇文獻</span>
                 </div>
                 <div class="card-body">
-                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <label class="visually-hidden" for="libFilterScreening">只顯示</label>
                         <select id="libFilterScreening" class="form-select form-select-sm" style="width:auto;">
-                            <option value="">篩選: 全部</option>
-                            <option value="candidate">candidate</option>
-                            <option value="included">included</option>
-                            <option value="excluded">excluded</option>
+                            <option value="">全部文獻</option>
+                            <option value="candidate">只看待篩選</option>
+                            <option value="included">只看已納入</option>
+                            <option value="excluded">只看已排除</option>
                         </select>
-                        <input id="libFilterQuery" class="form-control form-control-sm" style="width:220px;" placeholder="關鍵字 (Enter 搜尋)">
-                        <button class="btn btn-sm btn-outline-secondary" onclick="window.literatureLibrary.loadLibrary()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
-                        <div class="ms-auto d-flex align-items-center gap-2">
+                        <label class="visually-hidden" for="libFilterQuery">搜尋文獻庫</label>
+                        <input id="libFilterQuery" type="search" class="form-control form-control-sm" style="width:220px; max-width:100%;" placeholder="標題、作者或期刊（Enter 搜尋）">
+                        <button class="btn btn-sm btn-outline-secondary" onclick="window.literatureLibrary.loadLibrary()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> 重新整理</button>
+                        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+                            <label class="visually-hidden" for="libExportScope">匯出範圍</label>
                             <select id="libExportScope" class="form-select form-select-sm" style="width:auto;">
-                                <option value="included">匯出: included</option>
-                                <option value="all">匯出: 全部</option>
+                                <option value="included">匯出：已納入</option>
+                                <option value="all">匯出：全部</option>
                             </select>
-                            <button class="btn btn-sm btn-outline-primary" onclick="window.literatureLibrary.exportRefs('bibtex')">BibTeX</button>
-                            <button class="btn btn-sm btn-outline-primary" onclick="window.literatureLibrary.exportRefs('ris')">RIS</button>
-                            <button class="btn btn-sm btn-outline-primary" onclick="window.literatureLibrary.exportRefs('csl-json')">CSL</button>
-                            <button class="btn btn-sm btn-outline-dark" onclick="window.literatureLibrary.rebuildIndex()" title="Backfill / 重建 evidence index"><i class="bi bi-database-gear"></i> 索引重建</button>
+                            <button class="btn btn-sm btn-outline-primary" onclick="window.literatureLibrary.exportRefs('bibtex')" title="匯出 BibTeX（LaTeX 用）">BibTeX</button>
+                            <button class="btn btn-sm btn-outline-primary" onclick="window.literatureLibrary.exportRefs('ris')" title="匯出 RIS（EndNote／Zotero 用）">RIS</button>
+                            <button class="btn btn-sm btn-outline-primary" onclick="window.literatureLibrary.exportRefs('csl-json')" title="匯出 CSL JSON">CSL</button>
+                            <button class="btn btn-sm btn-outline-dark" onclick="window.literatureLibrary.rebuildIndex()" title="重新整理寫作時可引用的段落索引"><i class="bi bi-database-gear" aria-hidden="true"></i> 重建引用索引</button>
                         </div>
                     </div>
-                    <div class="table-responsive" style="overflow-x: auto;">
+                    {# Round 3：快速篩選列 —— 計數、鍵盤說明與批次決策。 #}
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2 p-2 bg-light border rounded small" id="libScreenBar">
+                        <strong id="libScreenCounter" aria-live="polite">已篩 0/0</strong>
+                        <span class="text-muted d-none d-md-inline">鍵盤：<kbd>↑</kbd><kbd>↓</kbd> 選文獻，<kbd>I</kbd> 納入，<kbd>E</kbd> 排除，<kbd>C</kbd> 改回待篩選，<kbd>X</kbd> 勾選，<kbd>Z</kbd> 復原</span>
+                        <span class="ms-auto" id="libPickedCount" aria-live="polite"></span>
+                        <button type="button" class="btn btn-sm btn-success" data-lib-batch="included" disabled>勾選的全部納入</button>
+                        <button type="button" class="btn btn-sm btn-secondary" data-lib-batch="excluded" disabled>勾選的全部排除</button>
+                    </div>
+                    <div class="table-responsive">
                         <table class="table table-sm table-hover align-middle mb-2">
+                            <caption class="visually-hidden">文獻庫：每一列是一篇文獻，可直接按納入或排除</caption>
                             <thead class="table-light sticky-top">
                                 <!-- [ui] Reading 欄已移除：讀了沒讀是閱讀進度，歸 Study 模組管，
                                      放在文獻庫會和 Screening（納入與否）混淆。 -->
-                                <tr><th>Title</th><th>DOI</th><th style="width:120px;">Screening</th><th style="width:110px;">PDF</th></tr>
+                                <tr><th scope="col"><input type="checkbox" class="form-check-input" id="libPickAll" aria-label="勾選目前清單全部"></th>
+                                    <th scope="col">文獻</th><th scope="col" style="width:12rem;">篩選決策</th><th scope="col" style="width:7rem;">全文</th></tr>
                             </thead>
                             <tbody id="libraryTableBody">
-                                <tr><td colspan="4" class="text-center text-muted small py-3">Loading...</td></tr>
+                                <tr><td colspan="4" class="text-center text-muted small py-3">正在讀取文獻庫…</td></tr>
                             </tbody>
                         </table>
                     </div>
                     <div class="row g-2">
                         <div class="col-md-9">
-                            <textarea id="libImportText" class="form-control form-control-sm" rows="2" placeholder='批次匯入：貼上 CSL JSON 或 normalized JSON 陣列，例如 [{"title":"...","DOI":"..."}]'></textarea>
+                            <textarea id="libImportText" class="form-control form-control-sm" rows="2" aria-label="匯入引用資料（CSL JSON）" placeholder='匯入引用資料：貼上 CSL JSON 陣列（Zotero 可匯出），例如 [{"title":"...","DOI":"..."}]'></textarea>
                         </div>
                         <div class="col-md-3 d-grid">
-                            <button class="btn btn-sm btn-outline-success" onclick="window.literatureLibrary.importItems()"><i class="bi bi-box-arrow-in-down"></i> 匯入 (CSL / normalized)</button>
+                            <button class="btn btn-sm btn-outline-success" onclick="window.literatureLibrary.importItems()"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> 匯入引用資料</button>
                         </div>
                     </div>
                 </div>
@@ -410,7 +423,7 @@
 <div class="col-12">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-white border-bottom fw-bold py-3 d-flex justify-content-between">
-                    <span><i class="bi bi-cloud-upload-fill text-success me-2"></i>2.2C 上傳文件 (Upload)</span>
+                    <h2 class="h6 fw-bold m-0"><i class="bi bi-cloud-upload-fill text-success me-2" aria-hidden="true"></i>步驟 3：上傳全文 PDF</h2>
                     <span class="badge bg-success-subtle text-success border border-success">Local</span>
                 </div>
                 <div class="card-body d-flex flex-column align-items-center">
@@ -436,7 +449,7 @@
                             </button>
                         </div>
                         <div id="fileListContainer" class="bg-white border rounded p-0" style="max-height: 250px; overflow-y: auto;">
-                            <div class="text-center text-muted small py-3">No files uploaded.</div>
+                            <div class="text-center text-muted small py-3">還沒有上傳檔案。按上方按鈕選擇 PDF 或圖片。</div>
                         </div>
                     </div>
 
@@ -449,7 +462,7 @@
         <div class="col-12">
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-info-subtle text-dark fw-bold py-3 d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-cpu-fill me-2"></i>2.3 文獻處理 (解析 / 翻譯)</span>
+                    <h2 class="h6 fw-bold m-0"><i class="bi bi-cpu-fill me-2" aria-hidden="true"></i>步驟 4：解析與翻譯全文</h2>
                 </div>
                 
                 <div class="card-body p-0">
@@ -460,7 +473,7 @@
                          看到實際 token 用量與金額，再決定要不要翻譯。 -->
                     <div class="p-3 border-bottom bg-light d-flex align-items-center gap-3">
                         <button class="btn btn-primary btn-sm px-4 fw-bold" onclick="document.getElementById('pdfUploadInput')?.click()">
-                            <i class="bi bi-upload me-1"></i> Upload Papers
+                            <i class="bi bi-upload me-1" aria-hidden="true"></i> 上傳全文
                         </button>
                         <button id="btnPreloadNllb" class="btn btn-outline-secondary btn-sm px-3" onclick="window.literatureApp.preloadTranslationModels()">
                             <i class="bi bi-lightning-charge me-1"></i> 預熱翻譯模型
@@ -516,8 +529,8 @@
                                      欄位保留為空白佔位，維持既有欄寬比例不跑版。 -->
                                 <tr>
                                     <th style="width: 3%;"></th>
-                                    <th style="width: 25%;">Table 1: 文件基本資訊</th>
-                                    <th style="width: 40%;">Table 2: 處理進度</th>
+                                    <th style="width: 25%;">文件</th>
+                                    <th style="width: 40%;">處理進度</th>
                                     <th style="width: 17%;">Table 3: 流程狀態</th>
                                     <th style="width: 15%;">操作 (Correction)</th>
                                 </tr>
@@ -547,7 +560,7 @@
                 <ul class="nav nav-tabs card-header-tabs" id="previewTabs" role="tablist">
                     <li class="nav-item">
                         <button class="nav-link active fw-bold" id="tab-summary" data-bs-toggle="tab" data-bs-target="#pane-summary">
-                            <i class="bi bi-stars text-warning me-1"></i> LAVA 摘要
+                            <i class="bi bi-stars text-warning me-1" aria-hidden="true"></i> AI 摘要
                         </button>
                     </li>
                     <li class="nav-item">
@@ -677,7 +690,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 <script src="{{ url_for('static', filename='js/literature_app.js') }}?v=5.6"></script>
-<script src="{{ url_for('static', filename='js/literature_library.js') }}?v=0.7"></script>
+<script src="{{ url_for('static', filename='js/literature_library.js') }}?v=1.0"></script>
 <script src="{{ url_for('static', filename='js/literature_scholar.js') }}?v=1.5"></script>
 <script src="{{ url_for('static', filename='js/literature_origins.js') }}?v=1.3"></script>
 <script src="{{ url_for('static', filename='js/literature_chat.js') }}?v=0.2"></script>
