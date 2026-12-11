@@ -1,5 +1,5 @@
 # 檔案路徑: app/llm_service/adapter/llm_google.py
-# 版本: v0.4；更新時間: 2026-08-17 +08:00
+# 版本: v0.5；更新時間: 2026-12-11 +08:00
 # 模組定位: Google Gemini provider adapter，含 quota gate、JSON mode、多模態與 Search grounding。
 # 主要責任: 建立 Gemini content、載入／關閉圖片、限制配額、解析安全阻擋與 usage。
 # 上下游: LlmBus 傳入 prompt/filepaths/cancel_event；成功 usage 交 dispatcher 記帳。
@@ -13,8 +13,13 @@
 #     所以 grounding 路徑一律不設 JSON mode，改要求模型輸出 fenced JSON 由呼叫端清洗。
 #   - 只有這條路徑會真的上網。一般 send_text_and_optional_images() 不帶 tools，
 #     行為與 v0.3 完全相同。
+# 重試／記帳契約（v0.5）:
+#   - 本 adapter 是暫時性錯誤**唯一**的重試層（GOOGLE_LLM_MAX_RETRIES）；dispatcher 不再重試。
+#   - 每一次實際送出的 request 都經 llm_usage.report_attempt_* 回報（含失敗、逾時、取消、
+#     JSON mode 退回前那一次），REPORTS_ATTEMPTS=True 告訴 bus 不必代報。
+#   - grounding 的暫時性重試額度跨 tools 寫法共用；換寫法（400 shape rejection）不是重試。
 # 驗證: python -m pytest test/unit/test_llm_cancellation.py test/unit/test_llm_usage_and_pricing.py
-#       test/unit/test_llm_grounding_contract.py -q
+#       test/unit/test_llm_grounding_contract.py test/unit/test_llm_attempt_ledger.py -q
 import google.generativeai as genai
 from google.ai.generativelanguage_v1beta.types.generative_service import (
     GenerateContentResponse as RawGenerateContentResponse,
@@ -40,6 +45,7 @@ from app.llm_service.llm_cancellation import (
     is_cancelled,
     run_cancellable_async,
 )
+from app.llm_service.llm_usage import report_attempt_failure, report_attempt_result
 
 logger = logging.getLogger("app.llm_service.adapter.llm_google")
 
@@ -61,6 +67,9 @@ class GoogleClient:
     Google Gemini Adapter for Roothinks-PAQ
     負責與 Google Generative AI SDK 進行底層通訊
     """
+
+    # 逐次回報 provider attempt（見檔頭重試／記帳契約）。
+    REPORTS_ATTEMPTS = True
 
     def __init__(self, api_key: str, model: str = None):
         if not api_key:
@@ -547,6 +556,9 @@ return {1, 0}
         )
 
         last_err = ""
+        # R1-3：暫時性錯誤的重試額度跨 tools 寫法共用，不因換寫法而重新計數。
+        attempts = max(1, self.max_retries + 1)
+        attempt = 0
         for tool in self._GROUNDING_TOOL_VARIANTS:
             payload = {
                 "contents": [{"role": "user", "parts": [{"text": text}]}],
@@ -555,31 +567,47 @@ return {1, 0}
                 "generationConfig": {"temperature": 0.1},
             }
 
-            attempts = max(1, self.max_retries + 1)
             wrong_tool_shape = False
-            for attempt in range(1, attempts + 1):
+            while attempt < attempts:
+                attempt += 1
                 ok_to_send, quota_msg = self._wait_for_quota_slot(
                     est_tokens, cancel_event=cancel_event
                 )
                 if not ok_to_send:
                     return False, {}, f"Google quota throttle: {quota_msg}"
 
+                started = time.monotonic()
                 try:
                     data = self._post_generate_content(payload, cancel_event=cancel_event)
-                    body_text, usage, grounding = self._parse_rest_response(data)
-                    return True, {"text": body_text, "usage": usage, "grounding": grounding}, ""
-                except LLMRequestCancelled:
+                except LLMRequestCancelled as exc:
+                    report_attempt_failure(exc, started)
                     raise
-                except ValueError as ve:
-                    # 安全阻擋／空回應：換 tools 寫法救不了，直接回報。
-                    return False, {}, str(ve)
                 except Exception as e:
+                    report_attempt_failure(e, started)
+                    if isinstance(e, ValueError):
+                        # 與 v0.4 相同：無法解析的回應不重試、不換寫法。
+                        return False, {}, str(e)
                     last_err = str(e)
                     if self._is_tool_shape_rejection(last_err):
                         wrong_tool_shape = True
+                        attempt -= 1  # 換寫法不是重試，不扣暫時性重試額度
                         break  # 換下一種 tools 寫法
                     if self._is_daily_quota_exhausted(last_err):
                         return False, {}, f"Google daily quota exhausted: {last_err}"
+                else:
+                    raw_usage = (data or {}).get("usageMetadata") or {}
+                    try:
+                        body_text, usage, grounding = self._parse_rest_response(data)
+                    except ValueError as ve:
+                        # 安全阻擋／空回應：換 tools 寫法救不了，直接回報。
+                        report_attempt_result(False, started, usage={
+                            "input_tokens": raw_usage.get("promptTokenCount", 0) or 0,
+                            "output_tokens": raw_usage.get("candidatesTokenCount", 0) or 0,
+                            "total_tokens": raw_usage.get("totalTokenCount", 0) or 0,
+                        })
+                        return False, {}, str(ve)
+                    report_attempt_result(True, started, usage=usage)
+                    return True, {"text": body_text, "usage": usage, "grounding": grounding}, ""
 
                 if attempt < attempts:
                     retry_after_sec = self._extract_retry_after_sec(last_err)
@@ -645,6 +673,7 @@ return {1, 0}
                 if not ok_to_send:
                     return False, {}, f"Google quota throttle: {quota_msg}"
 
+                started = time.monotonic()
                 try:
                     try:
                         response = self._generate_with_timeout(
@@ -655,10 +684,13 @@ return {1, 0}
                         )
                     except Exception as cfg_err:
                         # 部分舊版 SDK/模型可能不支援 response_mime_type，回退到一般模式。
-                        if generation_config:
+                        if generation_config and not isinstance(cfg_err, LLMRequestCancelled):
                             low_err = str(cfg_err or "").lower()
                             if any(k in low_err for k in ["generation_config", "response_mime_type", "unknown field", "invalid argument"]):
                                 logger.warning("[GoogleClient] JSON mode not supported, fallback normal mode: %s", cfg_err)
+                                # 退回前那一次也是實際送出的 request，照樣記一筆。
+                                report_attempt_failure(cfg_err, started)
+                                started = time.monotonic()
                                 response = self._generate_with_timeout(
                                     model,
                                     content_parts,
@@ -683,17 +715,22 @@ return {1, 0}
                                 "output_tokens": getattr(um, "candidates_token_count", 0) or 0,
                                 "total_tokens": getattr(um, "total_token_count", 0) or 0,
                             }
-                        return True, {"text": ans_text, "usage": usage_dict}, ""
                     except ValueError:
                         # 處理 Safety Filter 攔截
                         feedback = str(getattr(response, "prompt_feedback", "Unknown Block"))
+                        report_attempt_result(False, started)
                         return False, {}, f"Blocked by safety filters. Feedback: {feedback}"
+                    report_attempt_result(True, started, usage=usage_dict)
+                    return True, {"text": ans_text, "usage": usage_dict}, ""
 
-                except LLMRequestCancelled:
+                except LLMRequestCancelled as exc:
+                    report_attempt_failure(exc, started)
                     raise
                 except TimeoutError as te:
+                    report_attempt_failure(te, started)
                     last_err = str(te)
                 except Exception as e:
+                    report_attempt_failure(e, started)
                     last_err = str(e)
                     # 日配額型錯誤：直接停，避免重試風暴
                     if self._is_daily_quota_exhausted(last_err):

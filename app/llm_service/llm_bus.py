@@ -2,8 +2,8 @@
 # 上下游: matching task -> dispatcher -> LlmBus -> provider adapter；binding/usage 由 llm_match DB 與 usage store 支援。
 # 檔案路徑: roothinks/app/llm_service/llm_bus.py
 # 產生時間: 2026-07-04 23:35 +08:00
-# 版本: v0.5（grounding passthrough）
-# 更新時間: 2026-08-17 +08:00
+# 版本: v0.6（legacy dispatch_task 傳遞 cancel_event；attempt 回報後備）
+# 更新時間: 2026-12-11 +08:00
 # 模組定位:
 #   LLM 服務匯流排 (Service Bus)。從 DB 讀取連線設定 -> 動態載入 Adapter ->
 #   建立 Client 實例,對上提供統一 send_message 介面。
@@ -12,6 +12,9 @@
 #   2. _load_driver():依 vendor 名稱動態匯入 adapter 模組(llm_<vendor>.py)。
 #   3. send_message():統一發送代理。
 #   4. 原樣轉交可選 cancel_event；bus 不自行建立或取代 job cancellation identity。
+#   5. (v0.6) adapter 沒有宣告 REPORTS_ATTEMPTS 時，由 bus 代為回報「這一次 client
+#      呼叫」的 attempt（outcome/latency/usage），讓 dispatcher 的逐次記帳不漏列。
+#   6. (v0.6) legacy dispatch_task() 也收 cancel_event/grounding 並一路傳到 adapter。
 # 維護提醒:
 #   - adapter 模組必須恰好有一個以 Client 結尾、且類名含 vendor 前綴的類別,
 #     否則 _load_driver 會載錯或載不到——新增 adapter 時務必遵守命名慣例。
@@ -26,8 +29,10 @@
 import importlib
 import inspect
 import threading
+import time
 from typing import Dict, List, Tuple
 from app.llm_service.llm_model import LLMModel
+from app.llm_service import llm_usage
 
 _bus_singleton = None
 _bus_lock = threading.Lock()
@@ -147,25 +152,61 @@ class LlmBus:
                 )
             if images:
                 return False, {}, "Grounded request does not accept images"
-            return self._client.send_text_with_search_grounding(
-                text=text, cancel_event=cancel_event
+            return self._call_client(
+                self._client.send_text_with_search_grounding,
+                text=text, cancel_event=cancel_event,
             )
 
         if hasattr(self._client, 'send_text_and_optional_images'):
             # NOTE(NOTE-002): event identity 必須從 Socket job 一路保持到 adapter。
-            return self._client.send_text_and_optional_images(
-                text=text, filepaths=images, cancel_event=cancel_event
+            return self._call_client(
+                self._client.send_text_and_optional_images,
+                text=text, filepaths=images, cancel_event=cancel_event,
             )
         else:
             return False, {}, "Driver missing 'send_text_and_optional_images' method"
 
-    def dispatch_task(self, task_id: str, text: str, priority: int = 5, images: List[str] = None, max_retries: int = 1):
+    def _call_client(self, fn, **kwargs) -> Tuple[bool, Dict, str]:
+        """呼叫 adapter；若 adapter 不自己逐次回報 attempt，就由這裡代報一筆。
+
+        自己回報的 adapter（GoogleClient/OpenAIClient/OpenRouterClient）知道內部
+        重試了幾次、每次是逾時還是 5xx；這裡只能看到「整次 client 呼叫」，所以
+        只對沒宣告 REPORTS_ATTEMPTS 的 adapter（stub、測試 fake、第三方）補位。
+        """
+        if getattr(self._client, "REPORTS_ATTEMPTS", False):
+            return fn(**kwargs)
+        started = time.monotonic()
+        try:
+            ok, res, err = fn(**kwargs)
+        except BaseException as exc:
+            llm_usage.report_provider_attempt(
+                llm_usage.outcome_for_exception(exc),
+                latency_ms=(time.monotonic() - started) * 1000.0,
+            )
+            raise
+        llm_usage.report_provider_attempt(
+            llm_usage.OUTCOME_SUCCESS if ok else llm_usage.OUTCOME_PROVIDER_ERROR,
+            latency_ms=(time.monotonic() - started) * 1000.0,
+            usage=(res or {}).get("usage") if isinstance(res, dict) else None,
+        )
+        return ok, res, err
+
+    def dispatch_task(
+        self, task_id: str, text: str, priority: int = 5, images: List[str] = None,
+        max_retries: int = 1, cancel_event=None, grounding: bool = False,
+    ):
         """
         向後相容介面：供 legacy matching tasks 直接以 task_id 呼叫。
         回傳格式與舊版一致: (success, reply_text)
+
+        cancel_event/grounding 原樣轉交 dispatch_task（NOTE-002：以前這裡把
+        cancel_event 丟掉，legacy 路徑取消後仍會重試與寫 cache）。
         """
         from app.llm_service.llm_dispatcher import dispatch_task as disp_task
-        res = disp_task(task_id, text, priority, images, max_retries)
+        res = disp_task(
+            task_id, text, priority, images, max_retries,
+            cancel_event=cancel_event, grounding=grounding,
+        )
         return res.get("ok", False), res.get("text", res.get("msg", ""))
 
 

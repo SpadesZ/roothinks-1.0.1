@@ -1,15 +1,19 @@
 # 檔案路徑: app/llm_service/adapter/llm_openrouter.py
-# 版本: v0.4；更新時間: 2026-08-10 +08:00
+# 版本: v0.5；更新時間: 2026-12-11 +08:00
 # 模組定位: OpenRouter provider adapter，供 LlmBus 統一呼叫文字／多模態模型。
 # 主要責任: 建立模型 payload、編碼本地圖片、解析 usage，並支援模型清單／計價資料。
 # 上下游: LlmBus 傳入 prompt/filepaths/cancel_event；回傳 (ok, result, error)。
 # 安全邊界: API key 只放 Authorization header，不得出現在 log、錯誤截斷或快取。
 # 取消契約: 有 cancel_event 時走 httpx async request，取消會關閉 coroutine；沒有時保留
 #   既有 requests 同步路徑，避免改變其他 task 的 transport 行為。
-# 驗證: python -m pytest test/unit/test_llm_cancellation.py -q
+# 重試／記帳契約（v0.5）: dispatcher 不再做 provider-level 重試，所以本 adapter 自己對
+#   暫時性錯誤（逾時、連線、429、5xx）重試 OPENROUTER_MAX_RETRIES 次（預設 2，與
+#   Google/OpenAI 相同）；4xx 與回應格式錯誤不重試。每次實際送出的 request 都回報 attempt。
+# 驗證: python -m pytest test/unit/test_llm_cancellation.py test/unit/test_llm_attempt_ledger.py -q
 import base64
 import mimetypes
 import os
+import time
 import requests
 import httpx
 from typing import Dict, List, Tuple
@@ -18,9 +22,16 @@ from app.llm_service.llm_cancellation import (
     LLMRequestCancelled,
     run_cancellable_async,
 )
+from app.llm_service.llm_usage import report_attempt_failure, report_attempt_result
+
+# 值得重試的 HTTP 狀態：節流與伺服器端暫時性錯誤。其餘 4xx（含 402 credits）重試也沒用。
+_TRANSIENT_STATUS = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
 
 
 class OpenRouterClient:
+    # 逐次回報 provider attempt（見檔頭重試／記帳契約）。
+    REPORTS_ATTEMPTS = True
+
     def __init__(self, api_key: str, model: str = None):
         if not api_key:
             raise ValueError("OpenRouter API Key is required.")
@@ -33,6 +44,8 @@ class OpenRouterClient:
         # 若不限制 max_tokens，部分帳戶會因預設上限過高直接觸發 402 credits error。
         self.max_tokens = self._read_int_env("OPENROUTER_MAX_TOKENS", 4096)
         self.headers = self._build_headers(self.api_key)
+        self.max_retries = self._read_int_env("OPENROUTER_MAX_RETRIES", 2)
+        self.retry_backoff_sec = 1.5
 
     @staticmethod
     def _read_int_env(key: str, default_val: int) -> int:
@@ -196,55 +209,100 @@ class OpenRouterClient:
             "max_tokens": self.max_tokens,
         }
 
-        try:
-            if cancel_event is None:
-                resp = requests.post(
-                    self.chat_endpoint,
-                    headers=self.headers,
-                    json=payload,
-                    timeout=self.timeout_sec,
-                )
+        # 測試會用 __new__ 建 client 而不跑 __init__，所以這兩個屬性用 getattr 取預設。
+        attempts = max(1, int(getattr(self, "max_retries", 0) or 0) + 1)
+        backoff = float(getattr(self, "retry_backoff_sec", 1.5) or 0.0)
+        last_err = ""
+        for attempt in range(1, attempts + 1):
+            transient = False
+            started = time.monotonic()
+            try:
+                if cancel_event is None:
+                    resp = requests.post(
+                        self.chat_endpoint,
+                        headers=self.headers,
+                        json=payload,
+                        timeout=self.timeout_sec,
+                    )
+                else:
+                    # NOTE(NOTE-002): async transport 讓取消能關閉 socket，而非等回應後丟棄。
+                    async def _post():
+                        async with httpx.AsyncClient(timeout=self.timeout_sec) as client:
+                            return await client.post(
+                                self.chat_endpoint,
+                                headers=self.headers,
+                                json=payload,
+                            )
+
+                    resp = run_cancellable_async(
+                        _post, cancel_event, timeout_sec=self.timeout_sec
+                    )
+            except LLMRequestCancelled as exc:
+                report_attempt_failure(exc, started)
+                raise
+            except (requests.Timeout, requests.ConnectionError, httpx.TimeoutException,
+                    httpx.TransportError, TimeoutError) as exc:
+                report_attempt_failure(exc, started)
+                last_err = str(exc)
+                transient = True
+            except Exception as exc:
+                report_attempt_failure(exc, started)
+                return False, {}, str(exc)
             else:
-                # NOTE(NOTE-002): async transport 讓取消能關閉 socket，而非等回應後丟棄。
-                async def _post():
-                    async with httpx.AsyncClient(timeout=self.timeout_sec) as client:
-                        return await client.post(
-                            self.chat_endpoint,
-                            headers=self.headers,
-                            json=payload,
-                        )
+                try:
+                    if resp.status_code != 200:
+                        report_attempt_result(False, started)
+                        last_err = f"OpenRouter Error {resp.status_code}: {resp.text[:400]}"
+                        if resp.status_code not in _TRANSIENT_STATUS:
+                            return False, {}, last_err
+                        transient = True
+                    else:
+                        return self._parse_success(resp, started)
+                except LLMRequestCancelled:
+                    raise
+                except Exception as exc:
+                    return False, {}, str(exc)
 
-                resp = run_cancellable_async(
-                    _post, cancel_event, timeout_sec=self.timeout_sec
-                )
-            if resp.status_code != 200:
-                msg = f"OpenRouter Error {resp.status_code}: {resp.text[:400]}"
-                return False, {}, msg
+            if transient and attempt < attempts:
+                sleep_sec = backoff * attempt
+                if cancel_event is not None:
+                    if cancel_event.wait(sleep_sec):
+                        raise LLMRequestCancelled("LLM request cancelled")
+                elif sleep_sec > 0:
+                    time.sleep(sleep_sec)
 
+        return False, {}, last_err
+
+    def _parse_success(self, resp, started) -> Tuple[bool, Dict, str]:
+        """解析 200 回應並回報該次 attempt（provider 有回應，usage 照實帶上）。"""
+        try:
             data = resp.json()
-            choices = data.get("choices") or []
-            if not choices:
-                return False, {}, "OpenRouter response missing choices"
+        except Exception as exc:
+            report_attempt_result(False, started)
+            return False, {}, str(exc)
+        u = data.get("usage", {}) or {}
+        tokens = u.get("total_tokens", 0)
+        usage = {
+            "input_tokens": u.get("prompt_tokens", 0) or 0,
+            "output_tokens": u.get("completion_tokens", 0) or 0,
+            "total_tokens": tokens or 0,
+        }
+        choices = data.get("choices") or []
+        if not choices:
+            report_attempt_result(False, started, usage=usage)
+            return False, {}, "OpenRouter response missing choices"
 
-            message = (choices[0] or {}).get("message") or {}
-            answer = self._extract_text(message.get("content"))
-            if not answer:
-                return False, {}, "OpenRouter response content is empty"
-                
-            u = data.get("usage", {}) or {}
-            tokens = u.get("total_tokens", 0)
-            # token_usage 保留給既有呼叫端；usage 是統一格式（含輸入/輸出拆分，
-            # OpenRouter 有給就帶上，沒給則由 normalize_usage 用總數處理）。
-            return True, {
-                "text": answer,
-                "token_usage": tokens,
-                "usage": {
-                    "input_tokens": u.get("prompt_tokens", 0) or 0,
-                    "output_tokens": u.get("completion_tokens", 0) or 0,
-                    "total_tokens": tokens or 0,
-                },
-            }, ""
-        except LLMRequestCancelled:
-            raise
-        except Exception as e:
-            return False, {}, str(e)
+        message = (choices[0] or {}).get("message") or {}
+        answer = self._extract_text(message.get("content"))
+        if not answer:
+            report_attempt_result(False, started, usage=usage)
+            return False, {}, "OpenRouter response content is empty"
+
+        report_attempt_result(True, started, usage=usage)
+        # token_usage 保留給既有呼叫端；usage 是統一格式（含輸入/輸出拆分，
+        # OpenRouter 有給就帶上，沒給則由 normalize_usage 用總數處理）。
+        return True, {
+            "text": answer,
+            "token_usage": tokens,
+            "usage": usage,
+        }, ""
