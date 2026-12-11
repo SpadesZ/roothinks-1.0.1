@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: app/orchestration/controller.py
-# 建立時間: 2026-12-11 +08:00；版本: v0.1
+# 建立時間: 2026-12-11 +08:00；版本: v0.2（F12：超過上限／冷卻的訊號延後，不再丟棄）
 # 模組定位: Track 1 控制器：checkpoint、待判定訊號佇列、介入裁決與交付時機。
 # 主要責任:
 #   1. begin_segment()/checkpoint()/end_segment()：維護片段與 state_version。
@@ -10,6 +10,10 @@
 #      產生 Intervention「建議」。delivery=immediate 立即交付；delivery=delayed 同樣在此刻
 #      做完相同檢查，但把建議扣到 end_segment() 才交付（B+ vs B+Delayed 只差時機，§3.1）。
 #   4. events：全部決策（含丟棄）留在可稽核的事件列。
+#   5. (v0.2, F12) 因 max_interventions／cooldown 被擋的有效訊號不丟：留在佇列並記 signal_deferred，
+#      下一次 adjudicate() 再判；若在那之前 checkpoint 前進，改記 signal_carried（帶 payload）並放進
+#      carried 清單，呼叫端用 take_carried() 取回、對新狀態重新檢查後再 submit()。被丟棄的訊號
+#      一律有明確原因（expired／stale_state_version／below_confidence／rejected_by_rule／budget_halted）。
 # 上下游: EXP-PTSC-T1-001 harness 驅動本控制器；控制器本身不呼叫模型、不做任何外部動作。
 # 維護邊界（研究文件 §2.1、§6）:
 #   - 建議永遠是建議：Intervention 只有 action 字串與 requires_confirmation；高風險種類
@@ -85,6 +89,8 @@ class Track1Controller:
         self.events: List[ControllerEvent] = []
         self.segment_index = -1
         self._pending: Dict[str, ControlSignal] = {}
+        self._deferred: Dict[str, str] = {}          # signal_id -> 延後原因（max_interventions／cooldown）
+        self._carried: List[ControlSignal] = []      # 延後到狀態前進的訊號，等呼叫端重新檢查後重送
         self._applied: Dict[str, Intervention] = {}
         self._held: List[Intervention] = []
         self._delivered: List[Intervention] = []
@@ -114,9 +120,21 @@ class Track1Controller:
             sig = self._pending[sid]
             if sig.state_version != cp.state_version:
                 del self._pending[sid]
-                self._log("signal_dropped", "stale_state_version", sid, sig.state_version,
-                          {"current_version": cp.state_version})
+                deferred_reason = self._deferred.pop(sid, None)
+                if deferred_reason:
+                    # F12：被延後的有效訊號不默默消失；交還呼叫端對新狀態重新檢查後重送。
+                    self._carried.append(sig)
+                    self._log("signal_carried", deferred_reason, sid, sig.state_version,
+                              {"current_version": cp.state_version, "payload": dict(sig.payload)})
+                else:
+                    self._log("signal_dropped", "stale_state_version", sid, sig.state_version,
+                              {"current_version": cp.state_version})
         return cp
+
+    def take_carried(self) -> List[ControlSignal]:
+        """取回因上限／冷卻延後、又遇到狀態前進的訊號（取回後清空）。呼叫端必須對新 checkpoint 重新檢查再 submit。"""
+        out, self._carried = self._carried, []
+        return out
 
     def end_segment(self) -> List[Intervention]:
         """片段結束：delayed 模式在此交付扣住的建議（交付前再驗一次 state_version）。"""
@@ -146,6 +164,7 @@ class Track1Controller:
             target = signal.corrects
             if target in self._pending:
                 del self._pending[target]
+                self._deferred.pop(target, None)
                 self._log("signal_corrected", "retracted" if signal.retract else "replaced",
                           target, signal.state_version, {"by": signal.signal_id})
             elif target in self._applied:
@@ -183,6 +202,15 @@ class Track1Controller:
             reason = self._reject_reason(sig, now)
             if not reason and accept is not None and not accept(sig):
                 reason = "rejected_by_rule"
+            if reason in ("max_interventions", "cooldown"):
+                # F12：額度或冷卻只是「現在不行」，不是訊號無效 → 延後，不丟。
+                self._pending[sid] = sig
+                first = sid not in self._deferred
+                self._deferred[sid] = reason
+                if first:
+                    self._log("signal_deferred", reason, sid, sig.state_version)
+                continue
+            self._deferred.pop(sid, None)
             if reason:
                 event = "signal_rejected" if reason in ("rejected_by_rule", "below_confidence") \
                     else "signal_dropped"

@@ -272,7 +272,8 @@ def test_cli_writes_jsonl_and_summary_to_tmp_dir(tmp_path, capsys):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     out = tmp_path / "run"
-    assert mod.main(["--out", str(out), "--repeats", "1", "--seed", "5"]) == 0
+    assert mod.main(["--out", str(out), "--repeats", "1", "--seed", "5",
+                     "--ledger-db", str(tmp_path / "ledger.db")]) == 0
     lines = (out / "trials.jsonl").read_text(encoding="utf-8").splitlines()
     rows = [json.loads(line) for line in lines]
     assert len(rows) == 8 * len(GROUPS)

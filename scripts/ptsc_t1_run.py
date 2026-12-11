@@ -1,14 +1,23 @@
-"""EXP-PTSC-T1-001 實驗框架 CLI（Phase 1 R1-6）。
+"""EXP-PTSC-T1-001 實驗框架 CLI（Phase 1 R1-6；Round 2 R2-6 v1.1）。
 
-只用決定性的 FakeProvider 跑完 E／A／B／B+／B+Delayed 五組，寫出 trials.jsonl 與 summary.json。
-結果帶 "simulation": true；數字只驗證工具接通，不是任何模型或機制的證據。
-預先登記：experiments/EXP-PTSC-T1-001/prereg.md。本檔不呼叫任何真實模型、不連網路。
+預設用決定性的 FakeProvider 跑完 E／A／B／B+／B+Delayed 五組，寫出 trials.jsonl 與 summary.json。
+FakeProvider 的結果帶 "simulation": true；數字只驗證工具接通，不是任何模型或機制的證據。
+預先登記：experiments/EXP-PTSC-T1-001/prereg.md。
+
+R2-6：每一次模型呼叫都寫進 R1-1 帳本（llm_usage_log），欄位帶 run_id／trial_id／exp_group；
+用 --ledger-db 指定帳本檔（預設是 app 的 data/sys/llm_match.db）。
+
+真實 provider 模式（不在 CI 跑，會花錢）：
+    python scripts/ptsc_t1_run.py --out /tmp/ptsc_real --provider llm --task-id ptsc_t1 \
+        --confirm-real-provider [--model-label gemini-2.5-flash] [--repeats 1]
+    先在 /llm 頁把一個模型綁到 --task-id；呼叫走 llm_dispatcher（含 adapter 單層重試與逐次落帳）。
 
 用法：
     python scripts/ptsc_t1_run.py --out /tmp/ptsc_t1 [--repeats 5] [--seed 20261211]
-                                  [--budget-tokens 6000] [--fixture path.json]
+                                  [--budget-tokens 6000] [--fixture path.json] [--ledger-db path.db]
 """
 import argparse
+from datetime import datetime, timezone
 from pathlib import Path
 import sys
 
@@ -17,7 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app.orchestration.ptsc_t1 import (  # noqa: E402
-    GROUPS, FakeProvider, aggregate, load_fixture, run_experiment, write_results,
+    EXPERIMENT_ID, GROUPS, FakeProvider, aggregate, load_fixture, run_experiment, write_results,
 )
 
 
@@ -29,10 +38,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--budget-tokens", type=int, default=6000,
                    help="equal per-trial token cap for every group; 0 disables the cap")
     p.add_argument("--fixture", default=None, help="task fixture JSON (default: bundled fixture-v1)")
-    p.add_argument("--provider", choices=["fake"], default="fake",
-                   help="only the deterministic fake provider is available")
+    p.add_argument("--provider", choices=["fake", "llm"], default="fake",
+                   help="fake: deterministic simulation (default). llm: real model via llm_dispatcher "
+                        "(costs money; needs --confirm-real-provider; never run in CI)")
+    p.add_argument("--task-id", default="ptsc_t1",
+                   help="llm mode: dispatcher task id the operator bound to a model on /llm")
+    p.add_argument("--model-label", default="", help="llm mode: model name written into the trial records")
+    p.add_argument("--confirm-real-provider", action="store_true",
+                   help="required with --provider llm: acknowledges that real, billed calls will be made")
+    p.add_argument("--ledger-db", default=None,
+                   help="llm_usage ledger SQLite file (default: the app ledger data/sys/llm_match.db)")
     p.add_argument("--groups", default=",".join(GROUPS))
     return p
+
+
+def _fmt(value, spec: str) -> str:
+    return "n/a" if value is None else format(value, spec)
 
 
 def main(argv=None) -> int:
@@ -43,17 +64,51 @@ def main(argv=None) -> int:
     unknown = [g for g in groups if g not in GROUPS]
     if unknown:
         raise SystemExit(f"unknown groups: {unknown}")
+    if args.provider == "llm" and not args.confirm_real_provider:
+        raise SystemExit("--provider llm makes real, billed model calls; add --confirm-real-provider")
     fixture = load_fixture(Path(args.fixture) if args.fixture else None)
+
+    from app.llm_service import llm_usage
+    from app.llm_service.ptsc_bridge import DispatcherProvider, UsageLedger
+
+    saved = (llm_usage.get_db_path, llm_usage._initialized)
+    if args.ledger_db:
+        db = str(Path(args.ledger_db).resolve())
+        Path(db).parent.mkdir(parents=True, exist_ok=True)
+        llm_usage.get_db_path = lambda: db
+        llm_usage._initialized = False
+    try:
+        return _run(args, groups, fixture, llm_usage, DispatcherProvider, UsageLedger)
+    finally:
+        # 指定帳本檔只影響這次 run；在同一個 process 裡呼叫 main()（測試）不留下副作用。
+        llm_usage.get_db_path, llm_usage._initialized = saved
+
+
+def _run(args, groups, fixture, llm_usage, DispatcherProvider, UsageLedger) -> int:
+    if args.provider == "llm":
+        provider = DispatcherProvider(task_id=args.task_id, model_label=args.model_label)
+    else:
+        provider = FakeProvider()
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_id = (f"{EXPERIMENT_ID}-{fixture.get('version', 'v?')}-s{args.seed}-"
+              f"{provider.name}-{stamp}")
     records = run_experiment(
-        provider=FakeProvider(), fixture=fixture, repeats=args.repeats, base_seed=args.seed,
-        groups=groups, budget_tokens=(args.budget_tokens or None),
+        provider=provider, fixture=fixture, repeats=args.repeats, base_seed=args.seed,
+        groups=groups, budget_tokens=(args.budget_tokens or None), ledger=UsageLedger(),
+        run_id=run_id,
     )
     paths = write_results(records, Path(args.out))
     summary = aggregate(records)
-    print(f"[ptsc_t1] SIMULATION ONLY - {len(records)} trial records")
+    run_ids = sorted({r["run_id"] for r in records})
+    if args.provider == "llm":
+        print(f"[ptsc_t1] REAL PROVIDER via task_id={args.task_id} - {len(records)} trial records")
+    else:
+        print(f"[ptsc_t1] SIMULATION ONLY - {len(records)} trial records")
+    print(f"[ptsc_t1] ledger: {llm_usage.get_db_path()} run_id={','.join(run_ids)}")
     for g, v in summary["groups"].items():
-        print(f"  {g:10s} n={v['n']:3d} auto_correct={v['auto_correct_rate']:.3f} "
-              f"p50={v['latency_p50_ms']:.0f}ms tokens={v['tokens_mean']:.0f}")
+        print(f"  {g:10s} n={v['n']:3d} auto_correct={_fmt(v['auto_correct_rate'], '.3f')} "
+              f"p50={_fmt(v['latency_p50_ms'], '.0f')}ms tokens={_fmt(v['tokens_mean'], '.0f')} "
+              f"provider_failed={v.get('provider_failed', 0)}")
     print(f"[ptsc_t1] trials:  {paths['trials']}")
     print(f"[ptsc_t1] summary: {paths['summary']}")
     return 0

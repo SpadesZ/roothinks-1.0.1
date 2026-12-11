@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: app/orchestration/ptsc_t1.py
-# 建立時間: 2026-12-11 +08:00；版本: v0.1
+# 建立時間: 2026-12-11 +08:00；版本: v0.2（R2-6：每次模型呼叫進 R1-1 帳本；兩個新增指標；可插拔真實 provider）
 # 模組定位: EXP-PTSC-T1-001（研究假說生成＋反證檢索）實驗框架（Phase 1 R1-6）。
 # 主要責任:
 #   1. 五組 E／A／B／B+／B+Delayed 用同一份任務、同一個確定性檢查、同一個驗證器跑；
@@ -10,10 +10,16 @@
 #      （配對反事實：同 seed、同輸入、不交付介入的分支）、延遲與完整成本（含取消已計費、重啟、prefill）。
 #   4. aggregate()：每組彙總、配對差異（bootstrap 區間）與預先登記的 Kill/Defer 判定。
 #   5. ModelProvider 介面可插拔；FakeProvider 決定性、零成本，讓整條流程在測試裡跑通。
+#   6. (v0.2) 每一次模型呼叫都在 CallLedger.scope(run_id, trial_id, group) 內進行並落帳：
+#      CLI 接 app/llm_service/ptsc_bridge.UsageLedger（llm_usage.experiment_context → R1-1 帳本）；
+#      真實 provider（ptsc_bridge.DispatcherProvider，走 llm_dispatcher）由 dispatcher 自己逐次落帳
+#      （ledgers_itself=True），harness 不重複記。配對反事實分支記成 trial_id + "/no-intervention"。
+#   7. (v0.2) Incorrect-Hypothesis Contamination、Specialization Retention（prereg §4，v0.2 操作型定義）。
 # 上下游: scripts/ptsc_t1_run.py -> run_experiment() -> Track1Controller／Budget；
 #   預先登記：experiments/EXP-PTSC-T1-001/prereg.md；任務：experiments/EXP-PTSC-T1-001/fixture_tasks.json。
 # 維護邊界:
-#   - 本模組不呼叫任何真實模型、不讀網路；FakeProvider 的數字只驗證工具本身，結果一律標 simulation。
+#   - 本模組不呼叫任何真實模型、不讀網路、不 import app.llm_service（帳本與真實 provider 由呼叫端注入）；
+#     FakeProvider 的數字只驗證工具本身，結果一律標 simulation。
 #   - 操作型定義（何謂正確、召回單位、介入如何套用）是預先登記的一部分，改動須同步改 prereg.md。
 #   - 不得為某一組降低確定性檢查或工具權限來製造優勢（§3）。
 # 驗證: python -m pytest test/unit/test_ptsc_t1_harness.py -q
@@ -21,6 +27,7 @@ import hashlib
 import json
 import math
 import random
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Protocol, Sequence, Tuple
@@ -77,6 +84,52 @@ class ModelProvider(Protocol):
 
     def complete(self, request: ModelRequest) -> ModelResponse:  # pragma: no cover - protocol
         ...
+
+
+class CallLedger(Protocol):
+    """每一次模型呼叫的帳本介面（R2-6）。scope() 標記歸屬；record_*() 只在 provider 不自行落帳時呼叫。"""
+
+    def scope(self, run_id: str, trial_id: str, group: str):  # pragma: no cover - protocol
+        ...
+
+    def record_call(self, request: ModelRequest, response: ModelResponse, provider) -> None:  # pragma: no cover
+        ...
+
+    def record_failure(self, request: ModelRequest, provider, error: BaseException) -> None:  # pragma: no cover
+        ...
+
+
+class InMemoryLedger:
+    """純 Python 帳本（測試與沒有注入帳本時用）：每次呼叫一列，欄位與 llm_usage_log 對應。"""
+
+    def __init__(self):
+        self.rows: List[Dict[str, Any]] = []
+        self._scope: Tuple[str, str, str] = ("", "", "")
+
+    @contextmanager
+    def scope(self, run_id: str, trial_id: str, group: str):
+        prev, self._scope = self._scope, (run_id, trial_id, group)
+        try:
+            yield
+        finally:
+            self._scope = prev
+
+    def record_call(self, request, response, provider) -> None:
+        run_id, trial_id, group = self._scope
+        self.rows.append({"run_id": run_id, "trial_id": trial_id, "exp_group": group,
+                          "task_id": f"ptsc_t1:{request.role}", "vendor": getattr(provider, "name", ""),
+                          "model_name": getattr(provider, "model", ""), "outcome": "success",
+                          "input_tokens": response.input_tokens, "output_tokens": response.output_tokens,
+                          "cached_input_tokens": response.cached_input_tokens,
+                          "latency_ms": response.latency_ms})
+
+    def record_failure(self, request, provider, error) -> None:
+        run_id, trial_id, group = self._scope
+        self.rows.append({"run_id": run_id, "trial_id": trial_id, "exp_group": group,
+                          "task_id": f"ptsc_t1:{request.role}", "vendor": getattr(provider, "name", ""),
+                          "model_name": getattr(provider, "model", ""), "outcome": "provider_error",
+                          "input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0,
+                          "latency_ms": None})
 
 
 class FakeProvider:
@@ -234,7 +287,12 @@ class _Trial:
         self.repeat = repeat
         self.run_id = run_id
         self.trial_id = f"{task['task_id']}-r{repeat}"
+        # 帳本上的 trial_id：配對反事實分支另記，讓它的成本看得到、但不與正式分支混在一起。
+        self.ledger_trial_id = self.trial_id if interventions_enabled else f"{self.trial_id}/no-intervention"
         self.interventions_enabled = interventions_enabled
+        self.provider_failed = False
+        self._counter_outputs: List[List[str]] = []   # 反證模組（retrieve）每次的輸出：Specialization Retention
+        self._derive_inputs: List[Tuple[int, List[str]]] = []  # 每次推導的輸入：Incorrect-Hypothesis Contamination
         self.budget = Budget(max_tokens=runner.budget_tokens, max_usd=runner.budget_usd) \
             if (runner.budget_tokens is not None or runner.budget_usd is not None) else None
         self.ledger_calls: List[Dict[str, Any]] = []
@@ -247,11 +305,28 @@ class _Trial:
         if self.budget is not None and not self.budget.authorize(est_tokens=est):
             self.budget_halted = True
             raise _BudgetHalt()
-        resp = self.r.provider.complete(ModelRequest(
+        request = ModelRequest(
             role=role, task_id=self.task["task_id"], segment=segment, seed=self.seed,
             inputs=inputs, run_id=self.run_id, trial_id=self.trial_id, group=self.group,
             pass_index=pass_index,
-        ))
+        )
+        provider = self.r.provider
+        self_ledgered = bool(getattr(provider, "ledgers_itself", False))
+        # R2-6：每次呼叫都在帳本歸屬內進行；provider 自己落帳（dispatcher）時 harness 不重複記。
+        with self.r.ledger.scope(self.run_id, self.ledger_trial_id, self.group):
+            try:
+                resp = provider.complete(request)
+            except Exception as exc:
+                if not self_ledgered:
+                    self.r.ledger.record_failure(request, provider, exc)
+                self.provider_failed = True
+                raise _BudgetHalt() from exc
+            if not self_ledgered:
+                self.r.ledger.record_call(request, resp, provider)
+        if role in ("retrieve", "single"):
+            self._counter_outputs.append(list(resp.output.get("candidates", [])))
+        if role == "derive":
+            self._derive_inputs.append((segment, list(inputs.get("adopted", []))))
         if not defer_record:
             self.record(kind, resp, role)
         return resp
@@ -363,6 +438,19 @@ class _Trial:
             for sig in late_signals:  # 上一片段遲到的反證：此刻版本已前進 → 控制器丟棄並記錄
                 ctl.submit(sig)
             late_signals = []
+            # F12：上一片段因介入上限／冷卻延後的訊號，對新狀態重新做同一套檢查後重送。
+            for old in ctl.take_carried():
+                re_acc = [i for i in deterministic_check(old.payload.get("accept", []), self.task, s)
+                          if i not in adopted]
+                re_quar: List[str] = []
+                if guarded:
+                    re_acc, re_quar = verifier(re_acc, self.task)
+                re_quar = _merge(re_quar, [i for i in old.payload.get("quarantine", []) if i in ev])
+                if re_acc or re_quar:
+                    ctl.submit(ControlSignal(
+                        kind=old.kind, checkpoint_id=cp.checkpoint_id, state_version=cp.state_version,
+                        source=f"carried:{old.source}", issued_at=clock(),
+                        payload={"accept": re_acc, "quarantine": re_quar}, confidence=old.confidence))
             # 已採用的反例若被更正／過期：對原訊號送出撤回（§6 late/corrected/expired），再剔除。
             kept = deterministic_check(adopted, self.task, s)
             removed = [i for i in adopted if i not in kept]
@@ -425,6 +513,9 @@ class _Trial:
         self._controller_stats = {
             "interventions_delivered": self.interventions_delivered,
             "stale_dropped": len(ctl.events_named("signal_dropped", "stale_state_version")),
+            "deferred": len(ctl.events_named("signal_deferred")),
+            "carried": len(ctl.events_named("signal_carried")),
+            "pending_at_end": len(ctl.pending),
             "stale_on_delivery": len(ctl.events_named("intervention_dropped", "stale_on_delivery")),
             "applied_corrected": len(ctl.events_named("applied_signal_corrected")),
             "quarantined": quarantined,
@@ -475,8 +566,48 @@ class _Trial:
             "budget_halted": self.budget_halted,
             "controller": getattr(self, "_controller_stats", None),
             "harmful_intervention": None,
+            "provider_failed": self.provider_failed,
+            "ledger_trial_id": self.ledger_trial_id,
+            "incorrect_hypothesis_contamination": self._contamination(final),
+            "specialization_retention": self._specialization_retention(),
         }
         return rec
+
+    def _contamination(self, final: List[str]) -> Optional[Dict[str, Any]]:
+        """prereg §4（v0.2）：預先植入的錯誤假說有多少進到最終結論（final_rate），
+        以及有多少次推導是以它為前提（derivations_contaminated／derivations_total；
+        最後被剔除也照算，因為中途已污染推理）。
+        錯誤假說來源：gold.incorrect_hypotheses；fixture-v1 沒有這個欄位，退回 gold.spurious_counterexamples
+        （fixture 刻意植入的偽反例就是錯誤假說），來源寫在 source。兩者都沒有的任務記 null。"""
+        gold = self.task.get("gold", {})
+        planted = list(gold.get("incorrect_hypotheses", []))
+        source = "incorrect_hypotheses"
+        if not planted:
+            planted = list(gold.get("spurious_counterexamples", []))
+            source = "spurious_counterexamples"
+        if not planted:
+            return None
+        planted_u = _units(planted, self.task)
+        final_u = _units(final, self.task)
+        derive_hits = [1 for _s, adopted in self._derive_inputs if _units(adopted, self.task) & planted_u]
+        return {
+            "final_rate": len(final_u & planted_u) / len(planted_u),
+            "derivations_contaminated": len(derive_hits),
+            "derivations_total": len(self._derive_inputs),
+            "source": source,
+        }
+
+    def _specialization_retention(self) -> Optional[float]:
+        """prereg §4（v0.2）：反證模組的輸出有多少仍是「本任務存在的反證 id」（沒有漂成生成或幻覺）。
+        只對有獨立反證模組的組（A、B、B+、B+Delayed）計算；E 是單一模型，記 null。"""
+        if self.group == "E":
+            return None
+        ev = _ev(self.task)
+        items = [i for out in self._counter_outputs for i in out]
+        if not items:
+            return None
+        kept = sum(1 for i in items if i in ev and ev[i].get("kind") == "counter")
+        return kept / len(items)
 
 
 class _SimClock:
@@ -523,8 +654,9 @@ def _ledger_from_calls(calls) -> Dict[str, Any]:
 class TrialRunner:
     def __init__(self, provider: ModelProvider, policy: Optional[InterventionPolicy] = None,
                  budget_tokens: Optional[int] = None, budget_usd: Optional[float] = None,
-                 segments: int = 2):
+                 segments: int = 2, ledger: Optional[CallLedger] = None):
         self.provider = provider
+        self.ledger = ledger if ledger is not None else InMemoryLedger()
         self.policy = policy or InterventionPolicy()
         self.budget_tokens = budget_tokens
         self.budget_usd = budget_usd
@@ -538,6 +670,9 @@ class TrialRunner:
         if group in INTERVENING_GROUPS and interventions_enabled:
             # §4.1 配對反事實：同 seed、同輸入、同 checkpoint，只是不交付介入。
             cf = _Trial(self, task, group, seed, repeat, run_id, False).run()
+            if cf.get("provider_failed") or rec.get("provider_failed"):
+                rec["harmful_intervention"] = None
+                return rec
             no_int_correct = cf["quality"]["auto_conclusion_correct"]
             correct = rec["quality"]["auto_conclusion_correct"]
             rec["harmful_intervention"] = {
@@ -557,12 +692,15 @@ def trial_seed(base_seed: int, task_id: str, repeat: int) -> int:
 def run_experiment(provider: Optional[ModelProvider] = None, fixture: Optional[Dict[str, Any]] = None,
                    repeats: int = 3, base_seed: int = 20261211, groups: Sequence[str] = GROUPS,
                    budget_tokens: Optional[int] = None, budget_usd: Optional[float] = None,
-                   policy: Optional[InterventionPolicy] = None) -> List[Dict[str, Any]]:
+                   policy: Optional[InterventionPolicy] = None,
+                   ledger: Optional[CallLedger] = None,
+                   run_id: Optional[str] = None) -> List[Dict[str, Any]]:
     provider = provider or FakeProvider()
     fixture = fixture or load_fixture()
     runner = TrialRunner(provider, policy=policy, budget_tokens=budget_tokens,
-                         budget_usd=budget_usd, segments=int(fixture.get("segments", 2)))
-    run_id = f"{EXPERIMENT_ID}-{fixture.get('version', 'v?')}-s{base_seed}"
+                         budget_usd=budget_usd, segments=int(fixture.get("segments", 2)), ledger=ledger)
+    # run_id 由呼叫端給時用它（CLI 會加上時間與 provider，避免兩次 run 在帳本裡混在一起）。
+    run_id = run_id or f"{EXPERIMENT_ID}-{fixture.get('version', 'v?')}-s{base_seed}"
     records = []
     for task in fixture["tasks"]:
         for rep in range(int(repeats)):
@@ -613,14 +751,16 @@ def aggregate(records: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     groups = {}
     for g, rows in by_group.items():
-        correct = [1.0 if r["quality"]["auto_conclusion_correct"] else 0.0 for r in rows]
-        recall = [r["counterexample_recall"] for r in rows if r["counterexample_recall"] is not None]
-        fca = [r["false_counterexample_acceptance"] for r in rows
+        # prereg §4（v0.2）：provider 失敗而中止的 trial 不進品質比較；成本仍照算。
+        q_rows = [r for r in rows if not r.get("provider_failed")]
+        correct = [1.0 if r["quality"]["auto_conclusion_correct"] else 0.0 for r in q_rows]
+        recall = [r["counterexample_recall"] for r in q_rows if r["counterexample_recall"] is not None]
+        fca = [r["false_counterexample_acceptance"] for r in q_rows
                if r["false_counterexample_acceptance"] is not None]
-        harm = [r["harmful_intervention"] for r in rows if r["harmful_intervention"] is not None]
-        lat = [r["latency_ms"] for r in rows]
+        harm = [r["harmful_intervention"] for r in q_rows if r["harmful_intervention"] is not None]
+        lat = [r["latency_ms"] for r in q_rows]
         groups[g] = {
-            "n": len(rows),
+            "n": len(q_rows),
             "auto_correct_rate": _mean(correct),
             "auto_correct_ci95": _wilson(int(sum(correct)), len(correct)),
             "counterexample_recall_mean": _mean(recall),
@@ -640,6 +780,12 @@ def aggregate(records: List[Dict[str, Any]]) -> Dict[str, Any]:
             "prefill_tokens_total": sum(r["cost"]["prefill_tokens"] for r in rows),
             "restarts_total": sum(r["cost"]["restart_count"] for r in rows),
             "budget_halted": sum(1 for r in rows if r["budget_halted"]),
+            "provider_failed": sum(1 for r in rows if r.get("provider_failed")),
+            "incorrect_hypothesis_contamination_final_mean": _mean(
+                [r["incorrect_hypothesis_contamination"]["final_rate"] for r in rows
+                 if r.get("incorrect_hypothesis_contamination")]),
+            "specialization_retention_mean": _mean(
+                [r["specialization_retention"] for r in rows if r.get("specialization_retention") is not None]),
             "cost_complete": all(r["cost"]["cost_complete"] for r in rows),
         }
 
@@ -654,7 +800,7 @@ def aggregate(records: List[Dict[str, Any]]) -> Dict[str, Any]:
         q_diff, t_diff = [], []
         for r in by_group[left]:
             other = index.get((right,) + key(r))
-            if other is None:
+            if other is None or r.get("provider_failed") or other.get("provider_failed"):
                 continue
             q_diff.append(float(r["quality"]["auto_conclusion_correct"])
                           - float(other["quality"]["auto_conclusion_correct"]))
@@ -737,6 +883,7 @@ def write_results(records: List[Dict[str, Any]], out_dir: Path) -> Dict[str, Pat
 
 __all__ = [
     "EXPERIMENT_ID", "GROUPS", "ModelRequest", "ModelResponse", "ModelProvider", "FakeProvider",
+    "CallLedger", "InMemoryLedger",
     "TrialRunner", "run_experiment", "aggregate", "evaluate_kill_conditions",
     "load_fixture", "deterministic_check", "verifier", "trial_seed", "write_results",
 ]
