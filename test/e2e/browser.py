@@ -1,0 +1,196 @@
+# Roothinks source maintenance contract
+# 檔案路徑: test/e2e/browser.py
+# 建立時間: 2026-12-11 +08:00；版本: v1.0（Round 3 F2/F5/F6）
+# 模組定位: e2e 測試與截圖腳本共用的瀏覽器工具（不含測試本身）。
+# 主要責任:
+#   1. make_driver：依環境選瀏覽器。ROOTHINKS_E2E_BROWSER=webkitgtk|chrome；沒設時 CI 用 chrome，
+#      本機有 /usr/bin/WebKitWebDriver 就用 WebKitGTK（需在 xvfb-run 底下）。
+#   2. start_server：以子行程啟動 test/e2e/e2e_server.py（真的 app、假的 LLM、暫存資料），回傳資訊與行程。
+#   3. js_errors：讀 e2e_server 插在 <head> 最前面的錯誤收集器（window.__rtErrors）。
+#   4. run_axe：注入 axe-core（npm 官方 registry 安裝；ROOTHINKS_AXE_JS 指向 axe.min.js），回傳 critical/serious。
+# 維護邊界: 不連外部服務；axe-core 不進 repo（CI 以 npm 安裝到暫存目錄）。
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SERVER = Path(__file__).resolve().parent / "e2e_server.py"
+
+
+def browser_name():
+    name = (os.environ.get("ROOTHINKS_E2E_BROWSER") or "").strip().lower()
+    if name:
+        return name
+    if os.environ.get("CI") and (shutil.which("chromedriver") or shutil.which("google-chrome")):
+        return "chrome"
+    if Path("/usr/bin/WebKitWebDriver").exists() or shutil.which("WebKitWebDriver"):
+        return "webkitgtk"
+    if shutil.which("chromedriver"):
+        return "chrome"
+    return ""
+
+
+def make_driver(width=1280, height=800):
+    from selenium import webdriver
+
+    name = browser_name()
+    if name == "chrome":
+        opts = webdriver.ChromeOptions()
+        opts.add_argument("--headless=new")
+        opts.add_argument("--no-sandbox")
+        opts.add_argument("--disable-dev-shm-usage")
+        opts.add_argument(f"--window-size={width},{height}")
+        opts.add_argument("--lang=zh-TW")
+        drv = webdriver.Chrome(options=opts)
+    elif name == "webkitgtk":
+        opts = webdriver.WebKitGTKOptions()
+        drv = webdriver.WebKitGTK(options=opts)
+    else:
+        raise RuntimeError("no e2e browser available (set ROOTHINKS_E2E_BROWSER)")
+    set_viewport(drv, width, height)
+    drv.set_page_load_timeout(60)
+    drv.set_script_timeout(60)
+    return drv
+
+
+def set_viewport(drv, width, height):
+    """讓「網頁可視區」等於 width×height（視窗外框大小因瀏覽器而異，先量差值再補）。"""
+    drv.set_window_size(width, height)
+    try:
+        iw, ih = drv.execute_script("return [window.innerWidth, window.innerHeight]")
+        if iw and ih and (iw != width or ih != height):
+            drv.set_window_size(width + (width - iw), height + (height - ih))
+    except Exception:
+        pass
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def start_server(empty=False, extra_env=None, timeout=120):
+    port = free_port()
+    env = dict(os.environ)
+    env.update(extra_env or {})
+    env.setdefault("PYTHONPATH", str(ROOT))
+    cmd = [sys.executable, str(SERVER), "--port", str(port)] + (["--empty"] if empty else [])
+    log = open(os.environ.get("ROOTHINKS_E2E_SERVER_LOG", os.devnull), "ab")
+    proc = subprocess.Popen(cmd, cwd="/tmp", env=env, stdout=subprocess.PIPE, stderr=log, text=True)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        line = proc.stdout.readline()
+        if not line:
+            if proc.poll() is not None:
+                raise RuntimeError(f"e2e server exited with {proc.returncode}")
+            continue
+        line = line.strip()
+        if line.startswith("{") and '"url"' in line:
+            info = json.loads(line)
+            break
+    else:
+        proc.kill()
+        raise RuntimeError("e2e server did not start")
+
+    def _drain():  # 一直讀 stdout，避免管線塞滿讓伺服器卡住
+        for chunk in proc.stdout:
+            try:
+                log.write(chunk.encode("utf-8", "replace"))
+                log.flush()
+            except Exception:
+                pass
+
+    import threading
+    threading.Thread(target=_drain, daemon=True).start()
+    # 等到 HTTP 真的可以連
+    while time.monotonic() < deadline:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                break
+        except OSError:
+            time.sleep(0.2)
+    return info, proc
+
+
+def stop_server(proc):
+    if proc and proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def login(drv, info, next_path="/", email=None):
+    from selenium.webdriver.common.by import By
+
+    drv.get(info["url"] + "/auth/login?next=" + next_path)
+    drv.find_element(By.NAME, "email").send_keys(email or info["email"])
+    drv.find_element(By.NAME, "password").send_keys(info["password"])
+    drv.find_element(By.CSS_SELECTOR, "form button[type=submit], form input[type=submit]").click()
+    wait_for(drv, lambda d: "/auth/login" not in d.current_url, 20)
+
+
+def wait_for(drv, cond, timeout=20, poll=0.2):
+    end = time.monotonic() + timeout
+    last = None
+    while time.monotonic() < end:
+        try:
+            last = cond(drv)
+            if last:
+                return last
+        except Exception as exc:  # 元素還沒出現等暫時狀況
+            last = exc
+        time.sleep(poll)
+    raise AssertionError(f"timed out waiting ({last!r})")
+
+
+IGNORED_ERRORS = ("favicon.ico",)
+
+
+def js_errors(drv):
+    errs = drv.execute_script("return (window.__rtErrors || []).slice()") or []
+    return [e for e in errs if not any(i in e for i in IGNORED_ERRORS)]
+
+
+def axe_source():
+    path = os.environ.get("ROOTHINKS_AXE_JS", "").strip()
+    if not path or not Path(path).exists():
+        return None
+    return Path(path).read_text(encoding="utf-8")
+
+
+def run_axe(drv, context=None):
+    """回傳 critical/serious 違規清單（id、impact、說明、前幾個節點）。沒有 axe 時回傳 None。"""
+    src = axe_source()
+    if src is None:
+        return None
+    drv.execute_script(src)
+    res = drv.execute_async_script(
+        "var done = arguments[arguments.length-1];"
+        "axe.run(arguments[0] || document, {runOnly: {type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa']},"
+        " resultTypes: ['violations']}).then(function(r){done(JSON.stringify(r.violations));})"
+        ".catch(function(e){done(JSON.stringify([{id:'axe-error', impact:'critical', help:String(e), nodes:[]}]));});",
+        context)
+    out = []
+    for v in json.loads(res):
+        if v.get("impact") in ("critical", "serious"):
+            out.append({"id": v["id"], "impact": v["impact"], "help": v.get("help"),
+                        "nodes": [n.get("target") for n in v.get("nodes", [])[:5]]})
+    return out
+
+
+def no_horizontal_scroll(drv):
+    return drv.execute_script(
+        "return document.documentElement.scrollWidth <= window.innerWidth + 1")
+
+
+def screenshot(drv, path):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    drv.save_screenshot(str(path))

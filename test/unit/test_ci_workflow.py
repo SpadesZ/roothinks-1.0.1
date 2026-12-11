@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/unit/test_ci_workflow.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.0
+# 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3：加上 frontend-js 與必跑的瀏覽器 e2e job）
 # 模組定位: Round 2 G10 回歸護欄：CI 會跑全部新測試，且有 pip-audit 相依套件弱點報告步驟。
 # 主要責任:
 #   1. unit job 用 pytest 收集 tests/ 與 test/unit/ 整個目錄，沒有 --ignore／-k／-m 把測試排掉；
@@ -63,3 +63,30 @@ def test_ci_has_a_report_only_pip_audit_step_on_the_runtime_lock():
     assert uploads and uploads[0].get("if") == "always()", "pip-audit 報告要上傳成 artifact"
     install = " ".join(_runs(_jobs()[job_name]))
     assert re.search(r"pip-audit==\d", install), "pip-audit 版本要釘住"
+
+
+def test_ci_runs_every_js_unit_test():
+    """Round 3 F2：test/js 的 Node 測試要在 CI 跑；舊版 CI 完全沒有跑（只能靠人手動）。"""
+    runs = [(name, r) for name, job in _jobs().items() for r in _runs(job)]
+    js = [(n, r) for n, r in runs if "node" in r and "test/js/" in r]
+    assert js, "CI 沒有任何步驟跑 test/js 的前端測試"
+    name, run = js[0]
+    assert "test/js/*.cjs" in run and "set -e" in run, f"{name} 沒有跑全部 test/js 或失敗不會讓 build 失敗：{run}"
+    assert not any(s.get("continue-on-error") for s in _jobs()[name].get("steps", []))
+
+
+def test_ci_has_a_required_browser_e2e_job():
+    """Round 3 F1/F2：瀏覽器 e2e 在一般 suite 可跳過，但 CI 有一個 job 必跑（缺瀏覽器、axe 都算失敗）。"""
+    jobs = _jobs()
+    e2e = [(n, j) for n, j in jobs.items() if any("pytest" in r and "test/e2e" in r for r in _runs(j))]
+    assert e2e, "CI 沒有跑 test/e2e 的 job"
+    name, job = e2e[0]
+    env = job.get("env", {})
+    assert str(env.get("ROOTHINKS_REQUIRE_E2E")) == "1", f"{name} 沒有設 ROOTHINKS_REQUIRE_E2E=1，缺瀏覽器時會默默跳過"
+    assert env.get("ROOTHINKS_E2E_BROWSER") == "chrome"
+    assert not any(s.get("continue-on-error") for s in job.get("steps", [])), f"{name} 失敗不會讓 build 失敗"
+    runs = " ".join(_runs(job))
+    assert "axe-core" in runs and "RUNNER_TEMP" in runs, "axe-core 要在 CI 裝到暫存目錄"
+    assert "requirements-e2e.lock" in runs and "--require-hashes" in runs
+    assert (ROOT / "requirements-e2e.lock").is_file()
+    assert not (ROOT / "node_modules").exists() and not list(ROOT.glob("**/axe.min.js")), "axe-core 不得進 repo"

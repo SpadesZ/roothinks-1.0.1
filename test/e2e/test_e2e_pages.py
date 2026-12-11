@@ -1,0 +1,116 @@
+# Roothinks source maintenance contract
+# 檔案路徑: test/e2e/test_e2e_pages.py
+# 建立時間: 2026-12-11 +08:00；版本: v1.0（Round 3 F4/F5/F6/F7/U4/U5）
+# 目的: 每個主要頁面在 1280×800 與 390×844 兩種寬度下：沒有左右捲動、沒有 JS 錯誤、axe-core 沒有 critical/serious；
+#   導覽列在兩種寬度都看得到文字標籤與研究進度；空狀態有下一步按鈕；非管理者開 /setup 看到的是說明頁不是 JSON。
+import time
+
+import pytest
+
+import browser as B
+
+PAGES = [
+    ("dashboard", "/"),
+    ("paq-formal", "/paq/{pid}"),
+    ("paq-temp", "/paq/{temp}"),
+    ("literature", "/literature?pid={pid}"),
+    ("study", "/study?pid={pid}"),
+    ("manuscript", "/manuscript/?pid={pid}"),
+    ("submit", "/submit?pid={pid}"),
+    ("setup", "/setup"),
+]
+WIDTHS = [(1280, 800), (390, 844)]
+
+
+@pytest.fixture(scope="module", params=WIDTHS, ids=lambda wh: f"{wh[0]}")
+def wide_driver(request, site):
+    w, h = request.param
+    drv = B.make_driver(w, h)
+    B.login(drv, site)
+    yield drv
+    drv.quit()
+
+
+def _open(drv, site, path):
+    drv.get(site["url"] + path.format(pid=site["pid"], temp=site["temp_pid"]))
+    B.wait_for(drv, lambda d: d.execute_script("return document.readyState") == "complete", 30)
+    time.sleep(1.5)  # 讓頁面自己的 fetch（研究清單、文獻庫、進度）跑完
+
+
+@pytest.mark.parametrize("name,path", PAGES, ids=[p[0] for p in PAGES])
+def test_page_is_usable_at_both_widths(wide_driver, site, name, path):
+    drv = wide_driver
+    _open(drv, site, path)
+    assert "/auth/login" not in drv.current_url, f"{name} 被導回登入頁"
+    errors = B.js_errors(drv)
+    assert not errors, f"{name} 載入時有 JS 錯誤：{errors[:5]}"
+    width = drv.execute_script("return window.innerWidth")
+    assert B.no_horizontal_scroll(drv), (
+        f"{name} 在寬度 {width} 會左右捲動（scrollWidth="
+        f"{drv.execute_script('return document.documentElement.scrollWidth')}）")
+    axe = B.run_axe(drv)
+    if axe is not None:
+        assert not axe, f"{name} @ {width}: axe critical/serious：{axe}"
+    body = drv.execute_script("return document.body.innerText")
+    for leaked in ("Traceback", "Exporter 待接線", "Flow A", "Flow B", "F12"):
+        assert leaked not in body, f"{name} 畫面上出現內部用語／錯誤堆疊「{leaked}」"
+
+
+def test_navbar_shows_labelled_steps_and_progress(wide_driver, site):
+    drv = wide_driver
+    _open(drv, site, "/literature?pid={pid}")
+    steps = drv.execute_script(
+        "return Array.from(document.querySelectorAll('[data-rt-nav] [data-nav-step]')).map(a => ({"
+        " text: a.innerText.trim(), visible: a.offsetParent !== null || getComputedStyle(a).display !== 'none',"
+        " current: a.getAttribute('aria-current')}))")
+    texts = [s["text"] for s in steps]
+    assert len(steps) == 5, f"導覽列不是五個步驟：{texts}"
+    for want in ("定題目", "找文獻", "讀文獻", "寫論文", "投稿"):
+        assert any(want in t for t in texts), f"導覽列看不到「{want}」：{texts}"
+    width = drv.execute_script("return window.innerWidth")
+    if width >= 992:  # 窄螢幕收在漢堡選單裡，展開後才看得到
+        assert all(s["visible"] for s in steps), f"導覽列步驟被藏起來：{steps}"
+    assert any(s["current"] for s in steps), f"導覽列沒有標出目前所在步驟：{steps}"
+    B.wait_for(drv, lambda d: d.execute_script(
+        "return Array.from(document.querySelectorAll('[data-rt-nav] .rt-step-state')).some(e => e.textContent.trim())"), 15)
+
+
+def test_literature_titles_are_not_executed(logged_in, site):
+    drv = logged_in
+    _open(drv, site, "/literature?pid={pid}")
+    B.wait_for(drv, lambda d: d.execute_script("return document.querySelectorAll('#libraryTableBody tr.lib-row').length") >= 7, 30)
+    assert drv.execute_script("return window.__xss === undefined"), "候選文獻的標題／摘要被當成 HTML 執行（XSS）"
+    assert drv.execute_script(
+        "return !document.querySelector('#libraryTableBody img[src=\"x\"], #libraryTableBody script')"), "惡意標籤被插進 DOM"
+    assert "<img src=x" in drv.execute_script("return document.getElementById('libraryTableBody').innerText"), "標題文字沒有照原樣顯示"
+
+
+def test_session_cookie_is_not_readable_from_js(logged_in, site):
+    drv = logged_in
+    _open(drv, site, "/")
+    cookies = {c["name"]: c for c in drv.get_cookies()}
+    session = [c for n, c in cookies.items() if "session" in n.lower()]
+    assert session and all(c.get("httpOnly") for c in session), f"登入 cookie 不是 HttpOnly：{session}"
+    assert "session" not in (drv.execute_script("return document.cookie") or "").lower()
+
+
+def test_empty_dashboard_offers_next_step(empty_site, driver):
+    B.login(driver, empty_site)
+    _open(driver, empty_site, "/")
+    box = B.wait_for(driver, lambda d: d.execute_script(
+        "var e = Array.from(document.querySelectorAll('[data-rt-empty]')).find(x => x.offsetParent !== null); return e ? e.innerText : null"), 20)
+    assert "建立" in box or "新增" in box, f"空狀態沒有說下一步要做什麼：{box!r}"
+    assert driver.execute_script(
+        "var e = Array.from(document.querySelectorAll('[data-rt-empty]')).find(x => x.offsetParent !== null); return !!(e && e.querySelector('button, a[href]'))"), "空狀態沒有下一步按鈕"
+    assert not B.js_errors(driver)
+
+
+def test_non_admin_setup_is_a_readable_page(site, driver):
+    B.login(driver, site, email=site["member_email"])
+    driver.get(site["url"] + "/setup")
+    B.wait_for(driver, lambda d: d.execute_script("return document.readyState") == "complete", 20)
+    body = driver.execute_script("return document.body.innerText")
+    assert driver.execute_script("return document.contentType") == "text/html", "非管理者開 /setup 拿到的不是網頁"
+    assert "{" not in body[:40] and "error" not in body[:60].lower(), f"/setup 顯示原始 JSON：{body[:120]!r}"
+    assert "管理者" in body, f"沒有說明這頁只有管理者能用：{body[:200]!r}"
+    assert driver.execute_script("return !!document.querySelector('a[href=\"/\"]')"), "沒有回到首頁的連結"
