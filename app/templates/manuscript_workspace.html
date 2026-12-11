@@ -21,7 +21,7 @@
     - 留言側欄的 inline style 中 display 只能出現一次。曾因寫成
       "display:none; …; display:flex" 而讓後者覆蓋前者，側欄一進頁面就展開
       並蓋住 2A 面板；顯示／隱藏一律由 ManuCollab 切換 flex 與 none。
-    - 本頁 include 的是 _navbar.html（與其他頁面用的 _header.html 內嵌導覽列不同）。
+    - 本頁與其他頁面一樣 include _navbar.html（Round 3 起全站只有這一份導覽列）。
     - JS 檔的 ?v= 參數是快取破壞用，改 JS 時要一併調整。
   驗證方式:
     python -m pytest test/unit/test_chapter_perm.py test/unit/test_manuscript_versioning.py -q

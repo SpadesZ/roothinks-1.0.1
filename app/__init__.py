@@ -2,7 +2,7 @@
 # 上下游: main/create_app 啟動本層，再註冊 Blueprint、DB、Socket、runtime service 供 HTTP/worker 使用。
 # 檔案路徑: app/__init__.py
 # 產生時間: 2026-07-04 18:55 +08:00
-# 版本: v1.6（第二輪審查 L5：正式環境拒絕太弱的 SECRET_KEY）
+# 版本: v1.7（Round 3 U4：非 API 頁面錯誤改用白話錯誤頁；v1.6 第二輪審查 L5：正式環境拒絕太弱的 SECRET_KEY）
 # 模組定位:
 #   Roothinks Flask app factory 與啟動期 DB/runtime 初始化。
 # 主要責任: 建立 Flask app、DB、Login、Socket.IO 與各 Blueprint 的唯一組裝入口，按設定初始化 schema/runtime。
@@ -603,7 +603,11 @@ def create_app(test_config=None):
 
                     _module = module_of_path(_path)
                     if _module == "setup":
-                        return require_system_admin()
+                        denied = require_system_admin()
+                        # Round 3 U4：設定「頁面」權限不足時給白話說明頁；API 仍回 JSON。
+                        if denied is not None and not is_api_request_path(_path):
+                            return app.render_page_error(403)
+                        return denied
                     if _module and not can_access_module(
                         current_user.id, request_pid(), _module
                     ):
@@ -654,10 +658,32 @@ def create_app(test_config=None):
         resp.headers.setdefault("Referrer-Policy", "same-origin")
         return resp
 
+    # Round 3 U4：非 API 頁面的錯誤用白話頁面（errors/page_error.html），不是 Werkzeug 英文頁或純文字。
+    _PAGE_ERRORS = {
+        400: ("請求內容不完整", "這個網址缺少必要的資訊。請從選單重新進入。", "bi-question-circle"),
+        403: ("沒有權限開啟這一頁", "你的帳號沒有這一頁的權限。如果需要，請聯絡專案負責人或系統管理者。", "bi-shield-lock"),
+        404: ("找不到這一頁", "網址可能打錯了，或這個項目已被移除。", "bi-signpost-split"),
+        405: ("這個操作不能直接開啟", "請從頁面上的按鈕操作，不要直接開啟這個網址。", "bi-hand-index"),
+        413: ("檔案太大", "上傳的檔案超過大小上限，請縮小後再試。", "bi-file-earmark-x"),
+        429: ("操作太頻繁", "請稍等一分鐘再試。", "bi-hourglass-split"),
+        500: ("系統暫時出了問題", "我們已記錄這個錯誤。請稍後再試；若一直發生，請聯絡系統管理者。", "bi-tools"),
+    }
+
+    def render_page_error(code: int):
+        title, message, icon = _PAGE_ERRORS.get(code) or _PAGE_ERRORS[500 if code >= 500 else 400]
+        try:
+            return render_template("errors/page_error.html", code=code, title=title, message=message, icon=icon), code
+        except Exception:
+            return f"{title}（錯誤代碼 {code}）", code
+
+    app.render_page_error = render_page_error
+
     @app.errorhandler(HTTPException)
     def _handle_http_error(err: HTTPException):
         if request.path.startswith("/api/") or request.path.startswith("/manuscript/api/"):
             return jsonify({"success": False, "message": err.description}), err.code
+        if (err.code or 0) >= 400 and request.accept_mimetypes.accept_html:
+            return render_page_error(err.code)
         return err
 
     @app.errorhandler(CSRFError)
@@ -679,7 +705,7 @@ def create_app(test_config=None):
         app.logger.exception("Unhandled exception", exc_info=err)
         if request.path.startswith("/api/") or request.path.startswith("/manuscript/api/"):
             return jsonify({"success": False, "message": "Internal server error"}), 500
-        return "Internal server error", 500
+        return render_page_error(500)
 
     from app.project_portfolio import project_routes
     from app.project_portfolio import member_routes  # noqa: F401  # [Batch B] 成員管理路由

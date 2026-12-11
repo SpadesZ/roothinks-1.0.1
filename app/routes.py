@@ -5,7 +5,7 @@
 # 上下游: main/create_app 啟動本層，再註冊 Blueprint、DB、Socket、runtime service 供 HTTP/worker 使用。
 # 維護邊界: 設定與共享狀態只能在既定初始化邊界改動；錯誤不得以表面成功掩蓋資料或授權不完整。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/routes.py) #版本 v0.2 #更版時間 20260726-0410
+#路徑(./app/routes.py) #版本 v0.3 #更版時間 20261211（Round 3：/setup 權限不足給白話頁，不吐 JSON）
 """
 全局視圖路由控制器 (Global Route Rendering)
 職責：接管原先位於 __init__.py 的所有根目錄起始視圖路由，便於未來主線路由的持續擴充。
@@ -15,7 +15,7 @@
 """
 import logging
 
-from flask import Blueprint, jsonify, render_template, request, session
+from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.exceptions import BadRequest
 
 from app.security import validate_id, require_system_admin
@@ -78,7 +78,11 @@ def setup_page():
     """渲染 LAVA LLM 連線與任務綁定設定頁面 (支援雙路由)"""
     denied = require_system_admin()
     if denied is not None:
-        return denied
+        # Round 3 U4：這是頁面，不是 API —— 未登入導去登入頁，權限不足給白話說明頁，不吐原始 JSON。
+        status = denied[1] if isinstance(denied, tuple) else 403
+        if status == 401:
+            return redirect(url_for('auth.login', next=request.path))
+        return current_app.render_page_error(403)
     return render_template('lava_setup.html')
 
 @main_bp.route('/paq/<pid>')
