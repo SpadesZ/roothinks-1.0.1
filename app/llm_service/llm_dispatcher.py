@@ -1,6 +1,6 @@
 # 檔案路徑: app/llm_service/llm_dispatcher.py
 # 產生時間: 2026-07-04 19:10 +08:00
-# 版本: v0.8（逐次 attempt 記帳、單層重試）
+# 版本: v0.9（逐次 attempt 記帳、單層重試；失敗回傳帶 provider_called）
 # 更新時間: 2026-12-11 +08:00
 # 模組定位:
 #   LLM task dispatcher：Task ID -> binding -> bus -> provider。
@@ -228,6 +228,7 @@ def dispatch_task(
 
     attempts = retry_cnt + 1
     last_msg = ""
+    provider_called = False
     for i in range(attempts):
         # NOTE(NOTE-002): 每次 provider call 與 retry 前都要先看同一個 event。
         if is_cancelled(cancel_event):
@@ -248,6 +249,7 @@ def dispatch_task(
             return {"ok": False, "cancelled": True, "msg": "LLM request cancelled"}
 
         last_msg = msg
+        provider_called = provider_called or bool((res or {}).get("provider_called"))
         # NOTE(R1-3): 單層重試。請求一旦送進 adapter（provider_called），adapter 已經依
         # *_MAX_RETRIES 重試過暫時性錯誤；這裡再重試就是兩層相乘。只有「還沒碰到
         # provider」的失敗（bus 載入、DB 暫時性錯誤）才用呼叫端的 max_retries。
@@ -273,4 +275,6 @@ def dispatch_task(
             else:
                 time.sleep(delay)
 
-    return {"ok": False, "msg": last_msg}
+    # provider_called 讓呼叫端（例如翻譯器）知道 provider 已被呼叫、adapter 已重試過，
+    # 不要再換 task 重打一次（R2-2/F4）。
+    return {"ok": False, "msg": last_msg, "provider_called": provider_called}
