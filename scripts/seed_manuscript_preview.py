@@ -1,4 +1,7 @@
 # Roothinks source maintenance contract
+# 金鑰（2026-12-11，Round 2 審查 L2）: 需要 FERNET_KEY（SECRET_KEY 沒設時本檔用預覽用預設值；R2-4 起 create_app() 在任何模式都要求，
+#   這支不讀 .env）。請 export 與要讀寫的那個環境的 app 相同的值，否則加密欄位讀不回來；缺少時
+#   create_app() 一開始就報錯，不會寫任何資料。拋棄式驗收請用 scripts/verify_fresh_bootstrap.py（自備金鑰）。
 # 檔案路徑: scripts/seed_manuscript_preview.py
 # 模組定位:
 #   Manuscript 2B/2C 素材與匯出鏈（NOTE-030～NOTE-034）的實機驗收種子腳本。
