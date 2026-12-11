@@ -44,6 +44,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 
 from app import db, limiter
 from app.models import User
+from app.input_safety import safe_next_url
 
 LOGGER = logging.getLogger("auth")
 
@@ -119,13 +120,12 @@ auth_api_bp = Blueprint("auth_api", __name__, url_prefix="/api/auth")
 
 
 def _safe_next(next_url: str | None) -> str | None:
-    """只允許站內相對路徑，防止 open redirect。"""
-    if not next_url:
-        return None
-    # 拒絕絕對 URL（含 // 開頭或 http/https scheme）
-    if next_url.startswith("//") or re.match(r"^[a-zA-Z][a-zA-Z0-9+\-.]*:", next_url):
-        return None
-    return next_url
+    """只允許站內絕對路徑（單一 / 開頭），防止 open redirect。
+
+    舊版只擋 // 與 scheme，`/\\evil.example` 會被瀏覽器正規化成 //evil.example 而放行；
+    判斷移到 app/input_safety.safe_next_url（純函式，有回歸測試）。
+    """
+    return safe_next_url(next_url)
 
 
 # ---------------------------------------------------------------------------

@@ -32,3 +32,24 @@ def to_bool(raw: Optional[str], default: bool = False) -> bool:
 def query_token_allowed(environ: Mapping[str, str]) -> bool:
     """網址參數 token 只有在環境變數明確設為真值時才允許；未設定或無法辨識一律拒絕。"""
     return to_bool(environ.get(QUERY_TOKEN_ENV), QUERY_TOKEN_DEFAULT)
+
+
+# 範本／範例裡的佔位值。正式環境若沿用這些值，任何看得到範本的人都能偽造 session 簽章。
+# 與 deploy_preflight._is_placeholder 保持一致（test/unit/test_input_safety.py 會比對）。
+_PLACEHOLDER_EXACT = frozenset({
+    "changeme", "change_me", "change-me", "<strong-random>", "<valid-fernet-key>",
+    "dev-only-change-me", "default", "placeholder", "todo",
+})
+_PLACEHOLDER_PREFIXES = ("change_me", "changeme", "replace_", "replace-me")
+
+
+def is_placeholder_secret(value: Optional[str]) -> bool:
+    """True 表示值是空的或是範本佔位值（例如 CHANGE_ME_...），不能當正式密鑰。"""
+    v = (value or "").strip().lower()
+    if not v:
+        return True
+    if v in _PLACEHOLDER_EXACT or v.startswith(_PLACEHOLDER_PREFIXES):
+        return True
+    if "your-domain.example" in v or "example.com" in v:
+        return True
+    return "<" in v and ">" in v

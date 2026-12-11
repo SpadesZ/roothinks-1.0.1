@@ -25,10 +25,15 @@ from app.llm_service.matching_tasks.task_9visioner import Task9Visioner
 from app.llm_service.matching_tasks.task_xtabulator import TaskXTabulator
 from app.core_pro.manuscript.manuscript_ruling import ManuscriptRuling
 from app.llm_service.llm_cancellation import is_cancelled
+from app.input_safety import read_zip_member_limited
 
 import logging
 
 logger = logging.getLogger("app.llm_service.matching_tasks.task_8drafter")
+
+# docx 單一 XML 部件解壓後上限（正常論文的 document.xml 遠小於此）。
+_DOCX_PART_MAX_BYTES = 32 * 1024 * 1024
+_DOCX_TOTAL_MAX_BYTES = 64 * 1024 * 1024  # 所有部件合計（document + header/footer/註腳）
 
 # 抽成模組常數（原本是行內 f-string）。理由不是整潔，是**可量測**：
 # 要在組裝前算出「除了 context 以外的骨架佔多少 token」，就必須能把 context
@@ -228,13 +233,16 @@ class Task8Drafter:
                 )
                 ordered_parts = ["word/document.xml"] + extra_parts
                 out_parts = []
+                budget = _DOCX_TOTAL_MAX_BYTES
                 for part in ordered_parts:
                     if part not in names:
                         continue
                     try:
-                        xml_bytes = zf.read(part)
+                        # 附件來自使用者上傳的 data URL：解壓前先看大小，擋 zip bomb（小檔解壓成數 GB）。
+                        xml_bytes = read_zip_member_limited(zf, part, min(_DOCX_PART_MAX_BYTES, budget))
                     except Exception:
                         continue
+                    budget -= len(xml_bytes)
                     extracted = self._extract_docx_xml_text(xml_bytes)
                     if extracted:
                         out_parts.append(extracted)
