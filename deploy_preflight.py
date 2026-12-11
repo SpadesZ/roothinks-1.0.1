@@ -5,7 +5,9 @@
 # 主要責任: 驗證部署目標、必要檔案、Git 狀態、SQLite 可讀性與備份條件，產生 cutover 前的唯讀檢查報告。
 # 上下游: 命令列參數/環境 -> 明確目標檔或 DB -> 可稽核輸出；不由一般 HTTP request 隱式觸發。
 # 維護邊界: 任何資料變更都需明確目標、備份、idempotency 與失敗回滾；預設不得碰正式 data 或輸出秘密。
-# 驗證: python -m py_compile deploy_preflight.py
+# 驗證: python -m py_compile deploy_preflight.py ；python -m pytest test/unit/test_deploy_entries_safe.py -q
+# 版本: v1.1（20261211，R2-4）：專案根目錄若有 docker-compose.override.yml（會被 `docker compose up`
+#   自動載入）就 FAIL；開發設定已改名 docker-compose.dev.yml，只能用 -f 明確指定。
 """
 Roothinks deployment preflight checker.
 
@@ -176,6 +178,23 @@ def _check_compose_config(
 
     reporter.pass_("docker compose config", "resolved merged config successfully")
     return out
+
+
+AUTO_LOADED_OVERRIDE_FILES = ("docker-compose.override.yml", "docker-compose.override.yaml",
+                              "compose.override.yml", "compose.override.yaml")
+
+
+def _check_no_auto_loaded_override(reporter: Reporter, root: Path) -> None:
+    """docker compose 不帶 -f 時會自動疊上 *.override.yml；正式機上這種檔案會靜默改掉正式設定。"""
+    found = [name for name in AUTO_LOADED_OVERRIDE_FILES if (root / name).exists()]
+    if found:
+        reporter.fail(
+            "Auto-loaded compose override",
+            f"found {', '.join(found)}; `docker compose up` loads it silently. "
+            "Move machine settings into .env; use docker-compose.dev.yml with -f only on a dev machine.",
+        )
+    else:
+        reporter.pass_("Auto-loaded compose override", "none present")
 
 
 def _check_volumes(reporter: Reporter, compose_text: str) -> None:
@@ -437,6 +456,7 @@ def main() -> int:
     _check_lock_root_writable(reporter, file_env)
     _check_data_dir_writable(reporter, root)
 
+    _check_no_auto_loaded_override(reporter, root)
     compose_text = _check_compose_config(reporter, root, env_file, compose_files)
     _check_volumes(reporter, compose_text)
     _check_redis_urls(reporter, file_env, strict_prod=not args.allow_insecure_redis)

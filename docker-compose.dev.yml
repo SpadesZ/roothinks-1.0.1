@@ -1,12 +1,20 @@
 # Roothinks source maintenance contract
-# 檔案路徑: docker-compose.override.yml
-# 模組定位: 容器建置與編排層；固定 app/test/Redis 的映像、掛載、健康檢查與啟動順序。
+# 檔案路徑: docker-compose.dev.yml（v1.0 由 docker-compose.override.yml 改名，R2-4）
+# 模組定位: 容器建置與編排層；本機開發用 overlay（原始碼掛載、dev 模式、調參）。
 # 主要責任: 宣告服務、映像、環境鍵、volume 與啟動/驗證命令，保持各環境可重現。
-# 上下游: 開發/測試/GCP 操作者 -> Docker build/Compose -> app 與 Redis；正式 data/.env 由 host volume 提供。
-# 維護邊界: 不得把 .env/data/secrets 打進 image；正式 cutover 只重建 app、保留 Redis 身分、健康檢查與 rollback image。
-# 驗證: docker compose -f docker-compose.yml -f docker-compose.override.yml config --quiet
-# Roothinks development override
-# Loaded automatically by `docker compose up`.
+# 上下游: 開發者 -> docker compose -f docker-compose.yml -f docker-compose.dev.yml -> app 與 Redis。
+# 維護邊界: 只給本機開發；不得用在正式機或任何對外的 VM。不得把 .env/data/secrets 打進 image。
+# 驗證: docker compose -f docker-compose.yml -f docker-compose.dev.yml config --quiet
+# 路徑(./docker-compose.dev.yml) #版本 v1.0 #更版時間 20261211
+#
+# 用法（必須明確指定，不會再被 `docker compose up` 自動載入）：
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# 安全邊界（G8）：
+#   - ports 用 !override 整個換掉 base 的設定，寫死 127.0.0.1，不吃 HOST_BIND_ADDR；
+#     dev 模式在任何設定下都不會綁到對外介面。
+#   - dev 模式不再跳過 SECRET_KEY／FERNET_KEY 檢查（app/__init__.py v1.5）：.env 必須有真的值。
+#   - 預設仍是帳號登入；要單機免登入在 .env 設 DEV_AUTH_MODE=none（只綁 loopback 所以可接受）。
+# 需要 Docker Compose v2.24 以上（!override 標籤、env_file 的 required: false）。
 # [MVP+Prototype Handoff Header]
 # 本檔案目前定位為 MVP/Prototype 環境設定；非最終產品級設計。
 # 對應規劃檔：CHANGE_PLAN_STUDY_FLOWB_2026-04-20.md
@@ -16,10 +24,14 @@ services:
   roothinks-paq:
     # Dev-only workaround for Windows bind-mount ACL mismatches.
     user: "0:0"
+    # 開發模式只准綁本機（!override：不和 base 的 ports 合併，HOST_BIND_ADDR 在這裡無效）。
+    ports: !override
+      - "127.0.0.1:${HOST_PORT:-10005}:${PORT:-10000}"
     volumes:
       - .:/app
     env_file:
-      - .env
+      - path: .env
+        required: true
     # Dev stability profile:
     # - Use gthread for CPU-heavy OCR flow (avoid eventlet worker freeze)
     # - Relax local resource limits for demo/testing
@@ -31,6 +43,8 @@ services:
       - FLASK_DEBUG=1
       - TZ=Asia/Taipei
       - API_AUTH_ENABLED=0
+      # 預設帳號登入；DEV_AUTH_MODE=none 只在本機 loopback 用。
+      - AUTH_MODE=${DEV_AUTH_MODE:-session}
       # 這一行寫死曾經讓正式站的 Socket.IO 完全連不上：對外是
       # http://34.80.240.29，不在名單內 → 每次 websocket 握手都回 400
       # （實測 128 次全 400、polling 請求 0 次，等於沒有任何可用傳輸）。

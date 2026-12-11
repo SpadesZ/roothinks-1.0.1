@@ -31,7 +31,7 @@
 
 1. Compose 分離:
    - `docker-compose.yml` 作為 base（無 `.:/app`）
-   - `docker-compose.override.yml` 作為開發覆蓋（專放 `.:/app`）
+   - `docker-compose.dev.yml` 作為開發覆蓋（專放 `.:/app`；2026-12-11 由 `docker-compose.override.yml` 改名，R2-4：不再被 `docker compose up` 自動載入）
    - `docker-compose.prod.yml` 作為正式覆蓋（僅保留 `/app/data`）
 2. 服務模型:
    - Web API/Socket 服務維持 eventlet 路線
@@ -73,10 +73,10 @@
    - `env.prod`（不提交真實 secret，提交 `env.prod.template`）
 2. 建立 compose 三層:
    - base: `docker-compose.yml`（不含 `.:/app`）
-   - dev: `docker-compose.override.yml`（放 `.:/app`、`.env`、dev workaround）
+   - dev: `docker-compose.dev.yml`（放 `.:/app`、`.env`、dev workaround；只綁 127.0.0.1）
    - prod: `docker-compose.prod.yml`（僅 `./data:/app/data`）
 3. 明確部署命令:
-   - 開發: `docker compose up -d`（自動載入 `docker-compose.override.yml`）
+   - 開發: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d`（必須明確指定；單獨 `docker compose up` 是正式設定）
    - 正式: `docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file env.prod up -d --build`
 
 ## Phase C: 認證授權與前端注入（D1~D2）
@@ -257,7 +257,7 @@ No-Go:
 1. `docker-compose.yml`
    - As-Is: base compose（共用設定）
    - To-Be: 維持 base 角色，不放 `.:/app`
-2. `docker-compose.override.yml`（新增）
+2. `docker-compose.dev.yml`（原 `docker-compose.override.yml`，2026-12-11 改名）
    - As-Is: 不存在
    - To-Be: dev 專用覆蓋檔（`.:/app`、`.env`、Windows dev workaround）
 3. `docker-compose.prod.yml`（新增）
@@ -304,7 +304,7 @@ No-Go:
 2. 僅針對開發/展示環境調整，不改動正式部署路徑。
 
 套用範圍:
-1. 只在 `docker-compose.override.yml`（dev overlay）生效。
+1. 只在 `docker-compose.dev.yml`（dev overlay）生效。
 2. `docker-compose.prod.yml` 與 `env.prod` 不採用本段調校值。
 
 dev overlay 調整（已落地）:
@@ -423,7 +423,7 @@ dev overlay 調整（已落地）:
    - 針對 `GenerateRequestsPerDay...` / `per day` 類訊號判定為 daily quota exhausted。
    - 直接停止無效重試，回傳清晰錯誤，避免持續打爆 provider。
 
-本地 dev overlay 新增參數（已寫入 `docker-compose.override.yml`）:
+本地 dev overlay 新增參數（已寫入 `docker-compose.dev.yml`，原 `docker-compose.override.yml`）:
 1. `GOOGLE_LLM_MAX_BACKOFF_SEC=180`
 2. `GOOGLE_LLM_RATE_LIMIT_ENABLED=1`
 3. `GOOGLE_LLM_GLOBAL_RPM_LIMIT=12`

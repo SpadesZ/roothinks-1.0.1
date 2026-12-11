@@ -136,9 +136,13 @@ def test_placeholder_rule_matches_deploy_preflight(flags, value):
     assert flags.is_placeholder_secret(value) is dp._is_placeholder(value)
 
 
-def test_create_app_rejects_placeholder_secret_outside_development():
+def test_create_app_rejects_placeholder_secret_in_every_mode():
+    # R2-4（審查 F2）：舊版這裡鎖住 "not is_dev"，等於把「開發模式接受範本金鑰」寫成規格。
+    # 現在範本值在任何模式都拒絕，也不再有固定的 dev 金鑰。行為測試見 test_dev_mode_protections.py。
     text = (ROOT / "app" / "__init__.py").read_text(encoding="utf-8")
-    assert "if secret_key and not is_dev and is_placeholder_secret(secret_key):" in text
+    assert "if secret_key and is_placeholder_secret(secret_key):" in text
+    assert "not is_dev and is_placeholder_secret" not in text
+    assert 'secret_key = "dev-only-change-me"' not in text
 
 
 def test_gcp_compose_has_no_secret_fallback():

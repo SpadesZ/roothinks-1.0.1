@@ -2,7 +2,7 @@
 # 上下游: main/create_app 啟動本層，再註冊 Blueprint、DB、Socket、runtime service 供 HTTP/worker 使用。
 # 檔案路徑: app/__init__.py
 # 產生時間: 2026-07-04 18:55 +08:00
-# 版本: v1.4
+# 版本: v1.5
 # 模組定位:
 #   Roothinks Flask app factory 與啟動期 DB/runtime 初始化。
 # 主要責任: 建立 Flask app、DB、Login、Socket.IO 與各 Blueprint 的唯一組裝入口，按設定初始化 schema/runtime。
@@ -11,7 +11,10 @@
 #   3. [Batch A] _auth_guard 統一處理 CSRF + session 守衛 + Bearer token 守衛。
 # 維護提醒:
 #   - AUTH_MODE 判定順序：test_config dict > 環境變數 AUTH_MODE > 自動推算
-#     （TESTING 或 _is_development() → "none"，否則 "session"）。
+#     （只有 TESTING → "none"；開發模式也預設 "session"，v1.5，R2-4）。
+#   - 開發模式（v1.5，R2-4）不再跳過正式環境保護：SECRET_KEY／FERNET_KEY 必須設定、
+#     不得是範本佔位值；不再有固定的 "dev-only-change-me"。只有 test_config 帶 TESTING
+#     時可省略（此時用每次隨機產生的臨時金鑰）。網址參數 token 與開發模式無關，一律預設關閉。
 #   - AUTH_MODE=none：行為與 Batch A 前完全一致（零影響）。
 #   - AUTH_MODE=session：未登入訪問非白名單路由 → API 回 401 JSON，
 #     其餘 redirect /auth/login?next=...。
@@ -24,6 +27,7 @@
 import json
 import logging
 import os
+import secrets
 import sqlite3
 import sys
 import tempfile
@@ -341,17 +345,23 @@ def create_app(test_config=None):
     is_dev = _is_development()
     root_dir = os.path.abspath(os.path.join(app.root_path, ".."))
 
+    # R2-4：開發模式（FLASK_ENV=development／FLASK_DEBUG=1）不能當成跳過金鑰檢查的後門。
+    # 正式機曾以 dev override 運行；只要誤設一個環境變數，就會用公開的固定金鑰簽 session。
+    # 「沒設」只有程式內 test_config 帶 TESTING 才豁免（環境變數無法打開這個豁免）；
+    # 「設了範本值」在任何模式都拒絕。
+    _testing_flag = bool((test_config or {}).get("TESTING", False))
     secret_key = (os.environ.get("SECRET_KEY") or "").strip()
-    if not secret_key and not is_dev:
-        raise RuntimeError("SECRET_KEY must be set in non-development environments")
-    if secret_key and not is_dev and is_placeholder_secret(secret_key):
+    if not secret_key and not _testing_flag:
+        raise RuntimeError("SECRET_KEY must be set (development mode included); generate a random value")
+    if secret_key and is_placeholder_secret(secret_key):
         # 範本值（例如 compose 的 CHANGE_ME_...）是公開的：沿用就能偽造 session cookie。
-        raise RuntimeError("SECRET_KEY is a template placeholder; generate a random value for non-development environments")
+        raise RuntimeError("SECRET_KEY is a template placeholder; generate a random value")
     if not secret_key:
-        secret_key = "dev-only-change-me"
+        # 只在 TESTING：每個 app 隨機產生，沒有任何人能事先知道的固定值。
+        secret_key = secrets.token_urlsafe(48)
     fernet_key = (os.environ.get("FERNET_KEY") or "").strip()
-    if not fernet_key and not is_dev:
-        raise RuntimeError("FERNET_KEY must be set in non-development environments")
+    if not fernet_key and not _testing_flag:
+        raise RuntimeError("FERNET_KEY must be set (development mode included); generate one with Fernet.generate_key()")
     if fernet_key:
         try:
             Fernet(fernet_key.encode("utf-8"))
@@ -368,9 +378,9 @@ def create_app(test_config=None):
         raise RuntimeError("API auth enabled but API_BEARER_TOKENS is empty")
 
     # [Batch A] AUTH_MODE: env 變數預設；test_config 可覆寫。
-    # TESTING 或 dev 環境下預設 "none"（不破壞既有測試相容性）。
-    _testing_flag = (test_config or {}).get("TESTING", False)
-    _auth_mode_default = "none" if (_testing_flag or is_dev) else "session"
+    # 舊版：TESTING 或 dev 預設 "none"；v1.5 起只剩 TESTING。
+    # R2-4：開發模式也預設 session 登入；要免登入必須明確設 AUTH_MODE=none（只該在本機 loopback 用）。
+    _auth_mode_default = "none" if _testing_flag else "session"
     auth_mode = str(os.environ.get("AUTH_MODE") or _auth_mode_default).strip().lower()
 
     cors_origins = parse_allowed_origins(os.environ.get("CORS_ALLOWED_ORIGINS"))
