@@ -44,6 +44,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.pool import NullPool
 from werkzeug.exceptions import HTTPException
 
+from app.env_flags import query_token_allowed
 from app.security import is_api_request_path, parse_allowed_origins, require_request_auth, require_system_admin
 from app.status import ProcessStatus
 from app.system_runtime import apply_cpu_thread_limit_env, setup_system_logging, start_system_monitor
@@ -392,8 +393,9 @@ def create_app(test_config=None):
         # 直連 IP 的 demo)必須設 SESSION_COOKIE_SECURE=0,否則 cookie 送不出去,
         # 會導致「CSRF token missing」且完全無法登入。可用 env 覆寫。
         SESSION_COOKIE_SECURE=_to_bool(os.environ.get("SESSION_COOKIE_SECURE"), not is_dev),
-        # 網址參數 token（?access_token=／?token=）。預設 1 相容舊用戶端；遷移完成後設 0（見 RUNBOOK_QUERY_TOKEN_SHUTOFF）。
-        API_QUERY_TOKEN_ALLOWED=_to_bool(os.environ.get("API_QUERY_TOKEN_ALLOWED"), True),
+        # 網址參數 token（?access_token=／?token=）會進入存取日誌與 Referer：預設拒絕，
+        # 只有 API_QUERY_TOKEN_ALLOWED=1 明確打開（舊用戶端過渡用，見 RUNBOOK_QUERY_TOKEN_SHUTOFF）。
+        API_QUERY_TOKEN_ALLOWED=query_token_allowed(os.environ),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(hours=12),

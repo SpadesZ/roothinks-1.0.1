@@ -267,12 +267,13 @@ def _check_security_env(reporter: Reporter, file_env: Dict[str, str]) -> None:
                       "serve over HTTPS and set 1 (default)")
     else:
         reporter.pass_("SESSION_COOKIE_SECURE", f"secure cookies ({cookie_secure_raw or 'default 1'})")
+    # 預設拒絕網址 token（app/env_flags.py）；只有明確設為真值才會接受，這時提醒在遷移後關掉。
     query_raw = _effective_env("API_QUERY_TOKEN_ALLOWED", file_env)
-    if query_raw and not _to_bool(query_raw):
-        reporter.pass_("API_QUERY_TOKEN_ALLOWED", "0: URL query tokens rejected")
+    if _to_bool(query_raw):
+        reporter.warn("API_QUERY_TOKEN_ALLOWED", f"'{query_raw}': URL query tokens accepted (legacy opt-in); "
+                      "unset or set 0 after the client migration (RUNBOOK_QUERY_TOKEN_SHUTOFF)")
     else:
-        reporter.warn("API_QUERY_TOKEN_ALLOWED", f"'{query_raw or 'default 1'}': URL query tokens still accepted; "
-                      "set 0 after the client migration (RUNBOOK_QUERY_TOKEN_SHUTOFF)")
+        reporter.pass_("API_QUERY_TOKEN_ALLOWED", f"'{query_raw or 'default 0'}': URL query tokens rejected")
 
     tokens = _effective_env("API_BEARER_TOKENS", file_env)
     if not tokens:
