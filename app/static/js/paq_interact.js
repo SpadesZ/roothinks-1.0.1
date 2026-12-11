@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_interact.js
-/* 路徑(./app/static/js/paq_interact.js) #版本 v3.8 #更版時間 20260221-2000 */
+/* 路徑(./app/static/js/paq_interact.js) #版本 v3.9 #更版時間 20261211 */
 /**
  * ==================================================================================
  * Roothinks-PAQ Panel Interaction Controller 從paq_interact.js v3.4拆分(1045行→3檔案)
@@ -99,7 +99,7 @@ function renderTaxonomyUI() {
                 <span class="badge bg-light text-dark border text-wrap text-start shadow-sm" style="max-width: 90%; font-weight: normal;">
                     ${displayTag}
                 </span>
-                <i class="bi bi-x text-danger cursor-pointer ms-1 remove-tag-icon" onclick="removeTag('${axis}', ${idx})" title="Remove Tag"></i>
+                <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-danger remove-tag-icon" onclick="removeTag('${axis}', ${idx})" title="刪除這個項目" aria-label="刪除這個項目"><i class="bi bi-x" aria-hidden="true"></i></button>
             `;
             list.appendChild(li);
         });
@@ -109,7 +109,7 @@ function renderTaxonomyUI() {
         addBtnLi.className = 'list-group-item px-2 py-1 border-0 bg-transparent text-center mt-2';
         addBtnLi.innerHTML = `
             <button class="btn btn-sm btn-outline-secondary w-100" onclick="createTag('${axis}')" style="border-style: dashed;">
-                <i class="bi bi-plus-circle"></i> Add Tag
+                <i class="bi bi-plus-circle" aria-hidden="true"></i> 新增項目
             </button>
         `;
         list.appendChild(addBtnLi);
@@ -120,8 +120,8 @@ function renderTaxonomyUI() {
  * 手動建立 Tag (透過 Prompt)
  * @param {string} axis - 'x', 'y', 'z'
  */
-function createTag(axis) {
-    const val = prompt(`Add Tag for ${axis.toUpperCase()}-Axis:`);
+async function createTag(axis) {
+    const val = await RtUI.prompt(`新增 ${axis.toUpperCase()} 軸的標籤：`, {title: '新增標籤', confirmLabel: '新增'});
     
     if (val && val.trim() !== '') {
         if (!localTaxonomy.axis_tags[axis]) {
@@ -143,8 +143,8 @@ function createTag(axis) {
  * @param {string} axis 
  * @param {number} idx 
  */
-function removeTag(axis, idx) {
-    if (confirm('Are you sure you want to remove this tag?')) {
+async function removeTag(axis, idx) {
+    if (await RtUI.confirm('要移除這個標籤嗎？', {title: '移除標籤', confirmLabel: '移除', danger: true})) {
         if (localTaxonomy.axis_tags[axis]) {
             localTaxonomy.axis_tags[axis].splice(idx, 1);
             renderTaxonomyUI();
@@ -221,7 +221,7 @@ async function saveManualTaxonomy() {
 
     } catch (e) {
         console.error(e);
-        alert('儲存修改失敗: ' + e.message);
+        RtUI.notify('儲存修改失敗: ' + e.message);
     } finally {
         if(btnRefine) btnRefine.disabled = false;
         if(loading) loading.classList.add('d-none');
@@ -229,21 +229,182 @@ async function saveManualTaxonomy() {
 }
 
 /**
- * 執行 Taxonomy 生成任務 (支援雙模式)
+ * [Round 3 U6] 全新生成：先預覽，使用者按「採用」才存檔。
+ * 舊版直接覆蓋使用者手動修改的軸向與標籤，只靠瀏覽器原生確認框擋。現在後端 preview=true 不存檔，
+ * 這裡顯示「目前 vs AI 新版」對照，提供 採用／捨棄／再試一次；採用後還可以在提示條上按「復原」。
  */
-async function runTaxonomyTask(mode = 'fresh') {
+function _taxSnapshot() {
+    const cur = collectCurrentData();
+    return JSON.parse(JSON.stringify({ axis_labels: cur.axis_labels || {}, axis_tags: cur.axis_tags || {} }));
+}
+
+function _applyTaxonomy(data) {
+    localTaxonomy.axis_labels = Object.assign({}, data.axis_labels || {});
+    localTaxonomy.axis_tags = Object.assign({}, data.axis_tags || {});
+    ['x', 'y', 'z'].forEach(axis => {
+        const el = document.getElementById(`label-${axis}`);
+        if (el) el.value = localTaxonomy.axis_labels[axis] || '';
+    });
+    renderTaxonomyUI();
+}
+
+async function _persistTaxonomy(data) {
+    const res = await fetch('/api/paq/save_taxonomy', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ pid: currentPid, labels: data.axis_labels || {}, tags: data.axis_tags || {} })
+    });
+    let body = {};
+    try { body = await res.json(); } catch (e) { /* 非 JSON 回應 */ }
+    if (!res.ok || !body.success) {
+        throw new Error(body.message || `伺服器回應 ${res.status}`);
+    }
+}
+
+function _hideTaxonomyPreview() {
+    const box = document.getElementById('taxonomy-preview');
+    if (box) { box.classList.add('d-none'); box.innerHTML = ''; }
+    ['btn-tax-fresh', 'btn-tax-refine'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.disabled = false;
+    });
+}
+
+function _previewAxisBlock(axis, before, after) {
+    const wrap = document.createElement('div');
+    wrap.className = 'border rounded p-2 mb-2 bg-white';
+    const h = document.createElement('div');
+    h.className = 'fw-bold small mb-1';
+    h.textContent = `${axis.toUpperCase()} 軸`;
+    wrap.appendChild(h);
+    const grid = document.createElement('div');
+    grid.className = 'row g-2 small';
+    [['目前', before], ['AI 新版', after]].forEach(([title, side]) => {
+        const col = document.createElement('div');
+        col.className = 'col-6';
+        const t = document.createElement('div');
+        t.className = 'text-muted';
+        t.textContent = title;
+        const label = document.createElement('div');
+        label.className = 'fw-semibold text-break';
+        label.textContent = (side.axis_labels || {})[axis] || '（空白）';
+        const tags = document.createElement('div');
+        tags.className = 'text-break';
+        tags.textContent = ((side.axis_tags || {})[axis] || []).join('、') || '（沒有標籤）';
+        col.appendChild(t); col.appendChild(label); col.appendChild(tags);
+        grid.appendChild(col);
+    });
+    wrap.appendChild(grid);
+    return wrap;
+}
+
+function showTaxonomyPreview(data) {
+    const box = document.getElementById('taxonomy-preview');
+    if (!box) return;
+    const before = _taxSnapshot();
+    box.innerHTML = '';
+    const title = document.createElement('div');
+    title.className = 'fw-bold mb-1';
+    title.textContent = 'AI 產生了新的三個軸向（還沒有套用）';
+    const hint = document.createElement('div');
+    hint.className = 'small text-muted mb-2';
+    hint.textContent = '比較後再決定：採用會取代目前的軸向與標籤（之後仍可復原）；捨棄則保留你原本的內容。';
+    box.appendChild(title);
+    box.appendChild(hint);
+    ['x', 'y', 'z'].forEach(axis => box.appendChild(_previewAxisBlock(axis, before, data)));
+    const acts = document.createElement('div');
+    acts.className = 'd-flex gap-2 flex-wrap';
+    const mk = (label, cls, fn, id) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `btn btn-sm ${cls}`;
+        b.textContent = label;
+        b.id = id;
+        b.addEventListener('click', fn);
+        acts.appendChild(b);
+        return b;
+    };
+    const accept = mk('採用 AI 新版', 'btn-primary', async () => {
+        accept.disabled = true;
+        try {
+            await _persistTaxonomy(data);
+            _applyTaxonomy(data);
+            setDirty(false);
+            if (typeof CubeRenderer !== 'undefined') CubeRenderer.clear('cube-container');
+            _hideTaxonomyPreview();
+            RtUI.notify('已採用 AI 新版的軸向。下一步：按「生成研究立方體」。', 'success', {
+                action: { label: '復原', onClick: async () => {
+                    try {
+                        await _persistTaxonomy(before);
+                        _applyTaxonomy(before);
+                        setDirty(false);
+                        RtUI.notify('已復原為原本的軸向。', 'success');
+                    } catch (e) {
+                        RtUI.notify('復原失敗：' + e.message + '。你原本的內容仍顯示在畫面上，可按「AI 依我的修改優化」旁的儲存再試。', 'danger');
+                    }
+                } }
+            });
+        } catch (e) {
+            accept.disabled = false;
+            RtUI.notify('採用失敗：' + e.message + '。目前的內容沒有被改動，請再按一次「採用」。', 'danger');
+        }
+    }, 'btn-tax-preview-accept');
+    mk('捨棄', 'btn-outline-secondary', () => {
+        _hideTaxonomyPreview();
+        RtUI.notify('已捨棄 AI 新版，保留你原本的內容。', 'info');
+    }, 'btn-tax-preview-discard');
+    mk('再試一次', 'btn-outline-primary', () => runFreshPreview(), 'btn-tax-preview-retry');
+    box.appendChild(acts);
+    box.classList.remove('d-none');
+    accept.focus();
+}
+
+async function runFreshPreview() {
     const btnFresh = document.getElementById('btn-tax-fresh');
     const btnRefine = document.getElementById('btn-tax-refine');
     const loading = document.getElementById('loading-taxonomy');
-    
-    if (mode === 'fresh') {
-        if (!confirm('警告：這將會清除您目前所有的修改並重新生成。\n確定要執行「全新生成 (Fresh)」嗎？')) {
-            return;
+    if (btnFresh) btnFresh.disabled = true;
+    if (btnRefine) btnRefine.disabled = true;
+    if (loading) loading.classList.remove('d-none');
+    try {
+        const res = await fetch('/api/paq/run_task', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ pid: currentPid, task_id: 'task_1paqswot', input_data: { mode: 'fresh', preview: true } })
+        });
+        let result = {};
+        try { result = await res.json(); } catch (e) { /* 非 JSON */ }
+        if (!res.ok || !result.success || !result.data) {
+            throw new Error(result.message || `伺服器回應 ${res.status}`);
         }
-    } else if (mode === 'refine') {
+        showTaxonomyPreview({
+            axis_labels: result.data.axis_labels || result.data.axis_definitions || {},
+            axis_tags: result.data.axis_tags || {}
+        });
+    } catch (e) {
+        console.warn('[PAQ] fresh preview failed', e);
+        RtUI.notify('AI 全新生成失敗：' + e.message + '。你目前的內容沒有被改動，可以稍後再試。', 'danger');
+        _hideTaxonomyPreview();
+    } finally {
+        if (loading) loading.classList.add('d-none');
+    }
+}
+
+/**
+ * 執行 Taxonomy 生成任務 (支援雙模式)
+ */
+async function runTaxonomyTask(mode = 'fresh') {
+    if (mode === 'fresh') {
+        return runFreshPreview();
+    }
+    const btnFresh = document.getElementById('btn-tax-fresh');
+    const btnRefine = document.getElementById('btn-tax-refine');
+    const loading = document.getElementById('loading-taxonomy');
+
+    if (mode === 'refine') {
         const data = collectCurrentData();
         if (!data.axis_labels.x && !data.axis_labels.y) {
-             if(!confirm("目前軸向定義似乎為空，確定要進行「優化」嗎？建議先輸入一些想法。")) return;
+             if (!(await RtUI.confirm('目前的軸向名稱還是空的。建議先寫下一些想法，AI 才有東西可以優化。仍要繼續嗎？', {title: 'AI 優化', confirmLabel: '仍要優化'}))) return;
         }
     }
 
@@ -297,7 +458,7 @@ async function runTaxonomyTask(mode = 'fresh') {
 
     } catch (e) {
         console.error(e);
-        alert('AI 生成失敗: ' + e.message);
+        RtUI.notify('AI 生成失敗: ' + e.message);
     } finally {
         if(btnFresh) btnFresh.disabled = false;
         if(btnRefine) btnRefine.disabled = false;
