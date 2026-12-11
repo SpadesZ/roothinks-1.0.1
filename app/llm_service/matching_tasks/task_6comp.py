@@ -105,7 +105,7 @@ class Comparator:
             "overall_summary": "整體差異的中性摘要（100 字內，不評優劣）",
         }
 
-    def compare_pair(self, base_pkg, target_pkg, criteria):
+    def compare_pair(self, base_pkg, target_pkg, criteria, cancel_event=None):
         """
         執行單一配對比較
         :param base_pkg: {id, title, text, excerpt_blocks?, total_blocks?}
@@ -118,7 +118,9 @@ class Comparator:
         label, dims = _spec(criteria, self.default_dimensions)
         prompt, meta = self._construct_prompt(base_pkg, target_pkg, label, dims)
         logger.info(f"[Task6.DEBUG] Starting comparison for {target_pkg['id']}")
-        success, response_text = self.bus.dispatch_task(task_name, prompt, max_retries=2)
+        success, response_text = self.bus.dispatch_task(
+            task_name, prompt, max_retries=2, cancel_event=cancel_event
+        )
         _debug_log(f"[compare_pair] dispatch_task returned: success={success}")
         logger.info(f"[Task6.DEBUG] dispatch_task returned: success={success}, response_len={len(response_text) if isinstance(response_text, str) else 'N/A'}")
 

@@ -31,7 +31,7 @@ class TutorEngine:
     def __init__(self):
         self.bus = llm_bus.get_bus()
 
-    def process_query(self, query, context_payload):
+    def process_query(self, query, context_payload, cancel_event=None):
         """
         處理對話請求
         :param query: 使用者的自然語言提問 (e.g. "這篇論文的學習率設為多少？")
@@ -63,20 +63,24 @@ class TutorEngine:
         )
 
         # 3. 呼叫 LLM
-        success, response_text = self.bus.dispatch_task(task_name, prompt, max_retries=1)
+        success, response_text = self.bus.dispatch_task(
+            task_name, prompt, max_retries=1, cancel_event=cancel_event
+        )
 
         if not success:
             raise RuntimeError("Tutor provider request failed")
 
         return response_text
 
-    def process_anchored_query(self, query, mode, window, selection):
+    def process_anchored_query(self, query, mode, window, selection, cancel_event=None):
         """選段解釋／批判：只給模型選取段落與同頁前後段落（E1…En），要求逐字引文的 JSON。
 
         回傳模型原文；引文核對與結構整理由 study_anchors.verify_structured 負責，這裡不相信模型的任何宣稱。
         """
         prompt = self._construct_anchored_prompt(query, mode, window, selection)
-        success, response_text = self.bus.dispatch_task("task_7_qachat", prompt, max_retries=1)
+        success, response_text = self.bus.dispatch_task(
+            "task_7_qachat", prompt, max_retries=1, cancel_event=cancel_event
+        )
         if not success:
             raise RuntimeError("Tutor provider request failed")
         return response_text
