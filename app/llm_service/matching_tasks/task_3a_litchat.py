@@ -11,13 +11,16 @@
 #   - 意圖判斷失敗時退回關鍵字結果，但必須在 meta.intent_source 標明是退化路徑，
 #     不得看起來像正常判斷。
 # 驗證: python -m pytest test/unit/test_literature_chat_pipeline.py -q
-#路徑(./app/llm_service/matching_tasks/task_3a_litchat.py) #版本 v0.1 #更版時間 20260817-1200
+#   - (v0.2, R2-3/F3) 搜尋結果清單（外部 API 回來的 title/venue 等）與對話歷史（含先前
+#     AI 回覆，可能轉述搜尋結果）一律包成 <untrusted_data> 區塊，指示段落帶 UNTRUSTED_DATA_RULE。
+#路徑(./app/llm_service/matching_tasks/task_3a_litchat.py) #版本 v0.2 #更版時間 20261211
 import json
 import re
 from typing import Any, Callable, Dict, List
 
 from app.llm_service.llm_dispatcher import dispatch_task
 from app.llm_service.matching_tasks import task_3bc_scout
+from app.llm_service.untrusted import UNTRUSTED_DATA_RULE, wrap_untrusted
 
 TASK_ID = "task_3a_litchat"
 
@@ -79,9 +82,10 @@ def classify_intent(
     topic = str(context.get("research_title") or context.get("manual_context") or "").strip()
 
     prompt = (
-        "你是文獻搜尋助理的意圖判斷模組。判斷使用者這一句是否需要**發動一次學術文獻搜尋**。\n\n"
+        "你是文獻搜尋助理的意圖判斷模組。判斷使用者這一句是否需要**發動一次學術文獻搜尋**。\n"
+        f"{UNTRUSTED_DATA_RULE}\n\n"
         f"研究專案主題：{topic or '（未設定）'}\n"
-        f"對話歷史：\n{_format_history(history)}\n\n"
+        f"對話歷史：\n{wrap_untrusted('chat_history', _format_history(history))}\n\n"
         f"使用者這一句：{user_input}\n"
         f"關鍵字快篩結果（僅供參考，不是答案）：{'命中' if hint else '未命中'}\n\n"
         "判斷原則：\n"
@@ -145,12 +149,13 @@ def compose_reply(
     ]
 
     prompt = (
-        "你是研究助理，正在協助使用者釐清並蒐集文獻。\n\n"
+        "你是研究助理，正在協助使用者釐清並蒐集文獻。\n"
+        f"{UNTRUSTED_DATA_RULE}\n\n"
         f"研究專案主題：{topic or '（未設定）'}\n"
-        f"對話歷史：\n{_format_history(history)}\n"
+        f"對話歷史：\n{wrap_untrusted('chat_history', _format_history(history))}\n"
         f"使用者這一句：{user_input}\n\n"
-        f"已通過驗證的文獻清單（共 {len(papers)} 篇）：\n"
-        f"{json.dumps(compact, ensure_ascii=False)}\n"
+        f"已通過驗證的文獻清單（共 {len(papers)} 篇，來自外部搜尋 API）：\n"
+        f"{wrap_untrusted('search_results', json.dumps(compact, ensure_ascii=False))}\n"
         f"被剔除的筆數：{len(meta.get('dropped') or [])}\n\n"
         "撰寫規則：\n"
         "1. 用繁體中文，200 字以內。\n"
@@ -184,9 +189,10 @@ def chat_only_reply(
     context = project_context or {}
     topic = str(context.get("research_title") or context.get("manual_context") or "").strip()
     prompt = (
-        "你是研究助理，正在協助使用者釐清研究主題與文獻檢索方向。\n\n"
+        "你是研究助理，正在協助使用者釐清研究主題與文獻檢索方向。\n"
+        f"{UNTRUSTED_DATA_RULE}\n\n"
         f"研究專案主題：{topic or '（未設定）'}\n"
-        f"對話歷史：\n{_format_history(history)}\n"
+        f"對話歷史：\n{wrap_untrusted('chat_history', _format_history(history))}\n"
         f"使用者這一句：{user_input}\n\n"
         "規則：\n"
         "1. 用繁體中文，200 字以內，語氣專業。\n"

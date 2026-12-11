@@ -2,7 +2,7 @@
 # 上下游: matching task -> dispatcher -> LlmBus -> provider adapter；binding/usage 由 llm_match DB 與 usage store 支援。
 # 檔案路徑: roothinks/app/llm_service/matching_tasks/task_4cv.py
 # 產生時間: 2026-07-05 01:40 +08:00
-# 版本: v1.2
+# 版本: v1.3（R2-3：OCR 內文與術語 guide 包成不可信資料）；更新 2026-12-11
 # 模組定位:
 #   Task 4: CV Semantic Correction。metadata 抽取、術語 guide 生成、
 #   OCR 文字塊批次修正(純文字 LLM,無 vision)。
@@ -15,6 +15,8 @@
 #     latex_confidence<0.6 或 equation_source 含 fallback)會在 fixed 檔
 #     標記 needs_equation_review=true,由上層決定帶圖重試或人工複核,
 #     原文一律保留不改。
+#   - v1.3（R2-3/F3）四個 prompt（metadata、context guide、fix_content、fix_batch）裡的
+#     OCR 文字與術語 guide（由 OCR 文字產生）一律包成 <untrusted_data>，指示段帶規則。
 # 驗證方式:
 #   - .venv/Scripts/python -m pytest test/unit/test_arbiter_equation_chain.py -q
 # ------------------------------------------------------------------------------
@@ -28,6 +30,7 @@ import json
 import os
 import logging
 import app.llm_service.llm_bus as llm_bus
+from app.llm_service.untrusted import UNTRUSTED_DATA_RULE, wrap_untrusted
 from app.core_pro.storage_layout import resolve_literature_paper_dir
 
 logger = logging.getLogger("Task4CV")
@@ -108,9 +111,10 @@ class SemanticCorrector:
 
         prompt = f"""
         Extract academic metadata from the following text (OCR output from Page 1).
-        
+        {UNTRUSTED_DATA_RULE}
+
         Text:
-        {content_snippet[:2000]}
+        {wrap_untrusted("ocr_page1", content_snippet[:2000])}
         
         Output Strict JSON:
         {{
@@ -161,9 +165,10 @@ class SemanticCorrector:
         prompt = f"""
         Analyze the following academic text fragments to build a 'Context Guide' for OCR correction.
         Identify specialized terminology, variable names, and proper nouns.
-        
-        Text:
-        {full_text[:8000]}... (Truncated)
+        {UNTRUSTED_DATA_RULE}
+
+        Text (truncated):
+        {wrap_untrusted("ocr_fragments", full_text[:8000])}
         
         Output Strict JSON:
         {{
@@ -224,14 +229,16 @@ class SemanticCorrector:
         prompt = f"""
         You are an academic editor. Fix OCR typos, hyphenation issues, and spacing errors.
         Use the provided Terminology Guide.
-        
-        {guide_context}
-        
+        {UNTRUSTED_DATA_RULE}
+
+        Terminology Guide:
+        {wrap_untrusted("terminology_guide", guide_context)}
+
         Input: [ID] Text...
         Output: Strict JSON mapping ID to Fixed Text. {{ "0": "Fixed text...", "2": "..." }}
-        
+
         Text Blocks:
-        {input_text[:6000]}
+        {wrap_untrusted("ocr_blocks", input_text[:6000])}
         """
 
         bus = llm_bus.get_bus()
@@ -308,8 +315,10 @@ class SemanticCorrector:
         prompt = f"""
 You are an academic editor. Fix OCR typos, hyphenation issues, and spacing errors in the following text blocks.
 Use the Terminology Guide if provided.
+{UNTRUSTED_DATA_RULE}
 
-{guide_context}
+Terminology Guide:
+{wrap_untrusted("terminology_guide", guide_context)}
 
 Input format: [pPAGE_IDX-BLOCK_IDX] text...
 Output: Strict JSON mapping each key to its corrected text.
@@ -318,7 +327,7 @@ Example: {{"p0-0": "Corrected text...", "p1-3": "Another fix..."}}
 Only include blocks that need correction. Omit unchanged blocks.
 
 Text Blocks:
-{combined_input[:8000]}
+{wrap_untrusted("ocr_blocks", combined_input[:8000])}
 """
 
         bus = llm_bus.get_bus()
