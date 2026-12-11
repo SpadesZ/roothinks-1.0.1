@@ -32,7 +32,16 @@
 ```
 python -m pytest tests test/unit -q -p no:cacheprovider --tb=short
 ```
-沒有 torch 時，需要 torch 的測試會跳過（約 51 個）。
+會跳過 51 個（Round 2 更正，F7：不是因為 torch）。來源：NLTK 詞性／VerbNet（34）與 WordNet（13）語料沒裝、Windows 專用路徑（2）、
+沒有正式資料庫（1）、shallow clone（1）。完整依賴的 CI 也還會跳過約 47 個，除非先下載 NLTK 語料。
+建議的環境變數（CI 也是這樣設）：
+```
+PYTHONPATH=$PWD PYTHON_DOTENV_DISABLED=1 SOCKETIO_ASYNC_MODE=threading HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 EASYOCR_DOWNLOAD_ENABLED=0
+```
+Round 2 的回歸測試都在 `test/unit/`（CI 的 unit job 整個目錄都跑）。PTSC 模擬：
+```
+python scripts/ptsc_t1_run.py --out /tmp/ptsc_t1 --repeats 5 --budget-tokens 6000 --ledger-db /tmp/ptsc_t1/ledger.db
+```
 
 **Dev Triangle MCP**（Python 3.12+，`requirements-dev.txt`）：
 ```
@@ -63,8 +72,13 @@ python ebm-rag/tools/run_track1_eval.py --help
 
 **Roothinks**
 - `API_QUERY_TOKEN_ALLOWED`：預設 0。
-- 正式環境必須設 `SECRET_KEY` 和 `FERNET_KEY`。
+- `SECRET_KEY` 和 `FERNET_KEY`：**所有模式**都必須設真的值（Round 2 起開發模式也是；範本值會被拒絕）。
 - `OPENROUTER_MAX_RETRIES`：預設 2。
+- Round 2 新增或改變：
+  - `docker-compose.yml` 裡 `FLASK_ENV=production`、`FLASK_DEBUG=0`、`AUTH_MODE=session` 是寫死的，`.env` 改不掉。
+  - `DEV_AUTH_MODE`：只在 `docker-compose.dev.yml` 用，預設 `session`。
+  - `FLASK_HOST`：`python main.py` 綁的位址，預設 127.0.0.1。
+  - PTSC CLI：`--ledger-db`、`--provider llm`、`--task-id`、`--model-label`、`--confirm-real-provider`。
 
 **DTM**
 - `ANTIGRAVITY_AGY_SKIP_PERMISSIONS`
@@ -97,21 +111,47 @@ python ebm-rag/tools/run_track1_eval.py --help
 - ASR 的 norm_v1 要保持一個位元組都不變，舊分數才能比較。新規則只能加在 norm_v2。
 - ASR 的 gunicorn 只能開 1 個 worker，因為模型和工作狀態在記憶體裡。
 - Roothinks AGENTS.md 規則：不能提交 `.env`、`data/`、執行時資料庫、論文、log、模型檔、`.codegraph/`。
+- **Roothinks 正式站 VM 搬遷（Round 2，R2-4）**。VM 原本用 `docker compose up`，會自動載入一份本機修改過的
+  `docker-compose.override.yml`（正式站的 CORS 等設定）。更新到這個分支之前：
+  1. 備份 VM 上的 `docker-compose.override.yml` 與 `.env`。
+  2. 把 override 檔裡正式站需要的值（例如 `CORS_ALLOWED_ORIGINS`、對外埠）搬進 `.env`，或改用
+     `docker-compose.prod.yml`／`docker-compose.gcp.yml`（`-f` 明確指定）。不要搬 `FLASK_ENV=development`、
+     `AUTH_MODE=none`、`API_AUTH_ENABLED=0` 這類開發設定。
+  3. 確認 `.env` 有真的 `SECRET_KEY` 與 `FERNET_KEY`（`FERNET_KEY` 必須是原本加密資料用的那一把，否則已存的
+     provider API key 解不開）。
+  4. 刪掉（或改名移出根目錄）`docker-compose.override.yml`，再跑 `python deploy_preflight.py`：
+     override 檔還在就會失敗。
+  5. `docker compose config` 檢查：`FLASK_ENV=production`、`AUTH_MODE=session`、ports 綁 127.0.0.1；
+     對外連線由前面的反向代理處理。然後 `docker compose up -d --build`。
+  6. 回滾：還原備份的 override 檔並切回舊版本。
+- Roothinks Study 取消登錄表在每個 process 內：開多個 gunicorn worker 時取消可能無效（預設 1 個 worker）。
+- Roothinks 新的 LLM 呼叫點要登記在 `test/unit/test_untrusted_prompt_inventory.py` 的 `PROMPT_SITES`，
+  新的 provider adapter 要在 `test_provider_503_ledger.py` 加 503 測試，新的部署入口要登記在
+  `test_deploy_entries_safe.py`，否則測試會失敗。
 - 所有實驗數字都來自假 provider 或合成資料。
 
 ## 6. 下一步建議（等擁有者 audit 之後）
 
-1. 擁有者先決定 `REPORT.md` 第 5 節的 12 件事，尤其是 Rootmedicals 綠燈規則和 Roothinks 的 docker-compose.override.yml。
+1. 擁有者先決定 `REPORT.md` 第 5 節的 12 件事，尤其是 Rootmedicals 綠燈規則。（Roothinks 的 docker-compose.override.yml
+   已在 Round 2 改名並讓 `docker compose up` 安全；剩下的是正式站 VM 搬遷，見 §5。）
 2. 合併前，在真機上跑一次：
    - ASR Docker / GPU；
    - Rootmedicals VM 的 TLS 反向代理和 thin client 新網址；
-   - Roothinks 完整依賴（含 torch）。
-3. **Roothinks**：用真的 provider 跑 EXP-PTSC-T1-001 的 E 組和 A 組，先補齊 prereg 少的兩個指標。
-4. **Rootmedicals**：
+   - Roothinks 完整依賴（含 torch；並下載 NLTK 語料，否則仍會跳過約 47 個測試）。
+3. **Roothinks**：用真的 provider 跑 EXP-PTSC-T1-001 的 E 組和 A 組。
+   - Round 2 前這一步缺前置工作（審查 F6：沒有真實 provider、沒有接帳本）。Round 2 已補上 `ptsc_bridge.DispatcherProvider`、
+     帳本與 prereg-v0.2 的兩個指標，但**還沒有**用真實模型跑過。
+   - 還要先做：Owner Gate、在 `/llm` 把模型綁到 task id（例如 `ptsc_t1`）、確認費率表、真實任務集與人工標註
+     （含 `incorrect_hypotheses`）、樣本數規則，prereg 再升版。
+   - 指令：`python scripts/ptsc_t1_run.py --out /tmp/ptsc_real --provider llm --task-id ptsc_t1 --confirm-real-provider --groups E,A --repeats 1`。
+     成本用 `llm_usage.summarize_run(run_id)` 查（run_id 會印在輸出裡）。
+4. **Roothinks**：升級 pip-audit 報出的 dnspython、filelock、pyasn1（REPORT 第 5 節）；把 `google-generativeai` 換成
+   `google-genai`（F9）；比較矩陣加可見的停止按鈕。
+5. **Rootmedicals**：
    - 修 `state_db.save_retrieval_log` 存原始病歷摘要的問題；
    - 讓 `evidence_backed` 在正式環境能變 true；
    - 把 adjudication、SOAP 解析、查詢擴寫的 LLM 呼叫算進稽核。
-5. **DTM**：如果要做 Track 1 的 Delayed 組，在 job 層加延遲交付。
-6. **ASR**：做真正的「一句話多語言」：
+6. **DTM**：如果要做 Track 1 的 Delayed 組，在 job 層加延遲交付。
+7. **ASR**：做真正的「一句話多語言」：
    - 在登錄表加第三種語言；
    - 用 norm_v2 和盲測 CLI 建基準。

@@ -17,7 +17,7 @@
 
 | 系統 | Repo | 起點 | 提交數 | 測試（前 → 後） | GitHub CI（最新） |
 |---|---|---|---|---|---|
-| Roothinks | SpadesZ/roothinks-1.0.1 | codex/integration-hotfix-r7-20261102 @ a0f0c32 | 9 + 文件 | 沒有 CI → 1969 passed, 51 skipped | 見 PHASE_RESULTS / 第 6 節 |
+| Roothinks | SpadesZ/roothinks-1.0.1 | codex/integration-hotfix-r7-20261102 @ a0f0c32 | 9 + 文件；Round 2 再 9 + 文件 | 沒有 CI → 1969 passed, 51 skipped（b0e68bc）→ Round 2：2113 passed, 51 skipped（本機，2026-12-11） | Round 2 只在本機提交、沒有推送，沒有 CI 紀錄；Round 1 的 run ID 未經獨立驗證（見第 6 節） |
 | Dev Triangle MCP | SpadesZ/dev-triangle-mcp | main @ 10368d6 | 16 + 文件 | 162 → 280 passed，2 個 smoke 都通過 | 見第 6 節（Actions 剛開） |
 | ASR (LAVASR) | LAVA-Cowork/LAVASR | main @ ee94334 | 11 + 文件 | main 上有 1 個舊測試本來就失敗 → 160 passed，0 失敗 | 見第 6 節 |
 | Rootmedicals | LAVA-Cowork/rootmedicals | main @ aa28f18 | 16 + 文件 | 沒有 CI → 305 passed（4 組） | 見第 6 節 |
@@ -45,7 +45,9 @@
   - 修掉「登入後跳轉到任意網站」的漏洞。
   - LaTeX OCR 不再用 shell 執行指令。
   - docx 壓縮檔有大小上限，防壓縮炸彈。
-  - 正式環境用預設的 SECRET_KEY 會拒絕啟動。
+  - 用範本（預設）的 SECRET_KEY 會拒絕啟動。**Round 2 更正**：Round 1 這條只在「非開發模式」成立；
+    `FLASK_ENV=development`／`FLASK_DEBUG=1` 會跳過，而 `docker compose up` 自動載入的 override 檔正是開發模式（F2）。
+    Round 2（R2-4）起所有模式都檢查，見下方「Roothinks Round 2」。
   - 新增 GitHub Actions CI。
 - **DTM**
   - 「跳過權限確認」改成要明確打開才有。
@@ -68,14 +70,30 @@
 
 ### Phase 1：Roothinks（NOUS PTSC Track 1 的實驗地基）
 
-- **LLM 用量帳本**：每一次呼叫 provider 都記下來，包含：
-  - 失敗的、被取消的、重試的呼叫；
-  - 延遲；
-  - 實驗編號和組別。
+> **Round 2 更正（2026-12-11，獨立審查後）**：下面四條是 Round 1 的原始說法，獨立審查發現其中幾條說過頭
+> （審查 §7 第 1–5 點）。每條後面標了 Round 1 實際狀況與 Round 2 的修正；細節見「Roothinks Round 2」。
+> Round 1「R1-1～R1-7 全部達成」不成立：R1-3 未達成（F1），R1-1、R1-4 只部分達成，G4（CI 綠燈）未經驗證。
+
+- **LLM 用量帳本**：每一次 provider attempt 記一筆，包含失敗、取消、重試、延遲、實驗編號和組別。
   這是「取消一次省多少錢」能算得準的前提。
-- **只留一層重試**：之前 SDK、provider、dispatcher 三層重試會疊起來，現在只剩一層。
-- **取消訊號一路傳下去**：Study 的 tutor 和比較功能也能中途停。
-- **外部文字包成「不可信資料」區塊**：文獻、上傳檔、網頁內容放進 prompt 前都會包起來，防 prompt injection。
+  - Round 1 實際：dispatcher 路徑成立，但 Gemini SDK 內建重試、逾時後殘留的執行緒、`/llm` 連線測試、
+    OpenRouter `generate_content` 都沒記（F1、F8）。
+  - Round 2：關掉 SDK 內建重試（R2-1）；連線測試與 `generate_content` 改為落帳（R2-2）；每條 provider 路徑都有
+    「503 時實際送出次數 == 帳本列數」的測試。
+- **只留一層重試**：
+  - Round 1 實際：dispatcher × adapter 與 OpenAI SDK 層已修，但 Gemini SDK 預設 Retry（deadline 600 秒）還在，
+    一次 503 實測變成 13–17 次送出（F1）；翻譯器失敗時換三個 task_id 再打，加上被放棄的執行緒（F4）。
+  - Round 2：Gemini 傳 `request_options={"retry": None, "timeout": ...}`（R2-1）；翻譯器一個請求只走一條 provider 鏈，
+    逾時會取消進行中的請求（R2-2）。重試現在只在 adapter 一層。
+- **取消訊號一路傳下去**：
+  - Round 1 實際：bus／dispatcher 會傳，但 Study 的呼叫端從來沒有給 cancel_event，所以 Study 停不下來（F5）。
+  - Round 2（R2-5）：新增 `POST /api/study/cancel`；tutor（自由提問、選段解釋）與比較矩陣都把取消一路傳到 provider 呼叫；
+    矩陣總逾時也會取消背景請求。聊天畫面有「停止」按鈕；矩陣目前只在離開頁面時取消，還沒有可見的停止按鈕。
+- **外部文字包成「不可信資料」區塊**：
+  - Round 1 實際：Study 與 Manuscript 有包；文獻搜尋結果、翻譯器、task_4cv、Flow B reflow 沒包；
+    中和只認 ASCII 形式的分隔字串（F3、F10）。
+  - Round 2（R2-3）：上述全部包起來；圖片 prompt 帶 IMAGE_DATA_RULE；中和改用「骨架」比對，擋全形、零寬、
+    西里爾字母等同形字；新增清單測試，任何新的 prompt 建構點沒登記就失敗。
 - **新增 `app/orchestration/` Track 1 控制層**：
   - checkpoint 和 state_version；
   - 過期訊號丟掉；
@@ -86,6 +104,36 @@
   - 有 K1–K6 停止條件；
   - 有預先登記的實驗計畫和 CLI。
   - **目前只用假 provider 模擬，數字不代表真實效果。**
+  - Round 2 更正：Round 1 的框架沒有接 R1-1 帳本、也沒有真實 provider（F6）；prereg 少兩個指標。Round 2（R2-6）補上，
+    見下方。到目前為止**沒有**跑過任何真實 provider 的 run。
+
+### Roothinks Round 2（獨立審查後的修正，2026-12-11）
+
+審查報告列了 F1–F12（F1、F2 為 High；F3–F6 為 Medium；F7–F12 為 Low）。Round 2 的驗收條件是 G6–G11、R2-1～R2-7。
+每個修正都有回歸測試，並先證明在 Round 1 最終版 `b0e68bc` 上會因為錯誤行為而失敗（失敗訊息寫在各 commit 訊息裡）。
+另外更正 PHASE_RESULTS 的 Roothinks Phase 0「自審通過」：R0-2 明確包含「正式環境 debug 模式」，Round 1 把
+override／開發模式問題列成「待使用者決定」，應該記為**未達成**，不是通過（審查 §7 第 8 點）。依規定 PHASE_RESULTS 不改，更正寫在這裡。
+
+| 發現 | 嚴重度 | Round 2 狀態 | 做了什麼 | 回歸測試 |
+|---|---|---|---|---|
+| F1 Gemini SDK 內建重試沒關、沒記帳 | High | 已修（R2-1） | `llm_google.py` 傳 `request_options={"retry": None, "timeout": ...}` | `test/unit/test_provider_503_ledger.py`（每條 provider 路徑的 503 測試） |
+| F2 開發模式跳過正式環境保護；`docker compose up` 自動進開發模式 | High | 已修（R2-4、G8） | 所有模式都要真的 SECRET_KEY／FERNET_KEY，拒絕範本值；開發模式預設 `AUTH_MODE=session`；override 檔改名為 `docker-compose.dev.yml`；`docker-compose.yml` 單獨就是正式設定（production、session 登入寫死、.env 改不掉）；`main.py` 預設綁 127.0.0.1；preflight 擋自動載入的 override 檔 | `test_dev_mode_protections.py`、`test_deploy_entries_safe.py`（掃全部部署入口，含真的 `docker compose config`） |
+| F3 文獻搜尋、翻譯器、task_4cv、Flow B 沒包成不可信資料 | Medium | 已修（R2-3） | 見上 | `test_untrusted_prompt_inventory.py` |
+| F4 翻譯器重試疊加、放棄的執行緒繼續打 | Medium | 已修（R2-2） | 一個請求一條 provider 鏈；逾時取消；失敗不逐塊再打雲端 | `test_translator_single_request_chain.py` |
+| F5 Study 停不下來 | Medium | 已修（R2-5），有一項限制 | 見上；矩陣還沒有可見的停止按鈕（第 5 節） | `test_study_cancel_e2e.py`（真的 OpenAI adapter＋假的 httpx transport） |
+| F6 PTSC 框架沒接帳本、沒有真實 provider | Medium | 已修（R2-6），有一項限制 | 每次呼叫在 `llm_usage.experiment_context(run_id, trial_id, group)` 內進行並落帳；`app/llm_service/ptsc_bridge.py`（UsageLedger、DispatcherProvider）；CLI `--provider llm --confirm-real-provider`（不在 CI 跑）；prereg-v0.2 加入 Incorrect-Hypothesis Contamination 與 Specialization Retention。E 組「等資源」仍是等呼叫次數（第 5 節） | `test_ptsc_ledger_and_deferral.py` |
+| F7 跳過原因寫錯 | Low | 已修（文件） | 第 7 節、HANDOFF §3 更正 | — |
+| F8 `/llm` 連線測試沒記帳 | Low | 已修（R2-2） | 連線測試經 bus、在 `ledger_direct_call` 內進行 | `test_llm_direct_calls_ledger.py` |
+| F9 `google-generativeai==0.8.6` 已停止支援 | Low | 延後（第 5 節） | 只記錄，沒有換 SDK | — |
+| F10 中和只認 ASCII | Low | 已修（R2-3） | 骨架比對＋同形字表 | `test_untrusted_prompt_inventory.py` |
+| F11 CSRF 失敗導向 `request.referrer` | Low | 已修（R2-7） | 只接受同主機的 Referer，路徑再過 `safe_next_url` | `test_csrf_redirect.py` |
+| F12 超額訊號被丟掉 | Low | 已修 | 因上限／冷卻被擋的訊號改為延後（`signal_deferred`），狀態前進後交還呼叫端（`signal_carried`、`take_carried()`），harness 重新檢查後重送 | `test_ptsc_ledger_and_deferral.py`、`test_orchestration_track1.py` |
+| G10 CI | — | 已做 | unit job 本來就收 `tests` 與 `test/unit` 整個目錄；新增 `dependency-audit` job（pip-audit，只報告） | `test_ci_workflow.py` |
+
+有兩個舊測試鎖住了審查點名的錯誤行為，Round 2 改了它們並在 commit 說明原因：
+`test_input_safety.py` 的範本 SECRET_KEY 測試（原本斷言開發模式可豁免，F2），以及
+`test_orchestration_track1.py` 的上限／冷卻測試（原本斷言 `signal_dropped`，F12）。
+沒有刪除、跳過或放寬其他測試。
 
 ### Phase 2：Dev Triangle MCP
 
@@ -143,9 +191,17 @@
    - 要設的金鑰：`LAVASR_API_TOKEN`、`EBM_RAG_API_KEY`、`LLMXX_SERVER_API_KEY`、`LLMEBM_API_KEY`，Rootmedicals 的金鑰最少 24 字元。
    - 開發時可以用 `LAVASR_AUTH_DISABLED=1`，或 `ROOTMEDICALS_AUTH_DEV_BYPASS=1` 加上 `ROOTMEDICALS_ENV=dev`。
 2. **Rootmedicals VM 只綁 127.0.0.1。** 醫師端 thin client（`default_config.vm.json` 現在連 http 公網 IP:8000）要改成連 https 反向代理的網址。
-3. **Roothinks**：
+3. **Roothinks**（Round 2 更新）：
    - 網址帶 token 預設不能用了；要用的話設 `API_QUERY_TOKEN_ALLOWED=1`。
-   - 正式環境沒設真的 SECRET_KEY / FERNET_KEY 會拒絕啟動。
+   - **所有模式**（含開發模式）沒設 SECRET_KEY／FERNET_KEY、或用範本值，都會拒絕啟動。Round 1 寫「正式環境」，
+     實際上開發模式會跳過（F2）；Round 2 起沒有例外。只有 pytest 的 `test_config={"TESTING": True}` 會拿到隨機金鑰。
+   - 開發模式預設 `AUTH_MODE=session`（要登入），不再是免登入。
+   - `docker-compose.override.yml` 已改名為 `docker-compose.dev.yml`，要用 `-f` 明確指定。單純的 `docker compose up`
+     現在是正式設定：production、session 登入、只綁 127.0.0.1，`.env` 改不掉這三項；`.env` 沒有 SECRET_KEY／FERNET_KEY 時
+     compose 直接報錯。`deploy_preflight.py` 看到根目錄有 `docker-compose.override.yml` 會失敗。
+   - **正式站 VM 要搬遷**：VM 上有一份本機修改過的 `docker-compose.override.yml`（正式站專用的 CORS 等設定）。
+     更新前要把裡面的設定搬進 `.env` 或 `docker-compose.prod.yml`，再刪掉 override 檔。步驟見 `HANDOFF.md` §5。
+   - `main.py` 直接執行時預設綁 127.0.0.1（`FLASK_HOST` 可改）。
 4. **ASR**：
    - 正式環境請用 gunicorn（`wsgi.py` + `gunicorn.conf.py`）。
    - 新增套件 `gunicorn==23.0.0`。
@@ -156,9 +212,30 @@
 ## 5. 需要你決定的事
 
 **Roothinks**
-1. `docker-compose.override.yml` 會讓單純的 `docker compose up` 進入 dev 模式並關掉驗證。如果公開 VM 是這樣啟動的，就等於沒有驗證。這次沒動它，要你決定。
+1. （Round 2 已處理）`docker-compose.override.yml` 讓 `docker compose up` 進入 dev 模式並關掉驗證。Round 1 沒動它；
+   依審查 F2（High）與 R2-4，Round 2 已改名為 `docker-compose.dev.yml` 並讓單純的 `up` 是安全的正式設定。
+   你要決定的是正式站 VM 什麼時候照 `HANDOFF.md` §5 搬遷。
 2. 取消如果發生在 provider 已回傳之後，仍記為「取消」，token 照記。
-3. prereg 的 K4 門檻 0.05 是我暫定的。prereg 還少兩個指標（Incorrect-Hypothesis Contamination、Specialization Retention）。
+3. prereg 的 K4 門檻 0.05 是我暫定的。（Round 2：兩個缺的指標已補進 prereg-v0.2；樣本數／檢定力規則仍沒有。）
+
+**Roothinks Round 2 延後的項目（只有 Low 或 Medium 修正裡的剩餘限制；附理由）**
+- F9（Low）：`google-generativeai==0.8.6` 已停止支援，import 時印 FutureWarning。換成 `google-genai` 要改 adapter、
+  重做串流／grounding／取消路徑並重新驗證，超出這輪範圍。風險：之後不會再有安全修補。
+- F5 的剩餘限制：比較矩陣沒有可見的「停止」按鈕（離開頁面時會取消；API 已支援）。取消登錄表在每個 process 內，
+  Dockerfile 預設 1 個 gunicorn worker；開多個 worker 時，取消請求可能送到另一個 worker 而無效。
+  測試在 threading 模式下跑，eventlet worker 沒有實測。
+- F6 的剩餘限制：E 組的「等資源」仍是「等呼叫次數」，不是等 token（模擬中 E 平均 4370 token、B+ 3473）。
+  等預算比較靠每 trial 同一個 `--budget-tokens` 上限；prereg 寫明 `tokens_mean` 必須和品質一起報告。
+  fixture-v1 沒有獨立的錯誤假說標註，所以 Incorrect-Hypothesis Contamination 的 `final_rate` 與偽反例採納率重疊，
+  需要 fixture-v2。
+- pip-audit（G10 新增的報告，不屬於審查發現）：本機對 `requirements-py312.lock` 跑出 3 個間接相依有已知弱點：
+  dnspython 2.9.0（修在 2.9.2）、filelock 4.2.1（修在 4.3.0）、pyasn1 0.6.4（修在 0.6.5），共 35 筆 advisory；
+  torch／torchvision 是 URL 需求，pip-audit 跳過。這輪沒有升級：要重新產生 hash-pinned lock 並重建映像，而這台機器
+  拿不到 torch，無法驗證整個映像。建議下一輪處理。
+
+**Roothinks Round 2 不在範圍內（G11）**
+真實 provider 的實驗 run、真實多語音訊金標集、臨床或專家評估、GPU 量測、負載與長時間測試、備份與還原演練、
+完整的使用者帳號／SSO／RBAC。這輪只做了框架與程序：PTSC 真實 provider 模式與帳本（沒有實際跑）、prereg 程序。
 
 **DTM**
 4. 一次性確認碼存在使用者家目錄的檔案裡，同一個 OS 使用者下、能跑 shell 的 agent 讀得到。真正強的保護要靠 MCP elicitation。
@@ -186,9 +263,19 @@
 
 最終結果見 `PHASE_RESULTS.md` 最後一節「最終累積重審」。
 
+**Roothinks 補充（Round 2）**：PHASE_RESULTS 裡 Roothinks 的 CI run ID（48743418262、48750191748）「success」沒有經過
+獨立驗證：審查時拿不到 GitHub API。Round 2 的 commit 只在本機分支，沒有推送，所以也沒有 CI 紀錄；
+Round 2 的測試數字是本機跑的（第 1 節）。
 ## 7. 沒做到或沒驗證的
 
-- **Roothinks**：這台機器下載不到 torch（pytorch 下載站被擋），所以有 51 個需要 torch 的測試跳過。GitHub CI 有裝完整依賴。
+- **Roothinks**：
+  - 跳過的 51 個測試（Round 1 寫成「需要 torch」，這是錯的，F7）：沒有一個需要 torch。來源是
+    NLTK 詞性／VerbNet（34）與 WordNet（13）語料沒裝、只在 Windows 才有的路徑（2）、沒有正式資料庫（1）、shallow clone（1）。
+    在 `b0e68bc` 上也是同樣 51 個。CI 裝了完整依賴也還會跳過大約 47 個，除非另外下載 NLTK 語料。
+  - 這台機器下載不到 torch（pytorch 下載站被擋），venv 用的是 lock 減掉 torch；torch 相關程式碼沒有在這裡實跑。
+  - F9：`google-generativeai==0.8.6` 已停止支援（end-of-support），import 時印 FutureWarning（`llm_google.py`）。
+    對「商用等級」來說這是風險；換 SDK 延後（第 5 節）。
+  - PTSC：真實 provider 模式已寫好並用假的 dispatch 測過，**沒有**用真實模型跑過。
 - **ASR**：Docker 映像、GPU、GKE 部署都沒有在真機上建或跑過；只跑了單元測試。
 - **Rootmedicals 舊問題**（不是這次造成的）：
   - `state_db.save_retrieval_log` 仍存原始病歷摘要；`/retrieval/{id}` 會回傳它（在金鑰後面）。
@@ -206,3 +293,6 @@
   2. Rootmedicals 的 `739d1a4` 和 `38be139`（稽核不含病歷）；
   3. DTM 的 `d6d3b31`（人工確認）；
   4. Roothinks 的 `574f80a` 和 `4cc6365`（用量帳本）。
+  5. Roothinks Round 2（比較 `b0e68bc` 與分支最新；commit 訊息裡有先紅後綠的失敗訊息）：
+     `f78809f` R2-1 Gemini 重試、`c0d09ee` 與 `41a275a` R2-2、`5646d8a` R2-3、`b613055` R2-4（部署）、
+     `cd01162` F11、`e39f0ed` R2-5（Study 取消）、`a4c2e7a` R2-6／F12（PTSC）、`9da7af3` G10（CI pip-audit）。

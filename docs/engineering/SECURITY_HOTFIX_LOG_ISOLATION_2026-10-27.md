@@ -48,6 +48,10 @@
 | `docker-compose.prod.yml`／`env.prod.template` | `FLASK_ENV=production` → 預設 `AUTH_MODE=session`；`API_AUTH_ENABLED=1` | session admin；或 `TOKEN_ACL_MAP_JSON` 中明確 `system_role: admin` 的 token |
 | `docker-compose.override.yml`（開發） | 都關 | 不變 |
 
+> 2026-12-11 更正（commercial-grade Round 2，R2-4）：上表是 2026-10-27 的歷史紀錄。開發覆蓋檔已改名為
+> `docker-compose.dev.yml`，必須用 `-f` 明確指定，不再被 `docker compose up` 自動載入；開發模式也改為
+> `AUTH_MODE=session`、必須有 `SECRET_KEY`／`FERNET_KEY`、只綁 127.0.0.1。見 `docs/commercial-grade/REPORT.md`。
+
 - **部署前要確認**：至少一個維運帳號的 `system_role` 是 `admin`，否則沒有人能用這個除錯端點。這不影響產品功能，因為前端沒有呼叫它。
 - **回滾**：沒有資料庫遷移、沒有新設定項、沒有新相依。回滾就是 revert 這個 commit。
 - **與隔離開發堆疊的關係**：R3／R4 分支已經有同名的 `require_system_admin`（在 `security.py` 另一個位置）。日後合併時保留一份即可，行為相同。
