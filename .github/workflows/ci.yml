@@ -6,6 +6,10 @@
 # - dependency-audit (Round 2 G10): pip-audit against the hash-pinned runtime lock. Report only: it never
 #   fails the build; the JSON report is uploaded as an artifact and the findings are printed to the log.
 #   torch/torchvision are URL requirements in the lock and pip-audit skips them (it says so in the report).
+# - frontend-js (Round 3 F2): every Node test in test/js (vm sandboxes around the real static/js files; no npm deps).
+# - e2e (Round 3 F1/F2/F5/F6): Selenium + headless Chrome against test/e2e/e2e_server.py (real app, fake LLM,
+#   throwaway data). ROOTHINKS_REQUIRE_E2E=1 makes a missing browser, selenium or axe-core a failure, not a skip.
+#   axe-core comes from the npm registry into $RUNNER_TEMP; it is never committed.
 # Not run here: test/integration_e2e and test/integration_smoke (browser fixtures, baked NLLB/EasyOCR
 # models from the Docker image). Run them with validation/python312/regression.py against a built image.
 # Skips: about 47 of the unit skips come from NLTK/WordNet corpora not being installed (plus Windows-only
@@ -71,6 +75,64 @@ jobs:
           python -m pip check
       - name: Unit tests (tests/ + test/unit)
         run: python -m pytest tests test/unit -q -p no:cacheprovider --tb=short
+
+  frontend-js:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: JS unit tests (test/js)
+        run: |
+          set -e
+          for f in test/js/*.cjs test/js/*.js; do
+            echo "== $f"
+            node "$f"
+          done
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+      PYTHON_DOTENV_DISABLED: "1"
+      SOCKETIO_ASYNC_MODE: threading
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      EASYOCR_DOWNLOAD_ENABLED: "0"
+      OMP_NUM_THREADS: "2"
+      ROOTHINKS_REQUIRE_E2E: "1"
+      ROOTHINKS_E2E_BROWSER: chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-py312.lock
+            requirements-test.lock
+            requirements-e2e.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: System packages (same as Dockerfile runtime)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 poppler-utils fonts-noto-cjk
+      - name: Install runtime + test + e2e dependencies (hash-pinned)
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-py312.lock
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-test.lock
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-e2e.lock
+      - name: axe-core into a temp dir (not committed)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/axe" --no-save --no-package-lock axe-core@4.14.1
+          echo "ROOTHINKS_AXE_JS=$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
+      - name: Browser e2e (Chrome, required)
+        run: python -m pytest test/e2e -q -p no:cacheprovider --tb=short
 
   dependency-audit:
     runs-on: ubuntu-latest

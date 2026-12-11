@@ -39,6 +39,8 @@ DEPLOY_ENTRIES = {
     "test/integration_e2e/study_coresearch_fixture.py": "python_entry",
     "test/integration_e2e/hotfix_token_fixture.py": "python_entry",
     "test/integration_e2e/sai_browser_fixture.py": "python_entry",
+    # Round 3 瀏覽器 e2e 用的合成伺服器（臨時資料夾、隨機金鑰、假 LLM，只綁 127.0.0.1）。
+    "test/e2e/e2e_server.py": "python_entry",
 }
 
 # `docker compose up` 不帶 -f 時會自動疊上這些檔案。

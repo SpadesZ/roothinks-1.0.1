@@ -5,7 +5,8 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_interact.js
-/* 路徑(./app/static/js/paq_interact.js) #版本 v3.9 #更版時間 20261211 */
+/* 路徑(./app/static/js/paq_interact.js) #版本 v4.0 #更版時間 20261211 */
+/* v4.0（Round 3）：打字或增刪標籤不再默默鎖住「AI 全新生成」；全新生成一律先預覽、採用後可復原。 */
 /**
  * ==================================================================================
  * Roothinks-PAQ Panel Interaction Controller 從paq_interact.js v3.4拆分(1045行→3檔案)
@@ -55,15 +56,12 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    // 監聽 Label 輸入框，只要使用者打字，立刻鎖定 AI Auto-Gen 按鈕防呆
+    // 使用者打字只標記「有未儲存修改」。Round 3 起「AI 全新生成」一律先預覽、按採用才取代（可復原），
+    // 不再偷偷把按鈕鎖起來（舊版鎖了又沒說原因，使用者以為壞掉）。
     ['x', 'y', 'z'].forEach(axis => {
         const input = document.getElementById(`label-${axis}`);
         if (input) {
-            input.addEventListener('input', () => {
-                const btnFresh = document.getElementById('btn-tax-fresh');
-                if (btnFresh) btnFresh.disabled = true;
-                setDirty(true);
-            });
+            input.addEventListener('input', () => setDirty(true));
         }
     });
 });
@@ -132,9 +130,6 @@ async function createTag(axis) {
         
         renderTaxonomyUI();
         setDirty(true); 
-        
-        const btnFresh = document.getElementById('btn-tax-fresh');
-        if (btnFresh) btnFresh.disabled = true; // 防呆鎖定
     }
 }
 
@@ -149,9 +144,6 @@ async function removeTag(axis, idx) {
             localTaxonomy.axis_tags[axis].splice(idx, 1);
             renderTaxonomyUI();
             setDirty(true); 
-            
-            const btnFresh = document.getElementById('btn-tax-fresh');
-            if (btnFresh) btnFresh.disabled = true; // 防呆鎖定
         }
     }
 }

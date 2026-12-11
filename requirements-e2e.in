@@ -1,0 +1,4 @@
+# 瀏覽器 e2e（test/e2e）專用：只裝在 CI 的 e2e job 與開發機，不進 runtime image。
+# 重新產生：uv pip compile requirements-e2e.in --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes --no-annotate -o requirements-e2e.lock
+-c requirements-py312.lock
+selenium==4.55.0
