@@ -1,5 +1,5 @@
 # 檔案路徑: app/llm_service/adapter/llm_google.py
-# 版本: v0.5；更新時間: 2026-12-11 +08:00
+# 版本: v0.6；更新時間: 2026-12-11 +08:00
 # 模組定位: Google Gemini provider adapter，含 quota gate、JSON mode、多模態與 Search grounding。
 # 主要責任: 建立 Gemini content、載入／關閉圖片、限制配額、解析安全阻擋與 usage。
 # 上下游: LlmBus 傳入 prompt/filepaths/cancel_event；成功 usage 交 dispatcher 記帳。
@@ -18,6 +18,9 @@
 #   - 每一次實際送出的 request 都經 llm_usage.report_attempt_* 回報（含失敗、逾時、取消、
 #     JSON mode 退回前那一次），REPORTS_ATTEMPTS=True 告訴 bus 不必代報。
 #   - grounding 的暫時性重試額度跨 tools 寫法共用；換寫法（400 shape rejection）不是重試。
+# SDK 內建重試（v0.6，R2-1）: SDK 主路徑一律傳 request_options={"retry": None, "timeout": 時限}，
+#   關掉 google-ai-generativelanguage 預設的 Retry(ServiceUnavailable, deadline=600s)；REST 路徑用
+#   httpx（無內建重試）。回歸測試: test/unit/test_provider_503_ledger.py（503 時送出次數 = 帳本筆數）。
 # 驗證: python -m pytest test/unit/test_llm_cancellation.py test/unit/test_llm_usage_and_pricing.py
 #       test/unit/test_llm_grounding_contract.py test/unit/test_llm_attempt_ledger.py -q
 import google.generativeai as genai
@@ -407,12 +410,20 @@ return {1, 0}
                 _post, cancel_event, timeout_sec=self.timeout_sec
             )
 
-        # google-generativeai SDK 沒有穩定 timeout 參數，使用工作執行緒做硬性時限保護
+        # R2-1（F1）：SDK 的 generate_content 預設包著 gapic Retry(predicate=ServiceUnavailable,
+        # deadline=600s)。不關掉的話，一次 503 會在 SDK 裡面重試十幾次（帳本只看得到 adapter 這一次），
+        # 而且逾時後被丟下的工作執行緒還會繼續重試。retry=None 讓本 adapter 成為唯一重試層；
+        # timeout 讓 gRPC 呼叫本身在 adapter 時限內結束，被丟下的執行緒最多只剩這一次已記帳的請求。
+        request_options = {"retry": None, "timeout": self.timeout_sec}
+        # 工作執行緒仍保留：作為 gRPC deadline 之外的第二道硬性時限保護。
         pool = ThreadPoolExecutor(max_workers=1)
         if generation_config:
-            fut = pool.submit(model.generate_content, content_parts, generation_config=generation_config)
+            fut = pool.submit(
+                model.generate_content, content_parts,
+                generation_config=generation_config, request_options=request_options,
+            )
         else:
-            fut = pool.submit(model.generate_content, content_parts)
+            fut = pool.submit(model.generate_content, content_parts, request_options=request_options)
         try:
             return fut.result(timeout=self.timeout_sec)
         except FutureTimeoutError:
