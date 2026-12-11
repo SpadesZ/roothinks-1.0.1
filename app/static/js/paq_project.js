@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_project.js
-/* 路徑(./app/static/js/paq_project.js) #版本 v0.5 #更版時間 20260221-1730 */
+/* 路徑(./app/static/js/paq_project.js) #版本 v0.6 #更版時間 20261211 */
 /**
  * ==================================================================================
  * Roothinks-PAQ Project Manager (v0.5)從paq_interact.js v3.4 拆分 (1045 行 → 3 檔案)
@@ -458,7 +458,7 @@ function openPromoteModal() {
 async function submitPromote() {
     const finalTopic = document.getElementById('modal-final-topic').value;
     
-    if (!confirm('轉正後專案將被鎖定，確定繼續嗎？')) return;
+    // 確認由 #promoteModal 本身負責（它已寫明會固定三個軸向）；不再疊第二個確認框。
 
     try {
         const res = await fetch('/api/paq/promote', {
@@ -469,13 +469,13 @@ async function submitPromote() {
         const result = await res.json();
         
         if (result.success) {
-            alert('專案已成功轉正！');
+            RtUI.notify('專案已成功轉正！');
             window.location.reload();
         } else {
-            alert('轉正失敗: ' + result.message);
+            RtUI.notify('轉正失敗: ' + result.message);
         }
     } catch (e) {
-        alert('Error: ' + e.message);
+        RtUI.notify('Error: ' + e.message);
     }
 }
 

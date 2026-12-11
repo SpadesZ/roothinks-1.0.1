@@ -5,7 +5,10 @@
 # 上下游: Dashboard/PAQ 頁面 -> PAQ routes/core -> Project 與 data/<pid>/literature/paq_records。
 # 維護邊界: 設定與共享狀態只能在既定初始化邊界改動；錯誤不得以表面成功掩蓋資料或授權不完整。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/core_pro/paq/paq_routes.py) #版本 v2.6 #更版時間 20260226-0600
+#路徑(./app/core_pro/paq/paq_routes.py) #版本 v2.7 #更版時間 20261211
+# v2.7（Round 3 U6）：task_1paqswot 支援 input_data.preview=true —— 只回傳 AI 結果，不寫 PaqSurvey、
+#   不寫 taxonomy_v1.json。前端「全新生成」先顯示新舊對照，使用者按「採用」才經 /save_taxonomy 存檔；
+#   「捨棄」時使用者原本的修改完全沒被動過。
 from flask import Blueprint, request, jsonify, current_app
 from app import db
 from app.models import Project, PaqSurvey, MetadataIndex
@@ -260,6 +263,9 @@ def run_paq_task():
             user_edits = input_data.get('user_edits', {})
             
             success, result = task_1paqswot.execute_paq_taxonomy(context, mode=mode, user_edits=user_edits)
+            if success and input_data.get('preview') is True:
+                # 預覽：不覆蓋使用者目前的 taxonomy；採用時前端會呼叫 /save_taxonomy。
+                return jsonify({'success': True, 'data': result, 'preview': True})
             if success:
                 PaqCore._update_survey_data(project.id, taxonomy=result)
                 PaqCore._save_json(pid, 'paq', 'taxonomy_v1.json', result)
