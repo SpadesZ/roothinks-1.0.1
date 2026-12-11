@@ -27,11 +27,17 @@
 #   - 不刪除任何東西：清理由呼叫端丟棄整份 worktree 完成。
 # 相關 NOTE:
 #   NOTE-024（schema migration 只升級已初始化的 DB）。
+# 金鑰（Round 2 審查 L2）:
+#   R2-4 之後 create_app() 在任何模式都要求 SECRET_KEY／FERNET_KEY。這支在拋棄式 worktree 上跑，
+#   環境沒設時自己產生一組「只給這次執行用」的隨機金鑰（四次啟動共用同一組，值不印出、不寫檔）；
+#   環境已設就沿用。以前靠 FLASK_ENV=development 跳過金鑰檢查，R2-4 拿掉這個後門後四項全 FAIL。
+# 版本: v1.1（2026-12-11，L2：自備拋棄式金鑰）
 # 驗證:
 #   git worktree add --detach <tmp> HEAD && cd <tmp> && py -3.10 scripts/verify_fresh_bootstrap.py
-#   期望：四項全 PASS，結束碼 0。
+#   期望：四項全 PASS，結束碼 0（不需要事先 export 金鑰）。
 # ---------------------------------------------------------------------------
 import os
+import secrets
 import sqlite3
 import subprocess
 import sys
@@ -74,8 +80,24 @@ with app.app_context():
 """
 
 
+def throwaway_keys():
+    """這次執行專用的隨機 SECRET_KEY／FERNET_KEY（只放進子行程環境，不印、不寫檔）。"""
+    from cryptography.fernet import Fernet
+
+    return {
+        "SECRET_KEY": secrets.token_urlsafe(48),
+        "FERNET_KEY": Fernet.generate_key().decode("ascii"),
+    }
+
+
+_KEYS = {}
+
+
 def _run(label, snippet):
     env = dict(os.environ)
+    for name, value in _KEYS.items():
+        if not (env.get(name) or "").strip():
+            env[name] = value
     env.setdefault("FLASK_ENV", "development")
     env.setdefault("SOCKETIO_ASYNC_MODE", "threading")
     proc = subprocess.run(
@@ -114,6 +136,13 @@ def main():
     if os.path.exists(main_db):
         print(f"REFUSING: {main_db} 已存在。這支只能在乾淨的拋棄式 worktree 上跑。")
         return 2
+
+    # 四次啟動共用同一組金鑰：第 3 項「重啟後資料仍在」要用同一把 FERNET_KEY 才讀得回加密欄位。
+    _KEYS.clear()
+    _KEYS.update(throwaway_keys())
+    missing = [k for k in _KEYS if not (os.environ.get(k) or "").strip()]
+    if missing:
+        print(f"       using throwaway {', '.join(missing)} for this run only")
 
     results = []
 

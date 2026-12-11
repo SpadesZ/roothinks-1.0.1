@@ -1,4 +1,7 @@
 # Roothinks source maintenance contract
+# 金鑰（2026-12-11，Round 2 審查 L2）: 需要 SECRET_KEY 與 FERNET_KEY（R2-4 起 create_app() 在任何模式都要求，
+#   這支不讀 .env）。請 export 與要讀寫的那個環境的 app 相同的值，否則加密欄位讀不回來；缺少時
+#   create_app() 一開始就報錯，不會寫任何資料。拋棄式驗收請用 scripts/verify_fresh_bootstrap.py（自備金鑰）。
 # 檔案路徑: scripts/review_scope_legacy_report.py
 # 目的: 舊導師關係相容選項的「切換前報告」。列出若把 REVIEW_SCOPE_LEGACY_MENTORS 設為 review_scope，
 #       哪些 viewer 成員會從完整讀取改為教授審閱範圍。只讀資料庫，不寫入、不改授權、不寄信。
