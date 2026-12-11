@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: app/llm_service/untrusted.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.2（Round 2 審查 L1：同形字改為「表 + 形狀」兩層）；更新 2026-12-11
+# 建立時間: 2026-12-11 +08:00；版本: v1.3（Round 2 第二輪審查 L1：看不見的填充字元在兩層都略過）；更新 2026-12-11
 # 模組定位: prompt 組裝的「不可信資料」包裝器（Phase 1 R1-4、Round 2 R2-3）。
 # 主要責任:
 #   1. wrap_untrusted(label, text)：把檢索／外部來的文字（文獻段落、搜尋結果、上傳檔、
@@ -21,6 +21,9 @@
 #          不論 NFKD 成哪個字母或幾個字母）。也就是：</ 型開頭後面接著含非 ASCII 字元的
 #          untrusted_data 形狀，一律中和，不去判斷那些字元像不像。這一層不需要完整的 confusables 表；
 #          代價是 `</дддддддддддддд` 這種罕見字串也會被中和（只動到分隔字串那一段）。
+#      v1.3（第二輪審查 L1：U+3164／U+115F／U+FFA0 韓文填充字、U+2800 點字空白、U+200A hair space
+#          放在字中間都穿過 v1.2）：_INVISIBLE 列出「看起來是空白、但類別是 Lo/So/Zs」的填充字元與
+#          Unicode Default_Ignorable 碼位，兩層比對前都直接略過（和 Cf/Mn/Me 一樣）。
 #      沒有斜線的「開頭」分隔字串只走 (a)：用表外同形字拼出的開頭標記不保證被中和；它不能關閉區塊，
 #      風險較低（REPORT 第 7 節）。
 #   3. UNTRUSTED_DATA_RULE：放進 prompt 指示段落的一句話規則，與區塊標記互相呼應。
@@ -55,6 +58,24 @@ IMAGE_DATA_RULE = (
 )
 
 _LABEL_SAFE = re.compile(r"[^A-Za-z0-9_.-]")
+
+# 看起來是空白或完全看不見、但 Unicode 類別不是 Cf/Mn/Me 的字元（v1.3，審查 L1）。
+# 來源：Unicode DerivedCoreProperties 的 Default_Ignorable_Code_Point 裡非 Cf/Mn 的碼位，
+# 加上常見的「填充」字元與窄空白。比對時直接略過：模型與讀者都看不到它們，
+# 放在 untrusted 字中間不該讓分隔字串失效。只影響比對用的骨架／形狀，不會改動原文。
+_INVISIBLE = frozenset(
+    [chr(c) for c in (0x00A0, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180E, 0x202F, 0x205F,
+                      0x2800, 0x3164, 0xFFA0, 0x1D159, 0x1D173, 0x1D174, 0x1D175, 0x1D176,
+                      0x1D177, 0x1D178, 0x1D179, 0x1D17A)]
+    + [chr(c) for c in range(0x2000, 0x200B)]   # en quad … hair space
+    + [chr(c) for c in range(0x180B, 0x1810)]   # Mongolian free variation selectors / vowel sep.
+    + [chr(c) for c in range(0xFFF0, 0xFFF9)]   # 未指派的 specials（Default_Ignorable）
+    + [chr(c) for c in range(0xE0000, 0xE1000)]  # tags / variation selectors supplement
+)
+
+
+def _invisible(ch: str) -> bool:
+    return ch in _INVISIBLE or unicodedata.category(ch) in ("Cf", "Mn", "Me")
 
 # 骨架上的分隔字串樣式：< 可有空白、可有 /、untrusted 與 data 之間可有 _ - . 或空白。
 _SKELETON_DELIM = re.compile(r"<\s*(/?)\s*untrusted[\s_.\-]*data")
@@ -149,7 +170,7 @@ def _shape_class(ch: str) -> str:
     if ord(ch) < 128:
         return " " if ch.isspace() else ch.lower()
     cat = unicodedata.category(ch)
-    if cat in ("Cf", "Mn", "Me"):
+    if _invisible(ch):
         return ""
     mapped = _CONFUSABLE.get(ch) or _CONFUSABLE.get(ch.casefold(), "")
     if mapped in ("<", "/"):
@@ -188,8 +209,8 @@ def _skeleton(text: str):
     """回傳 (骨架字串, 每個骨架字元對應的原文 index)。"""
     chars, index = [], []
     for i, ch in enumerate(text):
-        if unicodedata.category(ch) in ("Cf", "Mn", "Me"):
-            continue  # 零寬字元、BOM、soft hyphen、組合附加符號：模型看不見或會略過
+        if _invisible(ch):
+            continue  # 零寬字元、BOM、soft hyphen、組合附加符號、填充字元：模型看不見或會略過
         mapped = _CONFUSABLE.get(ch)
         if mapped is None:
             decomposed = unicodedata.normalize("NFKD", ch)
