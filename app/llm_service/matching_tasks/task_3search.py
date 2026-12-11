@@ -8,7 +8,8 @@
 # 維護邊界: 不得記錄 API key 或完整 prompt；provider error、usage、cache 與 cancel_event 身分不可在層間遺失或靜默降級。
 #   resolve_reference() 查無資料時必須回空，不得為了「有東西可回」而放寬比對門檻。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/llm_service/matching_tasks/task_3search.py) #版本 v0.7 #更版時間 20260817-1200
+#   (v0.8, R2-3/F3) 推薦理由 prompt 的文獻清單（外部搜尋 API 回來的資料）包成 <untrusted_data>。
+#路徑(./app/llm_service/matching_tasks/task_3search.py) #版本 v0.8 #更版時間 20261211
 import difflib
 import json
 import math
@@ -27,6 +28,7 @@ from filelock import FileLock
 
 import requests
 from app.llm_service.llm_dispatcher import dispatch_task
+from app.llm_service.untrusted import UNTRUSTED_DATA_RULE, wrap_untrusted
 from app.security import build_lock_path, validate_id
 
 class ContextSearcher:
@@ -884,12 +886,14 @@ class ContextSearcher:
             }
             for p in papers[:5]
         ]
+        # R2-3/F3：清單內容來自外部搜尋 API（Crossref/OpenAlex/arXiv 的 title 等），是不可信資料。
         prompt = (
             "你是研究助理。根據以下已驗證文獻清單，"
             "以繁中寫80-120字推薦理由與檢索策略，不可新增清單外文獻。\n"
+            f"{UNTRUSTED_DATA_RULE}\n"
             f"Topic: {topic}\n"
             f"Keywords: {', '.join(keywords[:5])}\n"
-            f"Papers: {json.dumps(compact_list, ensure_ascii=False)}\n"
+            f"Papers:\n{wrap_untrusted('search_results', json.dumps(compact_list, ensure_ascii=False))}\n"
             "只輸出純文字。"
         )
         result = dispatch_task(self.TASK_ID, prompt)
