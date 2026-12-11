@@ -1,6 +1,6 @@
 // Roothinks source maintenance contract
 // 檔案路徑: app/static/js/rt_ui.js
-// 建立時間: 2026-12-11 +08:00；版本: v1.0（Round 3 U4/U5/U6）
+// 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 U4/U5/U6；v1.1 載入時即注入樣式）
 // 模組定位: 全站共用的非阻塞提示、確認對話框與長任務進度面板（window.RtUI）。
 // 主要責任:
 //   1. RtUI.notify(message, level, opts)：取代 alert()。浮動提示條（沿用 manuscript_wsui.js 的
@@ -335,4 +335,7 @@
         emptyState: emptyState,
         _inferLevel: inferLevel
     };
+    // 模板裡直接寫的 .rt-empty／:focus-visible 也要有樣式，所以載入時就注入一次。
+    if (document.head) ensureStyle();
+    else document.addEventListener('DOMContentLoaded', ensureStyle);
 })();

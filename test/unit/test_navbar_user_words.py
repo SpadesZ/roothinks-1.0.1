@@ -19,7 +19,7 @@ TPL = ROOT / "app" / "templates"
 @pytest.fixture(scope="module")
 def nav_app(tmp_path_factory):
     from app import create_app, db
-    from app.models import User
+    from app.models import Project, User, WorkspaceMember
     from app.llm_service.llm_model import LLMModel
 
     temp = tmp_path_factory.mktemp("navbar")
@@ -43,6 +43,9 @@ def nav_app(tmp_path_factory):
                 db.session.add(user)
                 db.session.commit()
                 ids[role] = user.id
+            db.session.add(Project(project_id="SUB0001-p", name="合成研究", status="formal"))
+            db.session.add(WorkspaceMember(user_id=ids["user"], pid="SUB0001-p", role="owner"))
+            db.session.commit()
         yield app, ids
         with app.app_context():
             db.session.remove()
