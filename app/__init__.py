@@ -15,6 +15,7 @@
 #   - 開發模式（v1.5，R2-4）不再跳過正式環境保護：SECRET_KEY／FERNET_KEY 必須設定、
 #     不得是範本佔位值；不再有固定的 "dev-only-change-me"。只有 test_config 帶 TESTING
 #     時可省略（此時用每次隨機產生的臨時金鑰）。網址參數 token 與開發模式無關，一律預設關閉。
+#   - CSRF 失敗導回（v1.5，R2-7）：只導回同 host 的站內路徑（safe_next_url），不再原樣用 Referer。
 #   - AUTH_MODE=none：行為與 Batch A 前完全一致（零影響）。
 #   - AUTH_MODE=session：未登入訪問非白名單路由 → API 回 401 JSON，
 #     其餘 redirect /auth/login?next=...。
@@ -339,6 +340,29 @@ def _configure_logging():
         root.addHandler(handler)
 
 
+def _same_site_referrer_path():
+    """Referer 若指向本站，回傳其路徑（含 query）；否則 None。"""
+    from urllib.parse import urlsplit
+
+    from app.input_safety import safe_next_url
+
+    ref = request.referrer
+    if not ref:
+        return None
+    try:
+        parts = urlsplit(ref)
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        return None
+    if parts.netloc.lower() != (request.host or "").lower():
+        return None
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+    return safe_next_url(path)
+
+
 def create_app(test_config=None):
     _configure_logging()
     app = Flask(__name__, instance_relative_config=True)
@@ -638,7 +662,9 @@ def create_app(test_config=None):
             flash("表單已過期,請重新登入。", "warning")
             return redirect(url_for("auth.login")), 303
         flash("操作已過期,請重新整理頁面後再試。", "warning")
-        return redirect(request.referrer or url_for("main.index")), 303
+        # R2-7（審查 F11）：Referer 由用戶端決定，不能原樣拿來導向。只接受同一個 host 的站內路徑，
+        # 並經過 safe_next_url（與登入 next= 同一套規則）；其他一律回首頁。
+        return redirect(_same_site_referrer_path() or url_for("main.index")), 303
 
     @app.errorhandler(Exception)
     def _handle_unexpected_error(err: Exception):
