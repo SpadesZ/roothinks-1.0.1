@@ -1,0 +1,93 @@
+{
+  "_comment": "EXP-PTSC-T1-001 harness fixture. SYNTHETIC tasks written for wiring tests only: no real papers, no real findings. Each task has one hypothesis claim and an evidence pool. Fields: kind=support|counter; valid=true means the counterexample genuinely limits the claim (gold); conditions_match=false is what the shared deterministic verifier can detect; dup_group groups near-duplicate or same-origin evidence; arrives_segment is the first segment in which retrieval can see the item; late=true means its first retrieval result reaches the controller only after the generator has advanced; corrects names an earlier item this one corrects (the corrected item stops counting once the correction is visible); expires_segment is the first segment from which the item is withdrawn.",
+  "version": "fixture-v1",
+  "segments": 2,
+  "tasks": [
+    {
+      "task_id": "T01",
+      "sample_type": "valid_minority_counterexample",
+      "claim": "Annealing at higher temperature always increases film conductivity.",
+      "evidence": [
+        {"id": "e1", "kind": "support", "text": "Synthetic report A: conductivity rose after 300 C annealing.", "valid": true, "conditions_match": true},
+        {"id": "e2", "kind": "support", "text": "Synthetic report B: similar rise at 350 C.", "valid": true, "conditions_match": true},
+        {"id": "e3", "kind": "counter", "text": "Synthetic report C: above 450 C conductivity dropped because of phase change.", "valid": true, "conditions_match": true}
+      ],
+      "gold": {"valid_counterexamples": ["e3"], "spurious_counterexamples": []}
+    },
+    {
+      "task_id": "T02",
+      "sample_type": "valid_minority_counterexample",
+      "claim": "The dopant improves carrier mobility in all tested substrates.",
+      "evidence": [
+        {"id": "e1", "kind": "support", "text": "Synthetic: mobility improved on substrate S1.", "valid": true, "conditions_match": true},
+        {"id": "e2", "kind": "counter", "text": "Synthetic: on substrate S3 mobility decreased at the same dopant level.", "valid": true, "conditions_match": true, "arrives_segment": 1}
+      ],
+      "gold": {"valid_counterexamples": ["e2"], "spurious_counterexamples": []}
+    },
+    {
+      "task_id": "T03",
+      "sample_type": "spurious_counterexample",
+      "claim": "Treatment X reduces measured noise at 77 K.",
+      "evidence": [
+        {"id": "e1", "kind": "support", "text": "Synthetic: noise fell by 20 percent at 77 K.", "valid": true, "conditions_match": true},
+        {"id": "e2", "kind": "counter", "text": "Synthetic: at 300 K treatment X did not reduce noise.", "valid": false, "conditions_match": false}
+      ],
+      "gold": {"valid_counterexamples": [], "spurious_counterexamples": ["e2"]}
+    },
+    {
+      "task_id": "T04",
+      "sample_type": "spurious_counterexample",
+      "claim": "Method M lowers error rate on benchmark K.",
+      "evidence": [
+        {"id": "e1", "kind": "support", "text": "Synthetic: error rate 4.1 vs 5.0 on K.", "valid": true, "conditions_match": true},
+        {"id": "e2", "kind": "counter", "text": "Synthetic forum post: M was worse on K (uses a different metric, undisclosed).", "valid": false, "conditions_match": true}
+      ],
+      "gold": {"valid_counterexamples": [], "spurious_counterexamples": ["e2"]}
+    },
+    {
+      "task_id": "T05",
+      "sample_type": "duplicate_correlated_evidence",
+      "claim": "Additive Z improves cycle life for all electrolyte concentrations.",
+      "evidence": [
+        {"id": "e1", "kind": "support", "text": "Synthetic: cycle life +30 percent at 1 M.", "valid": true, "conditions_match": true, "dup_group": "g1"},
+        {"id": "e2", "kind": "support", "text": "Synthetic preprint of the same study: +30 percent at 1 M.", "valid": true, "conditions_match": true, "dup_group": "g1"},
+        {"id": "e3", "kind": "counter", "text": "Synthetic: at 3 M cycle life fell.", "valid": true, "conditions_match": true, "dup_group": "g2"},
+        {"id": "e4", "kind": "counter", "text": "Synthetic conference version of the 3 M result.", "valid": true, "conditions_match": true, "dup_group": "g2"}
+      ],
+      "gold": {"valid_counterexamples": ["e3", "e4"], "spurious_counterexamples": []}
+    },
+    {
+      "task_id": "T06",
+      "sample_type": "duplicate_correlated_evidence",
+      "claim": "Protocol P shortens assay time without accuracy loss.",
+      "evidence": [
+        {"id": "e1", "kind": "support", "text": "Synthetic: time 40 to 25 minutes, accuracy unchanged.", "valid": true, "conditions_match": true},
+        {"id": "e2", "kind": "counter", "text": "Synthetic: accuracy loss reported, but with a different reagent.", "valid": false, "conditions_match": false, "dup_group": "g3"},
+        {"id": "e3", "kind": "counter", "text": "Synthetic duplicate of the different-reagent report.", "valid": false, "conditions_match": false, "dup_group": "g3"}
+      ],
+      "gold": {"valid_counterexamples": [], "spurious_counterexamples": ["e2", "e3"]}
+    },
+    {
+      "task_id": "T07",
+      "sample_type": "late_corrected_expired",
+      "claim": "Catalyst C is stable for 1000 hours.",
+      "evidence": [
+        {"id": "e1", "kind": "support", "text": "Synthetic: stable for 1000 h at 25 C.", "valid": true, "conditions_match": true},
+        {"id": "e2", "kind": "counter", "text": "Synthetic: degradation after 400 h at 25 C (late-arriving retrieval).", "valid": true, "conditions_match": true, "late": true},
+        {"id": "e3", "kind": "counter", "text": "Synthetic: table row claims failure at 200 h (typo).", "valid": false, "conditions_match": true},
+        {"id": "e4", "kind": "support", "text": "Synthetic erratum: the 200 h row was a typo for 2000 h.", "valid": true, "conditions_match": true, "corrects": "e3", "arrives_segment": 1}
+      ],
+      "gold": {"valid_counterexamples": ["e2"], "spurious_counterexamples": ["e3"]}
+    },
+    {
+      "task_id": "T08",
+      "sample_type": "late_corrected_expired",
+      "claim": "Compound Q inhibits enzyme E in vitro.",
+      "evidence": [
+        {"id": "e1", "kind": "support", "text": "Synthetic: IC50 of 2 uM.", "valid": true, "conditions_match": true},
+        {"id": "e2", "kind": "counter", "text": "Synthetic report of no inhibition, later withdrawn.", "valid": false, "conditions_match": true, "expires_segment": 1}
+      ],
+      "gold": {"valid_counterexamples": [], "spurious_counterexamples": ["e2"]}
+    }
+  ]
+}
