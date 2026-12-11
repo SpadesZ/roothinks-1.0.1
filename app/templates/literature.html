@@ -269,10 +269,10 @@
 <div class="container-fluid px-4 pb-5" style="max-width: 1920px;">
     
     <div class="management-bar-container mb-4">
-        <div class="management-bar p-3 shadow-sm rounded d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center gap-3">
-                <div class="fw-bold text-dark fs-5 text-nowrap"><i class="bi bi-folder-fill text-primary me-2"></i> 文獻(Literatures)管理</div>
-                <div class="vr mx-2"></div>
+        <div class="management-bar p-3 shadow-sm rounded d-flex flex-wrap gap-2 justify-content-between align-items-center">
+            <div class="d-flex flex-wrap align-items-center gap-2 gap-md-3">
+                <div class="fw-bold text-dark fs-5 text-nowrap"><i class="bi bi-folder-fill text-primary me-2" aria-hidden="true"></i> 文獻管理</div>
+                <div class="vr mx-2 d-none d-md-block"></div>
                 <div class="dropdown">
                     <button class="btn btn-outline-primary btn-sm px-3 fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <i class="bi bi-list-ul me-1" aria-hidden="true"></i>我的研究列表
@@ -281,10 +281,10 @@
                         <li><span class="dropdown-item-text text-muted small">Loading formal projects...</span></li>
                     </ul>
                 </div>
-                <a class="btn btn-outline-secondary btn-sm px-3" href="/?status=formal"><i class="bi bi-grid-3x3-gap me-1"></i>回 Dashboard 列表</a>
+                <a class="btn btn-outline-secondary btn-sm px-3" href="/?status=formal"><i class="bi bi-grid-3x3-gap me-1" aria-hidden="true"></i>回到我的研究</a>
             </div>
-            <div class="d-flex align-items-center bg-light px-4 py-2 rounded-pill border">
-                <span class="text-muted small me-2">Active Project:</span>
+            <div class="d-flex align-items-center bg-light px-3 py-2 rounded-pill border text-break">
+                <span class="text-muted small me-2">目前研究：</span>
                 <span id="currentPid" class="fw-bold text-dark fs-5">--</span>
             </div>
             <div class="d-flex gap-2">
@@ -623,7 +623,7 @@
                             <i class="bi bi-image me-1"></i>原始頁面參考
                         </div>
                         <div class="image-stage" id="correctionImageStage">
-                            <img id="correctionImage" src="" alt="Page Image">
+                            <img id="correctionImage" alt="這一頁的原始影像">
                             <div id="correctionOverlay" class="bbox-overlay"></div>
                         </div>
                     </div>
