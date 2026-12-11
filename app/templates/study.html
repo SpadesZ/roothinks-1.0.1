@@ -242,7 +242,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
                         <span class="input-group-text bg-white text-secondary">
                             <i class="bi bi-collection"></i>
                         </span>
-                        <select id="study-content-mode-select" class="form-select form-select-sm" disabled>
+                        <select id="study-content-mode-select" class="form-select form-select-sm" aria-label="閱讀器顯示內容" disabled>
                             <option value="fulltext_block" selected>全文（段落對照）</option>
                             <option value="fulltext_reflow">全文（文件流）</option>
                             <option value="figure">圖</option>
@@ -318,7 +318,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
                     <span class="badge bg-secondary text-truncate ms-2" id="chat-context-badge" title="AI 家教目前看的內容" style="max-width: 70%;">尚未選取內容</span>
                 </div>
                 
-                <div id="chat-history" class="flex-grow-1 p-3 overflow-auto bg-white">
+                <div id="chat-history" class="flex-grow-1 p-3 overflow-auto bg-white" tabindex="0" role="log" aria-label="AI 家教對話紀錄" aria-live="polite">
                     <div class="text-center text-muted small mt-4">
                         <i class="bi bi-lightbulb mb-2 fs-4"></i><br>
                         點擊左側矩陣單元格，<br>AI 將針對該內容進行解說。
@@ -328,7 +328,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
                 <div class="p-2 border-top bg-light">
                     <div class="input-group input-group-sm">
                         <input type="text" id="chat-input" class="form-control" placeholder="提問... (Enter)">
-                        <button class="btn btn-primary" onclick="window.studyChat.sendMessage()">
+                        <button type="button" class="btn btn-primary" onclick="window.studyChat.sendMessage()" aria-label="送出問題">
                             <i class="bi bi-send-fill"></i>
                         </button>
                     </div>

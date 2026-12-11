@@ -293,7 +293,7 @@ function renderTempCards(projects) {
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         ${badgeHtml}
                         <div class="dropdown">
-                            <button class="btn btn-link text-muted p-0" data-bs-toggle="dropdown">
+                            <button type="button" class="btn btn-link text-muted p-0" data-bs-toggle="dropdown" aria-label="更多動作：${escapeHtml(projectId)}" aria-expanded="false">
                                 <i class="bi bi-three-dots-vertical"></i>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow">
@@ -375,7 +375,7 @@ function renderFormalCards(projects) {
                             ${escapeHtml(projectId)}
                         </span>
                         <div class="dropdown">
-                            <button class="btn btn-link text-muted p-0" data-bs-toggle="dropdown">
+                            <button type="button" class="btn btn-link text-muted p-0" data-bs-toggle="dropdown" aria-label="更多動作：${escapeHtml(projectId)}" aria-expanded="false">
                                 <i class="bi bi-three-dots-vertical"></i>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow">
