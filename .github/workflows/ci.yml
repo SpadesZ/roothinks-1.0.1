@@ -3,8 +3,13 @@
 # - unit: full unit suites (tests/ + test/unit) on Python 3.12, the same interpreter and the same
 #   hash-pinned lock files as Dockerfile / Dockerfile.test (requirements-py312.lock is compiled from
 #   requirements.txt; requirements-test.lock adds pytest on top, like requirements-dev.txt).
+# - dependency-audit (Round 2 G10): pip-audit against the hash-pinned runtime lock. Report only: it never
+#   fails the build; the JSON report is uploaded as an artifact and the findings are printed to the log.
+#   torch/torchvision are URL requirements in the lock and pip-audit skips them (it says so in the report).
 # Not run here: test/integration_e2e and test/integration_smoke (browser fixtures, baked NLLB/EasyOCR
 # models from the Docker image). Run them with validation/python312/regression.py against a built image.
+# Skips: about 47 of the unit skips come from NLTK/WordNet corpora not being installed (plus Windows-only
+# paths, a missing prod DB and the shallow clone); a full dependency install does not remove them.
 name: ci
 
 on:
@@ -66,3 +71,28 @@ jobs:
           python -m pip check
       - name: Unit tests (tests/ + test/unit)
         run: python -m pytest tests test/unit -q -p no:cacheprovider --tb=short
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pip-audit
+        run: python -m pip install "pip-audit==2.9.0"
+      - name: pip-audit report (runtime lock; report only)
+        continue-on-error: true
+        run: |
+          python -m pip_audit -r requirements-py312.lock --require-hashes --disable-pip \
+            --progress-spinner off -f json -o pip-audit-report.json || echo "pip-audit found issues (report only)"
+          python -m pip_audit -r requirements-py312.lock --require-hashes --disable-pip \
+            --progress-spinner off -f columns || true
+      - name: Upload pip-audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pip-audit-report
+          path: pip-audit-report.json
+          if-no-files-found: warn
