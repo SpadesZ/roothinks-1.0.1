@@ -1,6 +1,6 @@
 # 檔案路徑: app/llm_service/llm_dispatcher.py
 # 產生時間: 2026-07-04 19:10 +08:00
-# 版本: v0.9（逐次 attempt 記帳、單層重試；失敗回傳帶 provider_called）
+# 版本: v0.10（use_cache=False 讓實驗量測不被回應快取吃掉；v0.9 逐次 attempt 記帳、單層重試）
 # 更新時間: 2026-12-11 +08:00
 # 模組定位:
 #   LLM task dispatcher：Task ID -> binding -> bus -> provider。
@@ -22,6 +22,8 @@
 #   - cache 預設關閉；不可保存 API key 或 connection raw row。
 #   - cancellation 是終止狀態，不得包成一般 provider error 後重試。
 #   - grounding=True 一律略過 cache，且 provider 不支援時是 fatal（不重試、不降級）。
+#   - (v0.10) use_cache=False：呼叫端要求不讀也不寫回應快取（PTSC 實驗：快取命中不會送出、
+#     不會落帳，會讓反事實分支的成本變 0、輸出被強制相同；第二輪審查 L2）。
 #   - 不要在 dispatch_task 重新加 provider-level 重試：adapter 已經重試過，兩層相乘
 #     會讓 2×3=6 次以上的實際呼叫（與計費）藏在一次「失敗」後面。
 # 驗證方式:
@@ -53,7 +55,7 @@ class LlmDispatcher:
     
     def execute(
         self, task_id: str, text: str, images: list = None, max_retries: int = 1,
-        cancel_event=None, grounding: bool = False,
+        cancel_event=None, grounding: bool = False, use_cache: bool = True,
     ):
         """
         執行指定的 AI 任務
@@ -99,7 +101,7 @@ class LlmDispatcher:
             cache_key = ""
             # NOTE(NOTE-039): grounded 請求刻意不進 cache——它的價值就是「現在上網查到的」，
             # 命中舊 cache 等於拿一份沒搜尋過的舊答案冒充搜尋結果，而且從回應看不出來。
-            if is_llm_cache_enabled() and not images and not grounding:
+            if use_cache and is_llm_cache_enabled() and not images and not grounding:
                 cache_key = build_llm_cache_key(
                     task_type=task_id,
                     prompt=text,
@@ -208,7 +210,7 @@ dispatcher = LlmDispatcher()
 
 def dispatch_task(
     task_id, prompt, priority=5, images=None, max_retries=None, cancel_event=None,
-    grounding=False,
+    grounding=False, use_cache=True,
 ):
     """
     向後相容函式：回傳舊版 dict 結構，供 task_3~task_7直接使用。
@@ -234,7 +236,8 @@ def dispatch_task(
         if is_cancelled(cancel_event):
             return {"ok": False, "cancelled": True, "msg": "LLM request cancelled"}
         ok, res, msg = dispatcher.execute(
-            task_id, prompt, images, cancel_event=cancel_event, grounding=grounding
+            task_id, prompt, images, cancel_event=cancel_event, grounding=grounding,
+            use_cache=use_cache,
         )
         if ok:
             out = {"ok": True, "text": res.get("text", "")}

@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: app/llm_service/ptsc_bridge.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.0
+# 建立時間: 2026-12-11 +08:00；版本: v1.1（第二輪審查 L2：PTSC 不用回應快取）
 # 模組定位: EXP-PTSC-T1-001 harness（app/orchestration/ptsc_t1.py）與 LLM 服務層之間的橋（Round 2 R2-6/F6）。
 # 主要責任:
 #   1. UsageLedger：harness 的 CallLedger 實作。scope() = llm_usage.experiment_context(run_id, trial_id, group)，
@@ -15,6 +15,9 @@
 #   - 模型回傳的 id 不在這裡過濾成「已知 id」：harness 的確定性檢查與 Specialization Retention 指標需要看到
 #     原樣輸出（包含幻覺 id）；這裡只限制長度與數量，避免一個失控回覆撐爆紀錄。
 #   - dispatch_task 以 max_retries=0 呼叫：provider 暫時性錯誤的重試只在 adapter 一層（R1-3）。
+#   - dispatch_task 以 use_cache=False 呼叫（v1.1，審查 L2）：配對反事實分支和正式分支的共用前綴
+#     prompt 逐字相同；LLM_RESPONSE_CACHE_ENABLED=1 時會變成快取命中，不送出、不落帳，反事實的成本
+#     讀成 0、輸出被強制相同。實驗量測一律真的送出。
 # 驗證: python -m pytest test/unit/test_ptsc_ledger_and_deferral.py -q
 import json
 import re
@@ -176,7 +179,7 @@ class DispatcherProvider:
         before = self._ledger_totals()
         started = time.monotonic()
         self.calls += 1
-        res = self.dispatch_task(self.task_id, prompt, max_retries=0) or {}
+        res = self.dispatch_task(self.task_id, prompt, max_retries=0, use_cache=False) or {}
         latency_ms = (time.monotonic() - started) * 1000.0
         if not res.get("ok"):
             reason = "cancelled" if res.get("cancelled") else (res.get("msg") or "dispatch failed")
