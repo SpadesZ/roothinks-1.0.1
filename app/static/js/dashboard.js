@@ -73,12 +73,12 @@ function isAcademicLead(role) {
 // 還佔掉每頁頂部的垂直空間。改成只在 dashboard 呈現，且是「每張專案卡各自的
 // 進度」，這樣一眼就能比較所有專案，而不是切進某一個專案才看得到它的進度。
 const WORKFLOW_LABELS = {
-    paq: 'PAQ', literature: '文獻', study: '研究',
-    manuscript: '手稿', submit: '投稿',
+    paq: '定題目', literature: '找文獻', study: '讀文獻',
+    manuscript: '寫論文', submit: '投稿',
 };
 const WORKFLOW_STATUS_LABELS = {
     complete: '完成', ready: '可進行', working: '進行中',
-    blocked: '受阻', empty: '未開始',
+    blocked: '等前一步', empty: '未開始',
 };
 const WORKFLOW_TONE = {
     complete: 'bg-success', ready: 'bg-primary', working: 'bg-warning',

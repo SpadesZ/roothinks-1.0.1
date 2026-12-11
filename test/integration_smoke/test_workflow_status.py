@@ -84,7 +84,8 @@ def test_workflow_status_reports_five_module_readiness(monkeypatch, tmp_path):
     assert payload["modules"]["study"]["status"] == "complete"
     assert payload["modules"]["manuscript"]["status"] == "working"
     assert payload["modules"]["submit"]["status"] == "ready"
-    assert payload["modules"]["submit"]["next_action"] == "產生單欄/雙欄投稿版型"
+    # Round 3：投稿版型產生器尚未接線，下一步改指向已能用的 Word 匯出（不再承諾做不到的事）。
+    assert payload["modules"]["submit"]["next_action"] == "從撰寫頁匯出 Word 稿"
 
 
 def test_submit_status_waits_for_manuscript_before_ready(monkeypatch, tmp_path):
@@ -125,7 +126,7 @@ def test_submit_status_waits_for_manuscript_before_ready(monkeypatch, tmp_path):
 
     assert payload["modules"]["manuscript"]["status"] == "empty"
     assert payload["modules"]["submit"]["status"] == "blocked"
-    assert payload["modules"]["submit"]["next_action"] == "先在 Manuscript 保存草稿"
+    assert payload["modules"]["submit"]["next_action"] == "先在撰寫頁保存草稿"
 
 
 def _seed_project(app, pid="WFLOW1-p"):
