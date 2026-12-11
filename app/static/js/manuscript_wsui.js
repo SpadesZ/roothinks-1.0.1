@@ -253,7 +253,7 @@ class ManuUI {
         this.app.hiddenPanels.forEach(p => {
             const btn = document.createElement('button');
             btn.className = 'btn btn-sm btn-warning fw-bold shadow-sm ms-2 animate__animated animate__headShake';
-            btn.innerHTML = `<i class="bi bi-window-plus me-1"></i> 恢復 ${p}`;
+            btn.innerHTML = `<i class="bi bi-window-plus me-1" aria-hidden="true"></i> 恢復 ${({'2A': 'AI 起草', '2B': '章節編輯', '2C': '全文'})[p] || p}`;
             btn.onclick = () => this.restorePanel(p);
             this.app.panelRestoreGroup.appendChild(btn);
         });
@@ -468,9 +468,9 @@ class ManuUI {
         if (!fusionCanvas) return;
 
         const rawText = (fusionCanvas.innerText || '').trim();
-        const cleanText = rawText.replace(/來自 2B 的段落將會依序插入於此處\.\.\./g, '').trim();
+        const cleanText = rawText.replace(/(?:來自 2B 的段落將會依序插入於此處|從「章節編輯」推送的段落會依序出現在這裡)\.\.\./g, '').trim();
         if (!cleanText) {
-            this.showNotice('目前 2C 畫布沒有可匯出的內容。', 'warning');
+            this.showNotice('全文目前是空的，沒有可匯出的內容。請先從章節編輯推送段落到全文。', 'warning');
             return;
         }
 
@@ -831,9 +831,9 @@ class ManuUI {
 
         if (target === '2C') {
             if (!this.app.fusionCanvas) {
-                throw new Error('2C 畫布不存在。');
+                throw new Error('找不到全文編輯區，請重新整理頁面。');
             }
-            const rawText = String(this.app.fusionCanvas.innerText || '').replace(/來自 2B 的段落將會依序插入於此處\.\.\./g, '').trim();
+            const rawText = String(this.app.fusionCanvas.innerText || '').replace(/(?:來自 2B 的段落將會依序插入於此處|從「章節編輯」推送的段落會依序出現在這裡)\.\.\./g, '').trim();
             if (!rawText) {
                 this.app.fusionCanvas.innerHTML = '';
             }
@@ -849,7 +849,7 @@ class ManuUI {
             }
         } else {
             if (!this.app.editorCanvas) {
-                throw new Error('2B 畫布不存在。');
+                throw new Error('找不到章節編輯區，請重新整理頁面。');
             }
             const sectionId = this.app.drafterTargetSection?.value || Array.from(this.app.selectedSections || [])[0] || 'abstract';
             // [v2.0] Word 匯入會整個換掉畫布，必須作廢在途的切章回應，
@@ -926,7 +926,7 @@ class ManuUI {
         
         // 更新 UI 顯示目前將要插入到哪一個畫布
         const displayEl = document.getElementById('assetTargetDisplay');
-        if(displayEl) displayEl.innerText = `Panel ${targetCanvas}`;
+        if(displayEl) displayEl.innerText = ({'2A': 'AI 起草', '2B': '章節編輯', '2C': '全文'})[targetCanvas] || targetCanvas;
         
         // 捕捉並儲存當前游標位置 (極度重要，否則點擊按鈕時會失去焦點)
         const selection = window.getSelection();

@@ -181,8 +181,9 @@ function showViewState(status, state, errorMsg = '') {
         containerEl.innerHTML = `
             <div class="col-12 text-center py-5 text-danger">
                 <i class="bi bi-exclamation-triangle-fill display-4 d-block mb-2"></i>
-                <p class="fw-bold">載入失敗 (Load Failed)</p>
+                <p class="fw-bold">研究清單沒有載入成功</p>
                 <p class="text-muted small">${escapeHtml(errorMsg)}</p>
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="location.reload()">重新載入</button>
             </div>
         `;
     }
@@ -467,7 +468,7 @@ function openCreateModal(pid = null, readOnly = false) {
         isEdit = !readOnly;
         editPid = isEdit ? pid : null;
         
-        titleEl.innerHTML = readOnly ? `<i class="bi bi-eye"></i> 檢視待擬研究 (View Project: #${pid})` : `<i class="bi bi-pencil-square"></i> 編輯待擬研究 (Edit Project: #${pid})`;
+        titleEl.innerHTML = readOnly ? `<i class="bi bi-eye"></i> 檢視研究構想 #${pid}` : `<i class="bi bi-pencil-square"></i> 編輯待擬研究 (Edit Project: #${pid})`;
         
         if (btnEl) {
             btnEl.className = 'btn btn-primary px-4';
@@ -486,7 +487,7 @@ function openCreateModal(pid = null, readOnly = false) {
     } else {
         isEdit = false;
         editPid = null;
-        titleEl.innerHTML = '<i class="bi bi-plus-circle"></i> 新增待擬研究 (New Provisional)';
+        titleEl.innerHTML = '<i class="bi bi-plus-circle" aria-hidden="true"></i> 新增研究構想';
         if(btnEl) {
             btnEl.classList.remove('d-none');
             btnEl.className = 'btn btn-primary px-4';
@@ -523,7 +524,7 @@ function openCreateFormalModal(pid = null, readOnly = false) {
         isEdit = !readOnly;
         editPid = isEdit ? pid : null;
         
-        titleEl.innerHTML = readOnly ? `<i class="bi bi-eye"></i> 檢視正式研究 (View Formal: #${pid})` : `<i class="bi bi-pencil-square"></i> 編輯正式研究 (Edit Formal: #${pid})`;
+        titleEl.innerHTML = readOnly ? `<i class="bi bi-eye"></i> 檢視正式研究 #${pid}` : `<i class="bi bi-pencil-square"></i> 編輯正式研究 (Edit Formal: #${pid})`;
         
         if (btnEl) {
             btnEl.className = 'btn btn-success px-4';
@@ -543,13 +544,13 @@ function openCreateFormalModal(pid = null, readOnly = false) {
     } else {
         isEdit = false;
         editPid = null;
-        titleEl.innerHTML = '<i class="bi bi-plus-circle"></i> 新增正式研究 (New Formal Project)';
+        titleEl.innerHTML = '<i class="bi bi-plus-circle" aria-hidden="true"></i> 新增正式研究';
         document.getElementById('c_ai_summary').value = '等待系統執行摘要...'; // 預設字串
 
         if(btnEl) {
             btnEl.classList.remove('d-none');
             btnEl.className = 'btn btn-success px-4';
-            btnEl.innerHTML = '<i class="bi bi-rocket-takeoff"></i> 建立正式專案 (Create Formal)';
+            btnEl.innerHTML = '<i class="bi bi-rocket-takeoff" aria-hidden="true"></i> 建立正式研究';
         }
         // 獨立研究預設不要求署名或教授；需要時使用 Add Person。
     }

@@ -205,7 +205,7 @@ class ManuSoed {
     // 畫布內容注入與複製邏輯 (Canvas Content Injection)
     // =========================================================================
     importToEditor(content) {
-        if (!content || content.includes('bi-arrow-left') || content.includes('恢復 2A')) {
+        if (!content || content.includes('bi-arrow-left') || content.includes('恢復 2A') || content.includes('恢復 AI 起草')) {
             console.error("[logic violation] prevented copying non-academic metadata.");
             RtUI.notify("錯誤：系統攔截了非草稿內容。請點擊草稿桌布（黃底區塊）中的藍色按鈕。");
             return;
@@ -257,9 +257,9 @@ class ManuSoed {
             <div class="editor-card animate__animated animate__fadeInUp" data-section="${sectionId}" contenteditable="false">
                 <div class="badge bg-secondary mb-2">${sectionLabel}</div>
                 <div class="card-actions">
-                    <button onclick="wsApp.cardActionPushToFusion(this)" title="Push to Fusor 2C"><i class="bi bi-arrow-left-circle-fill text-primary"></i></button>
-                    <button onclick="wsApp.cardActionSave(this)" title="Save Block"><i class="bi bi-floppy"></i></button>
-                    <button onclick="wsApp.cardActionContext(this)" title="Quote to Chat"><i class="bi bi-chat-quote"></i></button>
+                    <button onclick="wsApp.cardActionPushToFusion(this)" title="推送到全文" aria-label="推送到全文"><i class="bi bi-arrow-left-circle-fill text-primary" aria-hidden="true"></i></button>
+                    <button onclick="wsApp.cardActionSave(this)" title="Save Block" aria-label="儲存這段"><i class="bi bi-floppy" aria-hidden="true"></i></button>
+                    <button onclick="wsApp.cardActionContext(this)" title="引用到 AI 對話" aria-label="引用到 AI 對話"><i class="bi bi-chat-quote" aria-hidden="true"></i></button>
                 </div>
                 <div class="card-content" contenteditable="true">${content}</div>
             </div><p><br></p>
@@ -857,7 +857,7 @@ class ManuSoed {
         if (!canvas) return;
         Array.from(canvas.children).forEach((el) => {
             if (el.classList.contains('fusion-block')) return;
-            if (String(el.textContent || '').includes('來自 2B 的段落將會依序插入於此處')) {
+            if (/來自 2B 的段落將會依序插入於此處|從「章節編輯」推送的段落會依序出現在這裡/.test(String(el.textContent || ''))) {
                 el.remove();
             }
         });
@@ -931,7 +931,7 @@ class ManuSoed {
         if (candidates.length > 1 && this.app.ui && this.app.ui.showNotice) {
             // **刻意不自動刪除**：那是使用者的稿件，靜默刪除比留下重複更糟。
             this.app.ui.showNotice(
-                `2C 裡有 ${candidates.length} 個「${this._sectionLabel(sectionId)}」區塊，`
+                `全文裡有 ${candidates.length} 個「${this._sectionLabel(sectionId)}」區塊，`
                 + '已更新第一個。請確認是否要手動移除其餘的。', 'warning');
         }
         return block;
@@ -1073,7 +1073,7 @@ class ManuSoed {
         };
 
         const before = canvas.querySelectorAll('br').length;
-        if (!before) { notify('2C 沒有找到任何換行，不需要清理。', 'info'); return 0; }
+        if (!before) { notify('全文裡沒有找到多餘的換行，不需要清理。', 'info'); return 0; }
 
         let removed = 0;
 
@@ -1659,7 +1659,7 @@ class ManuSoed {
             if (!this._initialPaperHydrated) {
                 this._initialPaperHydrated = true;
                 const currentText = this.app.fusionCanvas
-                    ? this.app.fusionCanvas.innerText.replace('來自 2B 的段落將會依序插入於此處...', '').trim()
+                    ? this.app.fusionCanvas.innerText.replace(/(?:來自 2B 的段落將會依序插入於此處|從「章節編輯」推送的段落會依序出現在這裡)\.\.\./g, '').trim()
                     : '';
                 if (!currentText && data.files && data.files.length > 0) {
                     this.app.socket.emit('cmd_load_paper', {pid: this.app.pid, filename: data.files[0]});
@@ -1703,7 +1703,7 @@ class ManuSoed {
                     this.app.globalVersion.value = data.content.g_ver;
                 }
                 this.app.lastSavedGVer = data.content.g_ver || '';
-                this.addSystemMessage(`已成功還原 2C 全文版本: ${data.filename}`);
+                this.addSystemMessage(`已還原全文版本：${data.filename}`);
             }
         });
 
@@ -1800,7 +1800,7 @@ class ManuSoed {
                     || String(data.content.version || '').replace(/^[Vv]/, '');
                 if (this.app.sectionVersion) this.app.sectionVersion.value = vStr;
                 this.app.lastSavedSVer[data.section] = vStr;
-                this.addSystemMessage(`已載入 2B 段落版本 V${vStr}。存檔會建立新版，此版保留不動。`);
+                this.addSystemMessage(`已載入章節編輯的第 ${vStr} 版。存檔會建立新版，這一版保留不動。`);
 
                 // NOTE(NOTE-010) 版本換了，留言也要跟著換。留言綁 section + S.Ver，
                 // 這裡是「目前檢視版本」真正改變的唯一時點（切章與手動選版本都會
@@ -1839,7 +1839,7 @@ class ManuSoed {
     async openOldPaperFlow() {
         const rawText = this.app.fusionCanvas.innerText.trim();
         // 剔除佔位文字後計算真實長度
-        const cleanText = rawText.replace(/來自 2B 的段落將會依序插入於此處\.\.\./g, '').trim();
+        const cleanText = rawText.replace(/(?:來自 2B 的段落將會依序插入於此處|從「章節編輯」推送的段落會依序出現在這裡)\.\.\./g, '').trim();
         
         if (cleanText.length < 10) {
             const title = this.app.paperTitleInput.value.trim() || "Untitled_Paper";
@@ -1984,7 +1984,7 @@ class ManuSoed {
                 const rawText = this.app.fusionCanvas ? this.app.fusionCanvas.innerText.trim() : "";
                 
                 // [v0.5 嚴格防呆] 剔除系統預設字串，確保只計算真正的文章內容
-                const cleanText = rawText.replace(/來自 2B 的段落將會依序插入於此處\.\.\./g, '').trim();
+                const cleanText = rawText.replace(/(?:來自 2B 的段落將會依序插入於此處|從「章節編輯」推送的段落會依序出現在這裡)\.\.\./g, '').trim();
                 
                 if (cleanText.length < 10) {
                     RtUI.notify("畫布中沒有實質內容，無法執行存檔！");
@@ -2143,7 +2143,7 @@ class ManuSoed {
         const div = document.createElement('div'); 
         div.className = `message-bubble ai animate__animated animate__fadeIn`;
         const targetBodyId = 'academic_body_' + Math.random().toString(36).substr(2, 6);
-        div.innerHTML = `<div class="bubble-content draft-card-wrapper shadow"><button class="btn btn-primary draft-card-btn" title="將此段落推入 2B 編輯區" onclick="wsApp.importToEditor(document.getElementById('${targetBodyId}').innerHTML)"><i class="bi bi-arrow-left-circle-fill fs-5"></i></button><div class="draft-card-text academic-content" id="${targetBodyId}">${content.replace(/\n/g, '<br>')}</div></div>`;
+        div.innerHTML = `<div class="bubble-content draft-card-wrapper shadow"><button class="btn btn-primary draft-card-btn" title="把這段放進章節編輯" aria-label="把這段放進章節編輯" onclick="wsApp.importToEditor(document.getElementById('${targetBodyId}').innerHTML)"><i class="bi bi-arrow-left-circle-fill fs-5"></i></button><div class="draft-card-text academic-content" id="${targetBodyId}">${content.replace(/\n/g, '<br>')}</div></div>`;
         this.app.chatContainer.appendChild(div);
         this.scrollToBottom();
     }

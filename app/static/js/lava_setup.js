@@ -247,7 +247,7 @@ function renderConnection(container, conn) {
             const result = await res.json();
             
             if (result.success && result.models.length > 0) {
-                selectModel.innerHTML = '<option value="">-- Select Model --</option>';
+                selectModel.innerHTML = '<option value="">-- 選擇模型 --</option>';
                 result.models.forEach(m => {
                     const opt = document.createElement('option');
                     // 兼容 Object(OpenRouter) 與 String(Google/OpenAI) 的回傳結構
@@ -280,10 +280,10 @@ function renderConnection(container, conn) {
                 RtUI.notify('無法取得模型: ' + (result.message || 'Key 無效或無可用模型'));
             }
         } catch (e) {
-            RtUI.notify('Fetch Error: ' + e.message);
+            RtUI.notify('取得模型清單失敗：' + e.message);
         } finally {
             btnFetch.disabled = false;
-            btnFetch.innerHTML = '<i class="bi bi-cloud-download"></i> Fetch';
+            btnFetch.innerHTML = '<i class="bi bi-cloud-download" aria-hidden="true"></i> 取得模型';
         }
     });
 
@@ -347,25 +347,25 @@ function updateRowUIByStatus(status, elements) {
     switch (status) {
         case 'draft':
             statusBadge.className = 'badge bg-secondary conn-status';
-            statusBadge.textContent = 'Draft';
+            statusBadge.textContent = '草稿';
             btnTest.disabled = true;
             btnLock.disabled = true;
             break;
         case 'fetched':
             statusBadge.className = 'badge bg-info text-dark conn-status';
-            statusBadge.textContent = 'Fetched';
+            statusBadge.textContent = '已取得模型';
             btnTest.disabled = false;
             btnLock.disabled = true;
             break;
         case 'connected':
             statusBadge.className = 'badge bg-primary conn-status';
-            statusBadge.textContent = 'Connected';
+            statusBadge.textContent = '測試成功';
             btnTest.disabled = false;
             btnLock.disabled = false;
             break;
         case 'locked':
             statusBadge.className = 'badge bg-success conn-status';
-            statusBadge.textContent = 'Locked';
+            statusBadge.textContent = '已鎖定';
             selectVendor.disabled = true;
             inputKey.disabled = true;
             btnFetch.disabled = true;

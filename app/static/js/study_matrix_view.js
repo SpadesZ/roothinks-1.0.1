@@ -12,6 +12,8 @@
 //           AI 協助比較、研究者判斷；不確定不阻擋任何寫作或匯出動作。localStorage 只存個人偏好（維度勾選）。
 // 驗證: node --check app/static/js/study_matrix_view.js；test/integration_e2e/study_matrix_r7_browser.cjs
 // 版本: v1.2（20261211，R2-5）：比較請求帶 request_id，離開頁面時呼叫 /api/study/cancel；伺服器回 cancelled 時不覆蓋原有矩陣。
+// 版本: v1.3（20261211，Round 3 U5）：比較進行中顯示進度面板（篇數、維度、已經過時間）與「停止比較」按鈕；
+//   停止或失敗時把原本的比較表放回畫面（不留下轉圈圈）。
 (function () {
     'use strict';
 
@@ -545,6 +547,9 @@
                 return;
             }
             const dims = this.dims.length ? this.dims.slice() : DEFAULT_DIMENSIONS.slice();
+            const container = document.getElementById('matrixContainer');
+            const before = container ? Array.from(container.childNodes) : [];
+            const restore = () => { if (container) container.replaceChildren(...before); };
             core.setLoading(true, `AI 正在比較 ${ids.length} 篇文獻（${dims.length} 個維度）...`);
             // R2-5：帶 request_id；離開頁面時呼叫 /api/study/cancel，伺服器關掉進行中的 provider 請求。
             const rawId = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID()
@@ -557,6 +562,20 @@
                 } catch (err) { /* 伺服器仍有整體逾時保護 */ }
             };
             window.addEventListener('pagehide', cancelOnLeave);
+            // Round 3 U5：看得到進度、按得到停止。伺服器收到 cancel 會關掉進行中的 provider 請求。
+            let stopping = false;
+            const panel = container ? RtUI.progress({
+                container, replace: true,
+                label: `AI 正在比較 ${ids.length} 篇文獻（${dims.length} 個維度），通常需要 1–3 分鐘`,
+                cancelLabel: '停止比較',
+                onCancel: () => {
+                    stopping = true;
+                    panel.update({ label: '正在停止比較…' });
+                    return fetch('/api/study/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ pid, request_id: requestId }) }).catch(() => {});
+                },
+            }) : null;
+            const finish = () => { if (panel) panel.close(); };
             fetch('/api/study/compare', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -566,9 +585,11 @@
                 .then(r => r.json())
                 .then(res => {
                     window.removeEventListener('pagehide', cancelOnLeave);
+                    finish();
                     core.setLoading(false);
-                    if (res.cancelled) {
-                        core.showToast(res.error || '已停止比較；原有結果保留。', 'warning');
+                    if (res.cancelled || stopping) {
+                        restore();
+                        RtUI.notify('已停止比較；原本的比較表保留，沒有新增紀錄。', 'warning');
                         return;
                     }
                     if (res.data && Array.isArray(res.data.comparisons)) {
@@ -583,13 +604,16 @@
                         core.loadMatrixHistory();
                         if (res.matrix_id && res.saved) core.showToast(`矩陣已保存 (${res.matrix_id})`, 'success');
                     } else {
-                        RtUI.notify('生成失敗: ' + (res.error || 'Unknown Error'));
+                        restore();
+                        RtUI.notify('比較沒有完成：' + (res.error || '伺服器沒有回傳結果') + '。原本的比較表保留，可以再試一次。', 'danger');
                     }
                 })
-                .catch(err => {
+                .catch(() => {
                     window.removeEventListener('pagehide', cancelOnLeave);
+                    finish();
                     core.setLoading(false);
-                    RtUI.notify('網絡錯誤: ' + err);
+                    restore();
+                    RtUI.notify('連不上伺服器，比較沒有完成。請確認網路後再試一次。', 'danger');
                 });
         }
     }

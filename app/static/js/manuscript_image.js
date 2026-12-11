@@ -6,7 +6,7 @@
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/manuscript_image.js
 //路徑(./app/static/js/manuscript_image.js)
-//版本 v1.8 (ForeignObject Nuclear Removal & Pure SVG Canvas Engine)
+//版本 v1.9 (Round 3：使用者文字不再用 2B 代號)；v1.8 (ForeignObject Nuclear Removal & Pure SVG Canvas Engine)
 //更版時間 20260318-2200
 // inner comment: 嚴格遵守人機協作定律，全量保留 v1.7 邏輯。根本性修復 Canvas 安全攔截：
 // 瀏覽器安全策略從根本上禁止 canvas 渲染含 <foreignObject> 的 SVG (無論 Blob 或 Base64 都無法繞過)。
@@ -104,7 +104,7 @@ class ManuImage {
         
         const btnSave = document.createElement('button');
         btnSave.className = 'btn btn-sm btn-success fw-bold shadow-sm';
-        btnSave.innerHTML = `<i class="bi bi-arrow-left-circle-fill me-1"></i> 轉存 PNG 並推入 2B`;
+        btnSave.innerHTML = `<i class="bi bi-arrow-left-circle-fill me-1"></i> 轉存 PNG 並放進章節編輯`;
         btnSave.onclick = () => this.convertAndSave(uniqueId, btnSave);
         header.appendChild(btnSave);
         

@@ -77,14 +77,14 @@
             <div class="vr mx-2"></div>
             <div class="dropdown">
                 <button class="btn btn-outline-primary btn-sm px-3 fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="bi bi-list-ul me-1"></i>1.1 研究列表
+                    <i class="bi bi-list-ul me-1" aria-hidden="true"></i>我的研究列表
                 </button>
                 <ul id="formalProjectList" class="dropdown-menu shadow-sm" style="max-height: 360px; overflow-y: auto; overflow-x: hidden; min-width: 360px; width: clamp(360px, 68vw, 760px); max-width: calc(100vw - 24px);">
                     <li><span class="dropdown-item-text text-muted small">Loading formal projects...</span></li>
                 </ul>
             </div>
             <a class="btn btn-outline-secondary btn-sm px-3 bg-white" href="/?status=formal">
-                <i class="bi bi-grid-3x3-gap me-1"></i>1.2 Dashboard 列表
+                <i class="bi bi-grid-3x3-gap me-1" aria-hidden="true"></i>回到我的研究
             </a>
             
             <div class="vr mx-2"></div>
@@ -111,14 +111,14 @@
             <div class="manu-panel panel-2c d-flex flex-column" id="panel2C" style="width: 33.33%;">
                 <div class="panel-header bg-dark text-white d-flex justify-content-between align-items-center px-3 py-2">
                     <span class="fw-bold fs-6">
-                        <i class="bi bi-journal-check text-success me-2"></i>2C: Fusor
+                        <i class="bi bi-journal-check text-success me-2" aria-hidden="true"></i>全文預覽與匯出
                     </span>
                     <div class="d-flex align-items-center gap-1">
-                        <button class="btn btn-sm btn-outline-light py-0 border-0" onclick="wsApp.hidePanel('2C')" title="Hide Window">
-                            <i class="bi bi-eye-slash"></i>
+                        <button class="btn btn-sm btn-outline-light py-0 border-0" onclick="wsApp.hidePanel('2C')" title="隱藏全文" aria-label="隱藏全文">
+                            <i class="bi bi-eye-slash" aria-hidden="true"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-light py-0 border-0" onclick="wsApp.fullscreenPanel('2C')" title="Fullscreen">
-                            <i class="bi bi-arrows-angle-expand"></i>
+                        <button class="btn btn-sm btn-outline-light py-0 border-0" onclick="wsApp.fullscreenPanel('2C')" title="放大全文" aria-label="放大全文">
+                            <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
@@ -150,8 +150,8 @@
                 </div>
                 
                 <div class="section-toolbar toolbar-wrap px-3 py-1 bg-light border-bottom d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="wsApp.importWordToCanvas('2C')" title="將 .docx 內容直接匯入 2C（不經 AI 重寫）">
-                        <i class="bi bi-file-earmark-word me-1"></i>匯入 Word→2C
+                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="wsApp.importWordToCanvas('2C')" title="把 Word 檔內容直接放進全文（不經 AI 改寫）">
+                        <i class="bi bi-file-earmark-word me-1" aria-hidden="true"></i>匯入 Word 到全文
                     </button>
                     <button type="button" class="btn btn-sm btn-success fw-bold" id="btnExportWord"><i class="bi bi-download me-1"></i>匯出 Word</button>
                     
@@ -174,7 +174,7 @@
                 </div>
                 
                 <div id="fusionCanvas" class="flex-grow-1 p-5 bg-white editor-paper manus-editor-canvas shadow-sm mx-auto my-2" contenteditable="true">
-                    <p class="text-muted text-center mt-4">來自 2B 的段落將會依序插入於此處...</p>
+                    <p class="text-muted text-center mt-4">從「章節編輯」推送的段落會依序出現在這裡...</p>
                 </div>
             </div>
 
@@ -183,14 +183,14 @@
             <div class="manu-panel panel-2b d-flex flex-column" id="panel2B" style="width: 33.33%;">
                 <div class="panel-header bg-dark text-white d-flex justify-content-between align-items-center px-3 py-2">
                     <span class="fw-bold fs-6">
-                        <i class="bi bi-layout-text-sidebar-reverse text-info me-2"></i>2B: Sectionar
+                        <i class="bi bi-layout-text-sidebar-reverse text-info me-2" aria-hidden="true"></i>章節編輯
                     </span>
                     <div class="d-flex align-items-center gap-1">
-                        <button class="btn btn-sm btn-outline-light py-0 border-0" onclick="wsApp.hidePanel('2B')" title="Hide Window">
-                            <i class="bi bi-eye-slash"></i>
+                        <button class="btn btn-sm btn-outline-light py-0 border-0" onclick="wsApp.hidePanel('2B')" title="隱藏章節編輯" aria-label="隱藏章節編輯">
+                            <i class="bi bi-eye-slash" aria-hidden="true"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-light py-0 border-0" id="btnExpand2B" onclick="wsApp.fullscreenPanel('2B')" title="Fullscreen">
-                            <i class="bi bi-arrows-angle-expand"></i>
+                        <button class="btn btn-sm btn-outline-light py-0 border-0" id="btnExpand2B" onclick="wsApp.fullscreenPanel('2B')" title="放大章節編輯" aria-label="放大章節編輯">
+                            <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
@@ -208,8 +208,8 @@
                     <button class="btn btn-sm btn-outline-primary px-2" onclick="wsApp.openOldBlockFlow()" title="讀取舊檔或切換章節">
                         <i class="bi bi-folder2-open"></i>
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="wsApp.importWordToCanvas('2B')" title="將 .docx 內容直接匯入 2B（不經 AI 重寫）">
-                        <i class="bi bi-file-earmark-word me-1"></i>匯入 Word→2B
+                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="wsApp.importWordToCanvas('2B')" title="把 Word 檔內容直接放進章節編輯（不經 AI 改寫）">
+                        <i class="bi bi-file-earmark-word me-1" aria-hidden="true"></i>匯入 Word 到章節
                     </button>
 
                     <!-- [v1.8] 章節版本選單。選取舊版可載入該版內容；
@@ -316,7 +316,7 @@
             <div class="manu-panel panel-2a d-flex flex-column" id="panel2A" style="width: 33.33%;">
                 <div class="panel-header bg-dark text-white d-flex justify-content-between align-items-center px-3 py-2">
                     <span class="fw-bold fs-6">
-                        <i class="bi bi-pen-fill me-2 text-warning"></i>2A: Drafter
+                        <i class="bi bi-pen-fill me-2 text-warning" aria-hidden="true"></i>AI 起草
                     </span>
                     
                     <div class="d-flex align-items-center gap-2">
@@ -337,8 +337,8 @@
                              manuscript_soed.js 的 connect/disconnect/connect_error 更新。 -->
                         <span class="badge bg-secondary border border-light me-1"
                               id="socketStatusBadge" title="尚未建立連線">Connecting…</span>
-                        <button class="btn btn-sm btn-outline-light py-0 border-0" onclick="wsApp.hidePanel('2A')" title="Hide Window"><i class="bi bi-eye-slash"></i></button>
-                        <button class="btn btn-sm btn-outline-light py-0 border-0" id="btnExpand2A" onclick="wsApp.fullscreenPanel('2A')" title="Toggle Fullscreen"><i class="bi bi-arrows-angle-expand"></i></button>
+                        <button class="btn btn-sm btn-outline-light py-0 border-0" onclick="wsApp.hidePanel('2A')" title="隱藏 AI 起草" aria-label="隱藏 AI 起草"><i class="bi bi-eye-slash" aria-hidden="true"></i></button>
+                        <button class="btn btn-sm btn-outline-light py-0 border-0" id="btnExpand2A" onclick="wsApp.fullscreenPanel('2A')" title="放大 AI 起草" aria-label="放大 AI 起草"><i class="bi bi-arrows-angle-expand" aria-hidden="true"></i></button>
                     </div>
                 </div>
                 
@@ -361,7 +361,7 @@
                 <div id="chatCanvas" class="flex-grow-1 p-3 chat-canvas-bg">
                     <div class="text-center text-muted small mt-5">
                         <div class="spinner-border spinner-border-sm text-secondary mb-2"></div>
-                        <div>Initializing Drafter Core...</div>
+                        <div>AI 起草準備中…</div>
                     </div>
                 </div>
                 
@@ -397,7 +397,7 @@
                         <input type="file" id="fileInput" class="d-none" accept=".csv, .txt, .md, .json, image/*, .xls, .xlsx, .doc, .docx, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document">
                         <input type="file" id="wordImportInput" class="d-none" accept=".doc, .docx, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document">
                         
-                        <textarea class="form-control" rows="1" aria-label="Drafter 指令"
+                        <textarea class="form-control" rows="1" aria-label="給 AI 起草的指令"
                                   placeholder="輸入指令（Enter 送出，Shift+Enter 換行）..." id="chatInput"></textarea>
                         <button class="btn btn-primary fw-bold px-4" type="button" id="btnSend">
                             <i class="bi bi-send-fill"></i>
@@ -445,7 +445,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-folder2-open me-2"></i>開啟舊版全篇論文 (2C)</h5>
+                    <h5 class="modal-title fw-bold"><i class="bi bi-folder2-open me-2"></i>開啟舊版全文</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -459,7 +459,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-folder2-open me-2"></i>開啟舊檔或切換章節 (2B)</h5>
+                    <h5 class="modal-title fw-bold"><i class="bi bi-folder2-open me-2"></i>開啟舊版章節或切換章節</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -486,7 +486,7 @@
                 </div>
                 <div class="modal-body">
                     <p class="text-muted small">
-                        <strong>限定編輯</strong>只讀得到、也只寫得到被指派的章節，看不到 2C 全篇。
+                        <strong>限定編輯</strong>只讀得到、也只寫得到被指派的章節，看不到全文。
                         <strong>總編輯</strong>與<strong>擁有者</strong>讀寫所有章節。
                         <strong>檢視者</strong>看得到所有章節並可留言，但不能編輯。
                     </p>
@@ -502,7 +502,7 @@
                             </label>
                         </div>
                         <div class="text-muted" style="font-size:.75rem;">
-                            開啟後，限定編輯可檢視所有章節與 2C 全篇，並能對任何章節留言。
+                            開啟後，限定編輯可檢視所有章節與全文，並能對任何章節留言。
                             <strong>寫入權不變</strong>，仍只能編輯被指派的章節。
                             適合各自寫完後開放互評的階段。
                         </div>
@@ -629,7 +629,7 @@
                     </div>
                 </div>
                 <div class="modal-footer bg-white d-flex justify-content-between">
-                    <span class="text-muted small" id="assetGalleryStatus">Select an asset to inject into <b class="text-primary" id="assetTargetDisplay">2B</b>.</span>
+                    <span class="text-muted small" id="assetGalleryStatus">選一張圖或表插入到 <b class="text-primary" id="assetTargetDisplay">章節編輯</b>。</span>
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
@@ -649,9 +649,9 @@
     
     <script src="{{ url_for('static', filename='js/manuscript_ioruling.js') }}?v=0.1"></script>
     
-    <script src="{{ url_for('static', filename='js/manuscript_wsui.js') }}?v=2.1"></script>
-    <script src="{{ url_for('static', filename='js/manuscript_image.js') }}?v=2.0"></script>
-    <script src="{{ url_for('static', filename='js/manuscript_soed.js') }}?v=3.9"></script>
+    <script src="{{ url_for('static', filename='js/manuscript_wsui.js') }}?v=2.2"></script>
+    <script src="{{ url_for('static', filename='js/manuscript_image.js') }}?v=2.1"></script>
+    <script src="{{ url_for('static', filename='js/manuscript_soed.js') }}?v=4.0"></script>
     <script src="{{ url_for('static', filename='js/manuscript_collab.js') }}?v=2.0"></script>
     <script src="{{ url_for('static', filename='js/manuscript_progress.js') }}?v=0.1"></script>
     <script src="{{ url_for('static', filename='js/manuscript_ws.js') }}?v=5.5"></script>

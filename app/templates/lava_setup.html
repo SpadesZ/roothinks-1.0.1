@@ -7,11 +7,12 @@
   驗證: python -m pytest test/integration_smoke/test_routes_smoke.py -q；再以登入後瀏覽器檢查對應頁面。
 -->
 {% include '_header.html' %}
-<div class="container mt-4">
+<main class="container mt-4">
+    <h1 class="h4 fw-bold mb-3"><i class="bi bi-router" aria-hidden="true"></i> AI 模型設定（管理者）</h1>
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
             <h5 class="m-0 text-primary fw-bold">
-                <i class="bi bi-router"></i> 1. 建立 LLM 通訊線路 (Connections)
+                <i class="bi bi-router" aria-hidden="true"></i> 1. 模型連線
             </h5>
             <button class="btn btn-primary btn-sm" onclick="createConnection()">
                 <i class="bi bi-plus-lg"></i> 新增線路
@@ -21,7 +22,7 @@
             <div id="connection-list-container" class="d-flex flex-column gap-3">
                 <div class="text-center text-muted py-3">
                     <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
-                    Loading connections...
+                    正在讀取模型連線…
                 </div>
             </div>
         </div>
@@ -32,7 +33,7 @@
                 <h5 class="m-0 text-info fw-bold">
                     <i class="bi bi-cpu"></i> 2. 執行資源控制 (Runtime CPU Control)
                 </h5>
-                <div class="text-muted small mt-1">設定 CPU 核數上限與 Flow A workers，將套用到後續任務執行。</div>
+                <div class="text-muted small mt-1">設定 CPU 核數上限與「論文解析」同時處理的篇數，之後的工作會套用。</div>
             </div>
             <div class="card-body">
                 <div class="row g-3 align-items-center">
@@ -49,7 +50,7 @@
                         </button>
                     </div>
                     <div class="col-md-6 col-lg-3">
-                        <label for="flowaWorkersSelect" class="form-label fw-bold mb-1">Flow A Workers</label>
+                        <label for="flowaWorkersSelect" class="form-label fw-bold mb-1">論文解析同時處理篇數</label>
                         <select class="form-select" id="flowaWorkersSelect">
                             <option value="1">1 worker</option>
                         </select>
@@ -70,17 +71,17 @@
     <div class="card shadow-sm">
         <div class="card-header bg-white py-3">
                 <h5 class="m-0 text-success fw-bold">
-                    <i class="bi bi-link-45deg"></i> 3. 服務綁定 (Service Binding)
+                    <i class="bi bi-link-45deg" aria-hidden="true"></i> 3. 各功能使用的模型
             </h5>
-            <div class="text-muted small mt-1">將系統的標準任務 (Services) 分派給指定的「已鎖定」LLM 線路。</div>
+            <div class="text-muted small mt-1">替每個 AI 功能選一條已鎖定的模型連線。</div>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 35%">任務名稱 (Task ID)</th>
-                            <th style="width: 30%">LLM Selection (僅顯示 Locked)</th>
+                            <th style="width: 35%">功能</th>
+                            <th style="width: 30%">使用的模型連線（只列已鎖定的）</th>
                             <th style="width: 20%">操作</th>
                             <th style="width: 15%">狀態</th>
                         </tr>
@@ -91,48 +92,48 @@
             </div>
         </div>
     </div>
-</div>
+</main>
 
 <template id="conn-row-template">
     <div class="conn-row card border-0 shadow-sm">
-        <div class="card-body d-flex align-items-center gap-2 py-2">
+        <div class="card-body d-flex flex-wrap align-items-center gap-2 py-2">
             <span class="badge bg-dark conn-id-badge">LLM-?</span>
             
-            <select class="form-select form-select-sm conn-vendor" style="width: 130px;">
+            <select class="form-select form-select-sm conn-vendor" style="width: 130px;" aria-label="模型供應商">
                 <option value="openrouter">OpenRouter</option>
                 <option value="google">Google</option>
                 <option value="openai">OpenAI</option>
             </select>
 
             <div class="input-group input-group-sm flex-grow-1">
-                <input type="password" class="form-control conn-key" placeholder="輸入 API Key...">
+                <input type="password" class="form-control conn-key" placeholder="輸入 API Key..." aria-label="API Key" autocomplete="off">
             </div>
 
             <button class="btn btn-secondary btn-sm conn-btn-fetch" title="取得模型列表">
-                <i class="bi bi-cloud-download"></i> Fetch
+                <i class="bi bi-cloud-download" aria-hidden="true"></i> 取得模型
             </button>
 
-            <select class="form-select form-select-sm conn-model" style="width: 180px;" disabled>
-                <option value="">-- Select Model --</option>
+            <select class="form-select form-select-sm conn-model" style="width: 180px; max-width: 100%;" disabled aria-label="模型">
+                <option value="">-- 選擇模型 --</option>
             </select>
 
-            <span class="badge bg-secondary conn-status">Unchecked</span>
+            <span class="badge bg-secondary conn-status">尚未檢查</span>
 
             <div class="btn-group btn-group-sm">
                 <button class="btn btn-warning text-dark conn-btn-test" disabled title="測試連線">
-                    <i class="bi bi-lightning-fill"></i> Test
+                    <i class="bi bi-lightning-fill" aria-hidden="true"></i> 測試
                 </button>
                 <button class="btn btn-success conn-btn-lock" disabled title="確認並鎖定">
-                    <i class="bi bi-link"></i> Connect
+                    <i class="bi bi-link" aria-hidden="true"></i> 鎖定
                 </button>
             </div>
 
-            <button class="btn btn-outline-danger btn-sm conn-btn-del ms-2" title="刪除線路">
-                <i class="bi bi-trash"></i>
+            <button class="btn btn-outline-danger btn-sm conn-btn-del ms-2" title="刪除這條連線" aria-label="刪除這條連線">
+                <i class="bi bi-trash" aria-hidden="true"></i>
             </button>
         </div>
     </div>
 </template>
 
-<script src="/static/js/lava_setup.js?v=1.0"></script>
+<script src="/static/js/lava_setup.js?v=1.1"></script>
 </body></html>

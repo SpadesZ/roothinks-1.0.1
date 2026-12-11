@@ -864,17 +864,17 @@ class StudyCore {
         const titleEl = document.getElementById('matrix-title');
         
         if (isLoading) {
-            if (titleEl) titleEl.innerText = "Analyzing...";
+            if (titleEl) titleEl.innerText = "比較中…";
             if (matrixContainer) {
                 matrixContainer.innerHTML = `
-                <div class="d-flex flex-column align-items-center justify-content-center h-100 text-primary">
-                    <div class="spinner-border" style="width: 3rem; height: 3rem;" role="status"></div>
-                    <div class="mt-3 fw-bold fs-5">LAVA Task 6 Running</div>
+                <div class="d-flex flex-column align-items-center justify-content-center h-100 text-primary" role="status">
+                    <div class="spinner-border" style="width: 3rem; height: 3rem;" aria-hidden="true"></div>
+                    <div class="mt-3 fw-bold fs-5">AI 正在比較文獻</div>
                     <div class="small text-muted mt-2">${this.escapeHtml(msg)}</div>
                 </div>`;
             }
         } else {
-            if (titleEl) titleEl.innerText = "Analysis Complete";
+            if (titleEl) titleEl.innerText = "文獻比較表";
         }
     }
 
