@@ -1,4 +1,4 @@
-"""EXP-PTSC-T1-001 實驗框架 CLI（Phase 1 R1-6；Round 2 R2-6 v1.1）。
+"""EXP-PTSC-T1-001 實驗框架 CLI（Phase 1 R1-6；Round 2 R2-6 v1.2：M1 全部失敗回非 0）。
 
 預設用決定性的 FakeProvider 跑完 E／A／B／B+／B+Delayed 五組，寫出 trials.jsonl 與 summary.json。
 FakeProvider 的結果帶 "simulation": true；數字只驗證工具接通，不是任何模型或機制的證據。
@@ -10,7 +10,9 @@ R2-6：每一次模型呼叫都寫進 R1-1 帳本（llm_usage_log），欄位帶
 真實 provider 模式（不在 CI 跑，會花錢）：
     python scripts/ptsc_t1_run.py --out /tmp/ptsc_real --provider llm --task-id ptsc_t1 \
         --confirm-real-provider [--model-label gemini-2.5-flash] [--repeats 1]
-    先在 /llm 頁把一個模型綁到 --task-id；呼叫走 llm_dispatcher（含 adapter 單層重試與逐次落帳）。
+    先在 /llm 頁把一個模型綁到 --task-id（ptsc_t1 由 init_db 預先建好，排在清單最後）；
+    呼叫走 llm_dispatcher（含 adapter 單層重試與逐次落帳）。
+    每個 trial 都 provider_failed（例如沒綁模型 → LLM_NOT_BOUND）時結束碼為 3，不是 0。
 
 用法：
     python scripts/ptsc_t1_run.py --out /tmp/ptsc_t1 [--repeats 5] [--seed 20261211]
@@ -28,6 +30,9 @@ if str(ROOT) not in sys.path:
 from app.orchestration.ptsc_t1 import (  # noqa: E402
     EXPERIMENT_ID, GROUPS, FakeProvider, aggregate, load_fixture, run_experiment, write_results,
 )
+
+# 每個 trial 都在 provider 失敗（例如 task 沒綁模型）時的結束碼；部分失敗仍回 0 並印警告。
+EXIT_ALL_TRIALS_FAILED = 3
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -111,6 +116,18 @@ def _run(args, groups, fixture, llm_usage, DispatcherProvider, UsageLedger) -> i
               f"provider_failed={v.get('provider_failed', 0)}")
     print(f"[ptsc_t1] trials:  {paths['trials']}")
     print(f"[ptsc_t1] summary: {paths['summary']}")
+    failed = sum(1 for r in records if r.get("provider_failed"))
+    if records and failed == len(records):
+        # M1：每個 trial 都 provider_failed 時不能回 0。最常見的原因是 --task-id 沒有綁模型
+        # （dispatch 回 LLM_NOT_BOUND），其次是金鑰或網路錯誤。
+        print(f"[ptsc_t1] ERROR: all {failed} trials failed at the provider "
+              f"(provider={provider.name}, task_id={args.task_id}). Check that the task is bound to a "
+              "generative model on /llm and that its key works; see the ledger rows for the error.",
+              file=sys.stderr)
+        return EXIT_ALL_TRIALS_FAILED
+    if failed:
+        print(f"[ptsc_t1] WARNING: {failed}/{len(records)} trials failed at the provider "
+              "(excluded from the per-group metrics; counted in provider_failed).", file=sys.stderr)
     return 0
 
 

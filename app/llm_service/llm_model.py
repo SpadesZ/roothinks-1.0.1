@@ -5,7 +5,9 @@
 # 上下游: matching task -> dispatcher -> LlmBus -> provider adapter；binding/usage 由 llm_match DB 與 usage store 支援。
 # 維護邊界: 不得記錄 API key 或完整 prompt；provider error、usage、cache 與 cancel_event 身分不可在層間遺失或靜默降級。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/llm_service/llm_model.py) #版本 v0.3 #更版時間 20260429-2230
+#路徑(./app/llm_service/llm_model.py) #版本 v0.4 #更版時間 20261211
+# [v0.4] Round 2 fix M1：default_tasks 加入 ptsc_t1（PTSC 真實 provider 模式可綁定）；
+#   新增 execute_update() 回傳影響列數，讓 /binding/update 能回報「沒有這個 task」。
 # [MVP+Prototype Handoff Header]
 # 本檔案目前定位為 MVP/Prototype 實作；非最終產品級設計。
 # 對應規劃檔：CHANGE_PLAN_STUDY_FLOWB_2026-04-20.md
@@ -329,6 +331,9 @@ class LLMModel:
                 "task_8drafter",
                 "task_9visioner",
                 "task_xtabulator",
+                # R2-6/M1：EXP-PTSC-T1-001 真實 provider 模式（scripts/ptsc_t1_run.py --task-id ptsc_t1）
+                # 要在 /llm 頁綁模型的實驗 task。不在這個清單裡就會被上面的 DELETE 清掉，永遠綁不上。
+                "ptsc_t1",
             ]
 
             placeholders = ",".join(["?"] * len(default_tasks))
@@ -341,6 +346,19 @@ class LLMModel:
             conn.close()
 
         LLMModel.migrate_plaintext_api_keys()
+
+    @staticmethod
+    def execute_update(query, args=()) -> int:
+        """執行 UPDATE／DELETE 並回傳實際影響的列數（M1：呼叫端要能分辨「0 列被改」）。"""
+        path = LLMModel.get_db_path()
+        conn = sqlite3.connect(path)
+        try:
+            c = conn.cursor()
+            c.execute(query, args)
+            conn.commit()
+            return int(c.rowcount or 0)
+        finally:
+            conn.close()
 
     @staticmethod
     def execute_query(query, args=(), fetch_one=False, commit=False):
