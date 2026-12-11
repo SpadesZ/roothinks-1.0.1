@@ -5,7 +5,11 @@
 # 上下游: 開發/測試/GCP 操作者 -> Docker build/Compose -> app 與 Redis；正式 data/.env 由 host volume 提供。
 # 維護邊界: 不得把 .env/data/secrets 打進 image；正式 cutover 只重建 app、保留 Redis 身分、健康檢查與 rollback image。
 # 驗證: docker compose -f docker-compose.yml config ；python -m pytest test/unit/test_deploy_entries_safe.py -q
-# 路徑(./docker-compose.yml) #版本 v0.6 #更版時間 20261211
+# 路徑(./docker-compose.yml) #版本 v0.7 #更版時間 20261211
+#
+# 需要 Docker Compose v2.24 以上（v0.7，第二輪審查 L3）：下面的 `env_file: - path: .env  required: false`
+#   是 2.24 才有的寫法，舊版會在解析時報錯。檢查：`docker compose version`；
+#   deploy_preflight.py 會擋下舊版。VM 升級方式見 docs/commercial-grade/HANDOFF.md §5。
 #
 # v0.6（R2-4／G8）：本檔本身就是安全的正式設定，單獨 `docker compose up` 不會進開發模式。
 #   - FLASK_ENV=production、FLASK_DEBUG=0、AUTH_MODE=session 寫死（不吃變數，.env 也蓋不掉；

@@ -124,7 +124,12 @@ python ebm-rag/tools/run_track1_eval.py --help
      `docker-compose.prod.yml`／`docker-compose.gcp.yml`（`-f` 明確指定）。不要搬 `FLASK_ENV=development`、
      `AUTH_MODE=none`、`API_AUTH_ENABLED=0` 這類開發設定。
   3. 確認 `.env` 有真的 `SECRET_KEY` 與 `FERNET_KEY`（`FERNET_KEY` 必須是原本加密資料用的那一把，否則已存的
-     provider API key 解不開）。
+     provider API key 解不開）。`SECRET_KEY` 至少 32 字元、至少 10 種不同字元（第二輪審查 L5；`dev`、`secret`、
+     `x`×40 這類值在正式環境會被拒絕）：`python -c "import secrets; print(secrets.token_urlsafe(48))"`。換
+     `SECRET_KEY` 只會讓現有登入失效，不影響已加密的資料。
+  3a. 確認 `docker compose version` 是 v2.24 以上（第二輪審查 L3）：`docker-compose.yml` 的
+     `env_file: - path: .env  required: false` 是 2.24 才支援的寫法，舊版會解析失敗。太舊就先升級
+     `docker-compose-plugin`；`deploy_preflight.py` 會檢查版本。
   4. 刪掉（或改名移出根目錄）`docker-compose.override.yml`，再跑 `python deploy_preflight.py`：
      override 檔還在就會失敗。
   5. `docker compose config` 檢查：`FLASK_ENV=production`、`AUTH_MODE=session`、ports 綁 127.0.0.1；

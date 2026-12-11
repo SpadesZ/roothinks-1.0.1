@@ -2,7 +2,7 @@
 # 上下游: main/create_app 啟動本層，再註冊 Blueprint、DB、Socket、runtime service 供 HTTP/worker 使用。
 # 檔案路徑: app/__init__.py
 # 產生時間: 2026-07-04 18:55 +08:00
-# 版本: v1.5
+# 版本: v1.6（第二輪審查 L5：正式環境拒絕太弱的 SECRET_KEY）
 # 模組定位:
 #   Roothinks Flask app factory 與啟動期 DB/runtime 初始化。
 # 主要責任: 建立 Flask app、DB、Login、Socket.IO 與各 Blueprint 的唯一組裝入口，按設定初始化 schema/runtime。
@@ -15,6 +15,8 @@
 #   - 開發模式（v1.5，R2-4）不再跳過正式環境保護：SECRET_KEY／FERNET_KEY 必須設定、
 #     不得是範本佔位值；不再有固定的 "dev-only-change-me"。只有 test_config 帶 TESTING
 #     時可省略（此時用每次隨機產生的臨時金鑰）。網址參數 token 與開發模式無關，一律預設關閉。
+#   - SECRET_KEY 強度（v1.6，審查 L5）：非 dev、非 TESTING 時要 ≥32 字元且 ≥10 種字元
+#     （env_flags.weak_secret_reason，deploy_preflight 共用）；dev 只記警告。
 #   - CSRF 失敗導回（v1.5，R2-7）：只導回同 host 的站內路徑（safe_next_url），不再原樣用 Referer。
 #   - AUTH_MODE=none：行為與 Batch A 前完全一致（零影響）。
 #   - AUTH_MODE=session：未登入訪問非白名單路由 → API 回 401 JSON，
@@ -49,7 +51,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.pool import NullPool
 from werkzeug.exceptions import HTTPException
 
-from app.env_flags import is_placeholder_secret, query_token_allowed
+from app.env_flags import is_placeholder_secret, query_token_allowed, weak_secret_reason
 from app.security import is_api_request_path, parse_allowed_origins, require_request_auth, require_system_admin
 from app.status import ProcessStatus
 from app.system_runtime import apply_cpu_thread_limit_env, setup_system_logging, start_system_monitor
@@ -380,6 +382,12 @@ def create_app(test_config=None):
     if secret_key and is_placeholder_secret(secret_key):
         # 範本值（例如 compose 的 CHANGE_ME_...）是公開的：沿用就能偽造 session cookie。
         raise RuntimeError("SECRET_KEY is a template placeholder; generate a random value")
+    # 第二輪審查 L5：正式環境（非 dev、非程式內 TESTING）也拒絕太弱的非範本值（dev、secret、x*40）。
+    weak = weak_secret_reason(secret_key) if secret_key else None
+    if weak and not is_dev and not _testing_flag:
+        raise RuntimeError(f"SECRET_KEY {weak}; generate one with: python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
+    if weak and is_dev:
+        logging.getLogger(__name__).warning("SECRET_KEY %s; acceptable only on a developer machine", weak)
     if not secret_key:
         # 只在 TESTING：每個 app 隨機產生，沒有任何人能事先知道的固定值。
         secret_key = secrets.token_urlsafe(48)

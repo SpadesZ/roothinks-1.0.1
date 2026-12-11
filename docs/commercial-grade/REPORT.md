@@ -17,7 +17,7 @@
 
 | 系統 | Repo | 起點 | 提交數 | 測試（前 → 後） | GitHub CI（最新） |
 |---|---|---|---|---|---|
-| Roothinks | SpadesZ/roothinks-1.0.1 | codex/integration-hotfix-r7-20261102 @ a0f0c32 | 9 + 文件；Round 2 再 9 + 文件；Round 2 審查後修正再 6 + 文件 | 沒有 CI → 1969 passed, 51 skipped（b0e68bc）→ Round 2：2113 passed, 51 skipped（74d15e0，本機與 CI 相同）→ 審查後修正：2157 passed, 51 skipped（本機） | 74d15e0：run 48792148018 成功（security-regressions、unit 2113 passed／51 skipped、dependency-audit 三個 job 都成功）。審查後修正的 commit 只在本機、還沒推送，沒有 CI 紀錄（見第 6 節） |
+| Roothinks | SpadesZ/roothinks-1.0.1 | codex/integration-hotfix-r7-20261102 @ a0f0c32 | 9 + 文件；Round 2 再 9 + 文件；Round 2 審查後修正再 6 + 文件 | 沒有 CI → 1969 passed, 51 skipped（b0e68bc）→ Round 2：2113 passed, 51 skipped（74d15e0，本機與 CI 相同）→ 審查後修正：2157 passed, 51 skipped（本機） | 74d15e0：run 48792148018 成功（security-regressions、unit 2113 passed／51 skipped、dependency-audit 三個 job 都成功）。審查後修正（`83914fb`）已推送，run 48801283055 成功（unit 2157 passed／51 skipped）。Round 3（第二輪審查 L1–L5 與前端／UX）的 commit 在本機，見第 6 節 |
 | Dev Triangle MCP | SpadesZ/dev-triangle-mcp | main @ 10368d6 | 16 + 文件 | 162 → 280 passed，2 個 smoke 都通過 | 見第 6 節（Actions 剛開） |
 | ASR (LAVASR) | LAVA-Cowork/LAVASR | main @ ee94334 | 11 + 文件 | main 上有 1 個舊測試本來就失敗 → 160 passed，0 失敗 | 見第 6 節 |
 | Rootmedicals | LAVA-Cowork/rootmedicals | main @ aa28f18 | 16 + 文件 | 沒有 CI → 305 passed（4 組） | 見第 6 節 |
@@ -291,7 +291,8 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
   dependency-audit 成功（只報告；當時報出 3 個套件 35 筆 advisory，審查後已升級，見第 5 節）。
   `b0e68bc` 的 run 48775304302 也成功。
 - PHASE_RESULTS 裡 Round 1 的 run ID 48743418262（`55c8908`）與 48750191748（`7bed9f3`）用 `gh run list` 查過，結論都是 success。
-- 審查後修正的 commit 目前只在本機分支，還沒推送，所以沒有 CI 紀錄；它們的測試數字（2157 passed、51 skipped）是本機跑的。
+- 審查後修正（`83914fb`）已推送：CI run 48801283055 成功（security-regressions、unit 2157 passed／51 skipped、dependency-audit 都成功）。上面這句「只在本機」是第二輪審查 L4 指出的過時說法，已改正。
+- Round 3 的 commit（第二輪審查 L1–L5、前端與 UX）在本機分支，還沒推送，所以還沒有 CI 紀錄；測試數字見「Roothinks Round 3」一節。
 ## 7. 沒做到或沒驗證的
 
 - **Roothinks**：
