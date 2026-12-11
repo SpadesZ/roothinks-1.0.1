@@ -13,16 +13,16 @@
     
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="fw-bold text-dark">
-            <i class="bi bi-speedometer2"></i> 研究專案管理中心 (Dashboard)
+            <i class="bi bi-speedometer2" aria-hidden="true"></i> 我的研究
         </h4>
         <div id="btn-group-temp">
             <button class="btn btn-primary shadow-sm" id="btn-create-project" onclick="openCreateModal(null)">
-                <i class="bi bi-plus-lg"></i> 新增待擬研究 (New Provisional)
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> 新增研究構想
             </button>
         </div>
         <div id="btn-group-formal" class="d-none">
             <button class="btn btn-success shadow-sm" id="btn-create-formal" onclick="openCreateFormalModal(null)">
-                <i class="bi bi-plus-lg"></i> 新增正式研究 (New Formal)
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> 新增正式研究
             </button>
         </div>
     </div>
@@ -30,12 +30,12 @@
     <ul class="nav nav-tabs mb-0" id="dashboardTabs" role="tablist">
         <li class="nav-item" role="presentation">
             <a class="nav-link active fw-bold" id="tab-temp" href="#" onclick="switchDashboardView('temp')" role="tab">
-                <i class="bi bi-egg-fill text-warning me-2"></i>待擬研究 (Provisional Subject)
+                <i class="bi bi-egg-fill text-warning me-2" aria-hidden="true"></i>研究構想（還在定題目）
             </a>
         </li>
         <li class="nav-item" role="presentation">
             <a class="nav-link fw-bold" id="tab-formal" href="#" onclick="switchDashboardView('formal')" role="tab">
-                <i class="bi bi-archive-fill text-success me-2"></i>正式研究 (Research Theme)
+                <i class="bi bi-archive-fill text-success me-2" aria-hidden="true"></i>正式研究
             </a>
         </li>
     </ul>
@@ -45,30 +45,32 @@
         <div id="view-temp" class="p-3">
             <div id="loading-temp" class="text-center py-5">
                 <div class="spinner-border text-primary" role="status"></div>
-                <p class="text-muted mt-2">Loading Projects...</p>
+                <p class="text-muted mt-2">正在讀取研究…</p>
             </div>
             <div id="container-temp" class="row g-3 d-none">
                 </div>
             <div id="empty-temp" class="text-center py-5 d-none">
-                <i class="bi bi-inbox display-4 text-muted opacity-50"></i>
-                <p class="text-muted mt-3">尚無待擬研究專案<br>No provisional projects found.</p>
+                <i class="bi bi-inbox display-4 text-muted opacity-50" aria-hidden="true"></i>
+                <h2 class="h6 fw-bold mt-3">還沒有研究構想</h2>
+                <p class="text-muted">先寫下一個想研究的方向，再用「定題目」把它整理成三個分類軸。</p>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openCreateModal(null)"><i class="bi bi-plus-lg" aria-hidden="true"></i> 新增第一個研究構想</button>
             </div>
         </div>
 
         <div id="view-formal" class="d-none p-3">
             <div id="loading-formal" class="text-center py-5">
                 <div class="spinner-border text-success" role="status"></div>
-                <p class="text-muted mt-2">Loading Formal Projects...</p>
+                <p class="text-muted mt-2">正在讀取正式研究…</p>
             </div>
             <div class="table-responsive d-none"> <table class="table table-hover align-middle d-none" id="table-formal">
                     <thead class="table-light">
                         <tr>
                             <th scope="col" style="width: 5%">#</th>
-                            <th scope="col" style="width: 15%">Project ID</th>
-                            <th scope="col" style="width: 35%">Research Title</th>
-                            <th scope="col" style="width: 15%">PI</th>
-                            <th scope="col" style="width: 15%">Date</th>
-                            <th scope="col" style="width: 15%">Action</th>
+                            <th scope="col" style="width: 15%">研究代碼</th>
+                            <th scope="col" style="width: 35%">研究題目</th>
+                            <th scope="col" style="width: 15%">負責人</th>
+                            <th scope="col" style="width: 15%">日期</th>
+                            <th scope="col" style="width: 15%">操作</th>
                         </tr>
                     </thead>
                     <tbody id="tbody-formal">
@@ -78,8 +80,10 @@
             <div id="container-formal" class="row g-3 d-none">
                 </div>
             <div id="empty-formal" class="text-center py-5 d-none">
-                <i class="bi bi-folder2-open display-4 text-muted opacity-50"></i>
-                <p class="text-muted mt-3">尚無正式研究專案<br>No formal research themes found.</p>
+                <i class="bi bi-folder2-open display-4 text-muted opacity-50" aria-hidden="true"></i>
+                <h2 class="h6 fw-bold mt-3">還沒有正式研究</h2>
+                <p class="text-muted">研究構想在「定題目」完成後按「轉成正式研究」，就會出現在這裡；也可以直接新增。</p>
+                <button type="button" class="btn btn-success btn-sm" onclick="switchDashboardView('temp')">看我的研究構想</button>
             </div>
         </div>
 
@@ -90,8 +94,8 @@
     <div class="modal-dialog modal-xl modal-dialog-scrollable"> 
         <div class="modal-content">
             <div class="modal-header bg-primary text-white" id="modal-header-bg">
-                <h5 class="modal-title" id="createModalLabel"><i class="bi bi-pencil-square"></i> 建立/編輯研究專案 (Project Editor)</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 class="modal-title" id="createModalLabel"><i class="bi bi-pencil-square"></i> 建立／編輯研究</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
             </div>
             <div class="modal-body bg-light">
                 <form id="projectForm">
@@ -100,7 +104,7 @@
 
                     <div class="card mb-3 border-0 shadow-sm">
                         <div class="card-header bg-white fw-bold text-primary">
-                            <span>Table 1. 基本資訊 (Basic Information)</span>
+                            <span>基本資訊</span>
                         </div>
                         <div class="card-body">
                             <div class="row g-3">
@@ -141,7 +145,7 @@
 
                     <div class="card border-0 shadow-sm">
                         <div class="card-header bg-white fw-bold text-success d-flex justify-content-between align-items-center">
-                            <span>Table 2. 人員組織 (Personnel Organization)</span>
+                            <span>研究成員</span>
                             <button type="button" class="btn btn-sm btn-success shadow-sm" onclick="addMemberRow()">
                                 <i class="bi bi-person-plus-fill"></i> Add Person
                             </button>
@@ -176,7 +180,7 @@
                 <h5 class="modal-title" id="membersModalLabel">
                     <i class="bi bi-people-fill"></i> 成員管理 (Members)
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
             </div>
             <div class="modal-body">
                 <!-- 單機模式提示 -->
@@ -241,4 +245,4 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 <!-- ?v= 是快取破壞參數，改 dashboard.js 時必須一併調高，
      否則瀏覽器會沿用舊檔（部署後看不到變更）。 -->
-<script src="/static/js/dashboard.js?v=2.7"></script>
+<script src="/static/js/dashboard.js?v=2.8"></script>
