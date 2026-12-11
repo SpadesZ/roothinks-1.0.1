@@ -1,15 +1,16 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/unit/test_untrusted_prompt_inventory.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.1（R2-6：加入 ptsc_bridge）
+# 建立時間: 2026-12-11 +08:00；版本: v1.2（審查 L4：清單改成呼叫點層級；v1.1 R2-6：加入 ptsc_bridge）
 # 模組定位: Round 2 R2-3（F3、F10）回歸護欄。
 # 主要責任:
-#   1. 列舉 app/ 裡每一個「組 prompt 並送進 LLM」的建構點（靜態掃描 dispatch 呼叫），
+#   1. 列舉 app/ 裡每一個「組 prompt 並送進 LLM」的呼叫點（AST 掃描 dispatch 呼叫，以
+#      「檔案::外層函式」為單位並核對每個函式的呼叫次數；改名匯入或把送出函式當值傳遞的檔案要另外登記），
 #      每一個都必須在 PROMPT_SITES 清單裡標明類別：
 #        wrapped         —— 放外部文字，必須包成 <untrusted_data>，並指名一個行為測試；
 #        image_only      —— 只送圖片 + 數值 metadata，prompt 必須帶 IMAGE_DATA_RULE；
 #        passthrough     —— 只轉送上游已組好的 prompt（上游是另一個清單項目）；
 #        no_external_text —— 只有使用者自己輸入的專案資料或固定字串，附理由。
-#      新增建構點卻沒列進清單，這個測試會失敗。
+#      新增呼叫點（即使在已登記的檔案裡）卻沒列進清單，這個測試會失敗。
 #   2. 先前沒包的建構點（文獻搜尋結果、翻譯器、task_4cv、Flow B reflow／JSON repair）
 #      實際組出 prompt，注入字串必須落在資料區塊內、指示段落帶規則。
 #   3. 中和處理涵蓋非 ASCII 同形字元：全形、小型、零寬拆字、Cyrillic 同形字、
@@ -17,9 +18,11 @@
 # 上下游: pytest/monkeypatch -> 各 prompt 建構點；dispatch 全部被攔截。
 # 安全邊界: 不送出任何 provider request；資料只寫 tmp_path。
 # 驗證: python -m pytest test/unit/test_untrusted_prompt_inventory.py -q
+import ast
 import importlib
 import json
 import re
+import sys
 import unicodedata
 from pathlib import Path
 
@@ -68,114 +71,218 @@ def assert_wrapped(prompt, needle=INJECTION):
 W = "test/unit/test_untrusted_prompt_wrapping.py::"
 I = "test/unit/test_untrusted_prompt_inventory.py::"
 
+# 鍵是「檔案::外層函式的限定名稱」（呼叫點層級，不是檔案層級 —— Round 2 審查 L4）。
+# 值是 (類別, 證據或理由[, 這個函式裡的呼叫次數，預設 1])。
+# 在已登記的函式裡多加一個呼叫，或在已登記的檔案裡新增一個函式去呼叫，都會讓下面的測試失敗。
+_LIT = "app/core_pro/literature/"
+_MT = "app/llm_service/matching_tasks/"
 PROMPT_SITES = {
     # --- 放外部文字：必須包裝，並有行為測試 ---
     # R2-6：PTSC 實驗的真實 provider 模式（主張與證據都是外部文字）。
-    "app/llm_service/ptsc_bridge.py": ("wrapped", [
+    "app/llm_service/ptsc_bridge.py::DispatcherProvider.complete": ("wrapped", [
         "test/unit/test_ptsc_ledger_and_deferral.py::test_dispatcher_provider_prompt_wraps_claim_and_evidence"]),
-    "app/llm_service/matching_tasks/task_7qachat.py": ("wrapped", [
-        W + "test_study_qa_prompt_wraps_paper_matrix_notes_and_chain_context",
+    _MT + "task_7qachat.py::TutorEngine.process_query": ("wrapped", [
+        W + "test_study_qa_prompt_wraps_paper_matrix_notes_and_chain_context"]),
+    _MT + "task_7qachat.py::TutorEngine.process_anchored_query": ("wrapped", [
         W + "test_study_anchored_explain_prompt_wraps_evidence_selection_and_translation"]),
-    "app/core_pro/study/study_routes.py": ("wrapped", [
+    "app/core_pro/study/study_routes.py::_generate_media_analysis_with_llm": ("wrapped", [
         W + "test_study_media_interpret_prompt_wraps_caption_and_ocr"]),
-    "app/llm_service/matching_tasks/task_6comp.py": ("wrapped", [
+    _MT + "task_6comp.py::Comparator.compare_pair": ("wrapped", [
         W + "test_study_comparison_prompt_wraps_both_papers"]),
-    "app/llm_service/matching_tasks/task_5interpret.py": ("wrapped", [
+    _MT + "task_5interpret.py::Interpreter.run_summary": ("wrapped", [
         W + "test_paper_summary_prompt_wraps_full_text"]),
-    "app/llm_service/matching_tasks/task_8drafter.py": ("wrapped", [
+    _MT + "task_8drafter.py::Task8Drafter._generate_text_response": ("wrapped", [
         W + "test_manuscript_drafter_wraps_retrieved_context"]),
-    "app/llm_service/matching_tasks/task_9visioner.py": ("wrapped", [
+    _MT + "task_9visioner.py::Task9Visioner.generate_image": ("wrapped", [
         W + "test_manuscript_figure_and_table_tasks_wrap_context_and_uploads"]),
-    "app/llm_service/matching_tasks/task_xtabulator.py": ("wrapped", [
+    _MT + "task_xtabulator.py::TaskXTabulator.generate_sheet": ("wrapped", [
         W + "test_manuscript_figure_and_table_tasks_wrap_context_and_uploads"]),
-    "app/llm_service/matching_tasks/task_3bc_scout.py": ("wrapped", [
+    # run_scout：第一個呼叫是 grounded 搜尋（只有使用者的查詢字串），第二個把搜尋結果包起來抽取。
+    _MT + "task_3bc_scout.py::run_scout": ("wrapped", [
+        W + "test_literature_search_extract_and_review_prompts_wrap_search_results"], 2),
+    _MT + "task_3bc_scout.py::cross_review": ("wrapped", [
         W + "test_literature_search_extract_and_review_prompts_wrap_search_results"]),
-    "app/llm_service/matching_tasks/task_3a_litchat.py": ("wrapped", [
+    _MT + "task_3a_litchat.py::compose_reply": ("wrapped", [
         I + "test_litchat_prompts_wrap_search_results_and_history"]),
-    "app/llm_service/matching_tasks/task_3search.py": ("wrapped", [
+    _MT + "task_3a_litchat.py::classify_intent": ("wrapped", [
+        I + "test_litchat_prompts_wrap_search_results_and_history"]),
+    _MT + "task_3a_litchat.py::chat_only_reply": ("wrapped", [
+        I + "test_litchat_prompts_wrap_search_results_and_history"]),
+    _MT + "task_3search.py::ContextSearcher._generate_reasoning_low_token": ("wrapped", [
         I + "test_search_reasoning_prompt_wraps_search_results"]),
-    "app/llm_service/matching_tasks/task_4cv.py": ("wrapped", [
+    _MT + "task_4cv.py::SemanticCorrector.extract_metadata": ("wrapped", [
         I + "test_task_4cv_prompts_wrap_ocr_text_and_guide"]),
-    "app/core_pro/literature/literature_translator.py": ("wrapped", [
+    _MT + "task_4cv.py::SemanticCorrector.generate_context_guide": ("wrapped", [
+        I + "test_task_4cv_prompts_wrap_ocr_text_and_guide"]),
+    _MT + "task_4cv.py::SemanticCorrector.fix_content": ("wrapped", [
+        I + "test_task_4cv_prompts_wrap_ocr_text_and_guide"]),
+    _MT + "task_4cv.py::SemanticCorrector.fix_batch": ("wrapped", [
+        I + "test_task_4cv_prompts_wrap_ocr_text_and_guide"]),
+    _LIT + "literature_translator.py::HybridTranslator._translate_gemini": ("wrapped", [
         I + "test_translator_prompts_wrap_paper_text"]),
-    "app/core_pro/literature/literature_routes.py": ("wrapped", [
+    _LIT + "literature_translator.py::HybridTranslator._translate_llm_json_batch": ("wrapped", [
+        I + "test_translator_prompts_wrap_paper_text"]),
+    _LIT + "literature_routes.py::_build_flowb_semantic_sections_task5b._run_via_dispatcher": ("wrapped", [
         I + "test_flowb_reflow_and_repair_prompts_wrap_paper_content"]),
     # --- 只送圖片 + 數值 metadata ---
-    "app/core_pro/literature/literature_latex_ocr.py": ("image_only", [
+    _LIT + "literature_latex_ocr.py::LatexOCREngine._dispatch_task_with_timeout._call_dispatch": ("image_only", [
         I + "test_image_only_prompts_carry_image_data_rule"]),
-    "app/core_pro/literature/literature_segmentizer.py": ("image_only", [
+    _LIT + "literature_segmentizer.py::Segmentizer._classify_candidate_with_llm": ("image_only", [
         I + "test_image_only_prompts_carry_image_data_rule"]),
     # --- 轉送上游已組好的 prompt ---
-    "app/llm_service/matching_tasks/task_5b_reflow.py": ("passthrough",
+    _MT + "task_5b_reflow.py::SemanticReflowTask.generate": ("passthrough",
         "只轉送 literature_flowb_helpers 組好的 reflow／JSON repair prompt（見 literature_routes 項）"),
+    _LIT + "literature_translator.py::HybridTranslator._dispatch_with_timeout._call": ("passthrough",
+        "逾時包裝：只轉送 _dispatch_llm_prompt 收到的 prompt（上游是 _translate_gemini／_translate_llm_json_batch）"),
     # --- 沒有外部文字 ---
-    "app/llm_service/llm_routes.py": ("no_external_text",
-        "連線測試與 binding 測試送固定字串"),
-    "app/llm_service/matching_tasks/task_1paqswot.py": ("no_external_text",
+    "app/llm_service/llm_routes.py::test_connection": ("no_external_text", "連線測試送固定字串"),
+    "app/llm_service/llm_routes.py::test_binding": ("no_external_text", "binding 測試送固定字串"),
+    _MT + "task_8drafter.py::Task8Drafter._detect_intent": ("no_external_text",
+        "意圖路由：只有使用者自己的指令（截斷後放在 USER_REQUEST 標記內），沒有檢索內容"),
+    _MT + "task_1paqswot.py::execute_paq_taxonomy": ("no_external_text",
         "PAQ taxonomy：只有使用者自己輸入的專案標題／關鍵字／背景與使用者編輯的軸標籤"),
-    "app/llm_service/matching_tasks/task2A_paqchat.py": ("no_external_text",
+    _MT + "task2A_paqchat.py::execute_paq_chat": ("no_external_text",
         "PAQ 對話：使用者輸入、使用者的專案設定與先前對同一份使用者資料的回覆"),
-    "app/llm_service/matching_tasks/task_2cubegen.py": ("no_external_text",
+    _MT + "task_2cubegen.py::execute_cube_gen": ("no_external_text",
         "PAQ cube：只有使用者專案背景與 taxonomy 標籤"),
 }
 
-# 會把 prompt 送進 LLM 的呼叫樣式（dispatcher／bus 介面）。
-_CALL = re.compile(
-    r"\b(dispatch_task|dispatcher\.execute|_dispatch_llm_prompt|send_message)\s*\("
-)
+# 會把 prompt 送進 LLM 的呼叫（dispatcher／bus 介面）。用 AST 找，不用逐行 regex。
+_CALL_NAMES = {"dispatch_task", "_dispatch_llm_prompt", "send_message"}
 _EXCLUDE = {
     # 傳送層本身，不組 prompt
     "app/llm_service/llm_dispatcher.py",
     "app/llm_service/llm_bus.py",
 }
+# 把送出函式當成值傳遞或改名匯入的檔案：呼叫點換了名字就逃過上面的掃描，所以必須逐一登記理由。
+_INDIRECT_OK = {
+    _LIT + "literature_latex_ocr.py": "把 dispatch_task 傳進 _dispatch_task_with_timeout（已登記的 _call_dispatch 呼叫點）",
+    "app/llm_service/ptsc_bridge.py": "dispatch_task as dispatch，存成 self.dispatch_task 後在 complete() 呼叫（已登記）",
+}
 
 
-def _scan_sites():
-    found = set()
+def _callee(node):
+    f = node.func
+    if isinstance(f, ast.Name) and f.id in _CALL_NAMES:
+        return f.id
+    if isinstance(f, ast.Attribute):
+        if f.attr in _CALL_NAMES:
+            if isinstance(f.value, ast.Name) and f.value.id == "socketio":
+                return None
+            return f.attr
+        if f.attr == "execute" and isinstance(f.value, ast.Name) and f.value.id == "dispatcher":
+            return "dispatcher.execute"
+    return None
+
+
+class _SiteVisitor(ast.NodeVisitor):
+    def __init__(self):
+        self.stack, self.calls, self.call_funcs = [], {}, set()
+
+    def _scope(self, node):
+        self.stack.append(node.name)
+        self.generic_visit(node)
+        self.stack.pop()
+
+    visit_FunctionDef = visit_AsyncFunctionDef = visit_ClassDef = _scope
+
+    def visit_Call(self, node):
+        if _callee(node):
+            key = ".".join(self.stack) or "<module>"
+            self.calls[key] = self.calls.get(key, 0) + 1
+        self.call_funcs.add(id(node.func))
+        self.generic_visit(node)
+
+
+def _scan():
+    """回傳 ({'file::Qual': 呼叫次數}, {有間接引用的檔案})。"""
+    sites, indirect = {}, set()
     for path in (REPO / "app").rglob("*.py"):
         rel = path.relative_to(REPO).as_posix()
         if rel in _EXCLUDE or "/adapter/" in rel:
             continue
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            code = line.split("#", 1)[0]
-            if not _CALL.search(code):
-                continue
-            if re.match(r"\s*(def|class)\s", code) or "socketio" in code:
-                continue
-            found.add(rel)
-            break
-    return found
+        tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        v = _SiteVisitor()
+        v.visit(tree)
+        for qual, n in v.calls.items():
+            sites[f"{rel}::{qual}"] = n
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").endswith(("llm_dispatcher", "llm_bus")):
+                if any(a.asname and a.asname != a.name for a in node.names):
+                    indirect.add(rel)
+            if isinstance(node, ast.Name) and node.id in _CALL_NAMES and isinstance(node.ctx, ast.Load) \
+                    and id(node) not in v.call_funcs:
+                indirect.add(rel)
+    return sites, indirect
+
+
+def _scan_sites():
+    return set(_scan()[0])
 
 
 def test_every_prompt_construction_site_is_classified():
-    found = _scan_sites()
-    missing = sorted(found - set(PROMPT_SITES))
-    stale = sorted(set(PROMPT_SITES) - found)
-    assert not missing, f"新的 prompt 建構點沒有列進 PROMPT_SITES（要包裝或寫明理由）：{missing}"
-    assert not stale, f"PROMPT_SITES 裡有已不存在的建構點：{stale}"
+    found, _ = _scan()
+    missing = sorted(set(found) - set(PROMPT_SITES))
+    stale = sorted(set(PROMPT_SITES) - set(found))
+    assert not missing, f"新的 prompt 呼叫點沒有列進 PROMPT_SITES（要包裝或寫明理由）：{missing}"
+    assert not stale, f"PROMPT_SITES 裡有已不存在的呼叫點：{stale}"
+    wrong = {k: (found[k], (PROMPT_SITES[k][2] if len(PROMPT_SITES[k]) > 2 else 1))
+             for k in found if k in PROMPT_SITES
+             and found[k] != (PROMPT_SITES[k][2] if len(PROMPT_SITES[k]) > 2 else 1)}
+    assert not wrong, f"已登記的函式裡呼叫次數變了（新的呼叫點要重新分類）：{wrong}"
 
 
-@pytest.mark.parametrize("rel", sorted(PROMPT_SITES))
-def test_classified_sites_have_their_guard(rel):
-    kind, evidence = PROMPT_SITES[rel]
+def test_indirect_references_to_the_send_functions_are_registered():
+    _, indirect = _scan()
+    unexplained = sorted(indirect - set(_INDIRECT_OK))
+    assert not unexplained, f"改名匯入或把送出函式當值傳遞，掃描看不到呼叫點：{unexplained}"
+
+
+@pytest.mark.parametrize("site", sorted(PROMPT_SITES))
+def test_classified_sites_have_their_guard(site):
+    rel = site.split("::", 1)[0]
+    kind, evidence = PROMPT_SITES[site][:2]
     source = (REPO / rel).read_text(encoding="utf-8")
     if kind == "wrapped":
-        assert "wrap_untrusted" in source or rel.endswith("literature_routes.py"), rel
+        assert "wrap_untrusted" in source or rel.endswith("literature_routes.py"), site
         if rel.endswith("literature_routes.py"):
             # reflow prompt 由 literature_flowb_helpers 組
             helper = (REPO / "app/core_pro/literature/literature_flowb_helpers.py").read_text(
                 encoding="utf-8")
             assert "wrap_untrusted" in helper
     if kind == "image_only":
-        assert "IMAGE_DATA_RULE" in source, rel
+        assert "IMAGE_DATA_RULE" in source, site
     if kind in ("wrapped", "image_only"):
-        assert evidence, rel
+        assert evidence, site
         for nodeid in evidence:
             file_part, func = nodeid.split("::")
             text = (REPO / file_part).read_text(encoding="utf-8")
-            assert re.search(rf"^def {re.escape(func)}\(", text, re.M), f"{rel}: 找不到測試 {nodeid}"
+            assert re.search(rf"^def {re.escape(func)}\(", text, re.M), f"{site}: 找不到測試 {nodeid}"
     else:
-        assert isinstance(evidence, str) and evidence.strip(), rel
+        assert isinstance(evidence, str) and evidence.strip(), site
+
+
+def test_scan_is_call_site_level_not_file_level(tmp_path, monkeypatch):
+    """審查 L4：在已登記為 wrapped 的檔案裡新增一個未包裝的呼叫點，必須被抓到。"""
+    fake_repo = tmp_path / "repo"
+    target = fake_repo / "app/core_pro/study/study_routes.py"
+    target.parent.mkdir(parents=True)
+    real = (REPO / "app/core_pro/study/study_routes.py").read_text(encoding="utf-8")
+    target.write_text(real + "\n\ndef _new_route_unwrapped(paper_text):\n"
+                      "    return dispatch_task('task_7_qachat', 'Summarise: ' + paper_text)\n",
+                      encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "REPO", fake_repo)
+    found, _ = _scan()
+    assert "app/core_pro/study/study_routes.py::_new_route_unwrapped" in found
+    assert "app/core_pro/study/study_routes.py::_new_route_unwrapped" not in PROMPT_SITES
+
+    # 在已登記的函式裡多加一個（未包裝的）呼叫：次數對不上登記值
+    target.write_text("def _generate_media_analysis_with_llm(kind, text):\n"
+                      "    dispatch_task('task_7_qachat', wrap_untrusted('x', text))\n"
+                      "    dispatch_task('task_7_qachat', 'raw ' + text)\n", encoding="utf-8")
+    found, _ = _scan()
+    key = "app/core_pro/study/study_routes.py::_generate_media_analysis_with_llm"
+    assert found[key] == 2 and len(PROMPT_SITES[key]) == 2  # 登記值是預設的 1 次
 
 
 # ---------------------------------------------------------------------------
