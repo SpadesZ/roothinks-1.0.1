@@ -1,5 +1,5 @@
 # 檔案路徑: app/llm_service/adapter/llm_openrouter.py
-# 版本: v0.5；更新時間: 2026-12-11 +08:00
+# 版本: v0.6；更新時間: 2026-12-11 +08:00
 # 模組定位: OpenRouter provider adapter，供 LlmBus 統一呼叫文字／多模態模型。
 # 主要責任: 建立模型 payload、編碼本地圖片、解析 usage，並支援模型清單／計價資料。
 # 上下游: LlmBus 傳入 prompt/filepaths/cancel_event；回傳 (ok, result, error)。
@@ -9,6 +9,7 @@
 # 重試／記帳契約（v0.5）: dispatcher 不再做 provider-level 重試，所以本 adapter 自己對
 #   暫時性錯誤（逾時、連線、429、5xx）重試 OPENROUTER_MAX_RETRIES 次（預設 2，與
 #   Google/OpenAI 相同）；4xx 與回應格式錯誤不重試。每次實際送出的 request 都回報 attempt。
+#   (v0.6) generate_content() 不經 dispatcher，改用 llm_usage.ledger_direct_call 自行落帳。
 # 驗證: python -m pytest test/unit/test_llm_cancellation.py test/unit/test_llm_attempt_ledger.py -q
 import base64
 import mimetypes
@@ -22,7 +23,11 @@ from app.llm_service.llm_cancellation import (
     LLMRequestCancelled,
     run_cancellable_async,
 )
-from app.llm_service.llm_usage import report_attempt_failure, report_attempt_result
+from app.llm_service.llm_usage import (
+    ledger_direct_call,
+    report_attempt_failure,
+    report_attempt_result,
+)
 
 # 值得重試的 HTTP 狀態：節流與伺服器端暫時性錯誤。其餘 4xx（含 402 credits）重試也沒用。
 _TRANSIENT_STATUS = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
@@ -152,17 +157,30 @@ class OpenRouterClient:
             "max_tokens": self.max_tokens,
         }
 
-        try:
-            res = requests.post(self.chat_endpoint, headers=self.headers, json=payload, timeout=30)
-            res.raise_for_status()
-            data = res.json()
-            
-            text = data["choices"][0]["message"]["content"]
-            tokens = data.get("usage", {}).get("total_tokens", 0)
-            
+        # R2-2：這條路徑不經 dispatcher，自己用 ledger_direct_call 落帳（單次送出、不重試）。
+        with ledger_direct_call("openrouter_generate_content", "openrouter", self.model):
+            started = time.monotonic()
+            try:
+                res = requests.post(self.chat_endpoint, headers=self.headers, json=payload, timeout=30)
+            except Exception as e:
+                report_attempt_failure(e, started)
+                raise RuntimeError(f"OpenRouter API 執行失敗: {str(e)}")
+            try:
+                res.raise_for_status()
+                data = res.json()
+                u = data.get("usage", {}) or {}
+                usage = {
+                    "input_tokens": u.get("prompt_tokens", 0) or 0,
+                    "output_tokens": u.get("completion_tokens", 0) or 0,
+                    "total_tokens": u.get("total_tokens", 0) or 0,
+                }
+                text = data["choices"][0]["message"]["content"]
+                tokens = usage["total_tokens"]
+            except Exception as e:
+                report_attempt_result(False, started)
+                raise RuntimeError(f"OpenRouter API 執行失敗: {str(e)}")
+            report_attempt_result(True, started, usage=usage)
             return {"text": text, "token_usage": tokens}
-        except Exception as e:
-            raise RuntimeError(f"OpenRouter API 執行失敗: {str(e)}")
 
     def send_text_and_optional_images(
         self, text: str, filepaths: List[str] = None, history=None, cancel_event=None
