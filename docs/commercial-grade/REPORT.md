@@ -17,7 +17,7 @@
 
 | 系統 | Repo | 起點 | 提交數 | 測試（前 → 後） | GitHub CI（最新） |
 |---|---|---|---|---|---|
-| Roothinks | SpadesZ/roothinks-1.0.1 | codex/integration-hotfix-r7-20261102 @ a0f0c32 | 9 + 文件；Round 2 再 9 + 文件 | 沒有 CI → 1969 passed, 51 skipped（b0e68bc）→ Round 2：2113 passed, 51 skipped（本機，2026-12-11） | Round 2 只在本機提交、沒有推送，沒有 CI 紀錄；Round 1 的 run ID 未經獨立驗證（見第 6 節） |
+| Roothinks | SpadesZ/roothinks-1.0.1 | codex/integration-hotfix-r7-20261102 @ a0f0c32 | 9 + 文件；Round 2 再 9 + 文件；Round 2 審查後修正再 6 + 文件 | 沒有 CI → 1969 passed, 51 skipped（b0e68bc）→ Round 2：2113 passed, 51 skipped（74d15e0，本機與 CI 相同）→ 審查後修正：2157 passed, 51 skipped（本機） | 74d15e0：run 48792148018 成功（security-regressions、unit 2113 passed／51 skipped、dependency-audit 三個 job 都成功）。審查後修正的 commit 只在本機、還沒推送，沒有 CI 紀錄（見第 6 節） |
 | Dev Triangle MCP | SpadesZ/dev-triangle-mcp | main @ 10368d6 | 16 + 文件 | 162 → 280 passed，2 個 smoke 都通過 | 見第 6 節（Actions 剛開） |
 | ASR (LAVASR) | LAVA-Cowork/LAVASR | main @ ee94334 | 11 + 文件 | main 上有 1 個舊測試本來就失敗 → 160 passed，0 失敗 | 見第 6 節 |
 | Rootmedicals | LAVA-Cowork/rootmedicals | main @ aa28f18 | 16 + 文件 | 沒有 CI → 305 passed（4 組） | 見第 6 節 |
@@ -92,8 +92,13 @@
 - **外部文字包成「不可信資料」區塊**：
   - Round 1 實際：Study 與 Manuscript 有包；文獻搜尋結果、翻譯器、task_4cv、Flow B reflow 沒包；
     中和只認 ASCII 形式的分隔字串（F3、F10）。
-  - Round 2（R2-3）：上述全部包起來；圖片 prompt 帶 IMAGE_DATA_RULE；中和改用「骨架」比對，擋全形、零寬、
-    西里爾字母等同形字；新增清單測試，任何新的 prompt 建構點沒登記就失敗。
+  - Round 2（R2-3）：上述全部包起來；圖片 prompt 帶 IMAGE_DATA_RULE；中和改用「骨架」比對，擋全形、零寬與
+    表上列出的西里爾字母同形字；新增清單測試。
+  - Round 2 更正（審查 L1、L4）：上一行原本寫「擋西里爾字母等同形字」，說得比程式強 —— 希臘大寫 Ν Ε、˱、ɗ、ʋ、ɾ、≺
+    拼成的結尾標記都穿得過。審查後改成兩層：同形字表（casefold 前也查，補上希臘／西里爾大寫、IPA、Lisu、Cherokee 等）
+    ＋不靠表的「形狀」比對：`</` 型開頭（角括號類、斜線類用 Unicode 名稱判定）後面接著 untrusted_data 形狀、而且
+    裡面有任何非 ASCII、非中日韓的字元，就一律中和。限制：沒有斜線的「開頭」標記只走同形字表。清單測試原本只看
+    檔案，同一個檔案裡新增的未包裝呼叫抓不到；現在以「檔案::函式」加呼叫次數為單位。
 - **新增 `app/orchestration/` Track 1 控制層**：
   - checkpoint 和 state_version；
   - 過期訊號丟掉；
@@ -121,19 +126,31 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
 | F3 文獻搜尋、翻譯器、task_4cv、Flow B 沒包成不可信資料 | Medium | 已修（R2-3） | 見上 | `test_untrusted_prompt_inventory.py` |
 | F4 翻譯器重試疊加、放棄的執行緒繼續打 | Medium | 已修（R2-2） | 一個請求一條 provider 鏈；逾時取消；失敗不逐塊再打雲端 | `test_translator_single_request_chain.py` |
 | F5 Study 停不下來 | Medium | 已修（R2-5），有一項限制 | 見上；矩陣還沒有可見的停止按鈕（第 5 節） | `test_study_cancel_e2e.py`（真的 OpenAI adapter＋假的 httpx transport） |
-| F6 PTSC 框架沒接帳本、沒有真實 provider | Medium | 已修（R2-6），有一項限制 | 每次呼叫在 `llm_usage.experiment_context(run_id, trial_id, group)` 內進行並落帳；`app/llm_service/ptsc_bridge.py`（UsageLedger、DispatcherProvider）；CLI `--provider llm --confirm-real-provider`（不在 CI 跑）；prereg-v0.2 加入 Incorrect-Hypothesis Contamination 與 Specialization Retention。E 組「等資源」仍是等呼叫次數（第 5 節） | `test_ptsc_ledger_and_deferral.py` |
+| F6 PTSC 框架沒接帳本、沒有真實 provider | Medium | 已修（R2-6；真實 provider 模式在審查 M1 後才真的能綁定），有一項限制 | 每次呼叫在 `llm_usage.experiment_context(run_id, trial_id, group)` 內進行並落帳；`app/llm_service/ptsc_bridge.py`（UsageLedger、DispatcherProvider）；CLI `--provider llm --confirm-real-provider`（不在 CI 跑）；prereg-v0.2 加入 Incorrect-Hypothesis Contamination 與 Specialization Retention。E 組「等資源」仍是等呼叫次數（第 5 節） | `test_ptsc_ledger_and_deferral.py` |
 | F7 跳過原因寫錯 | Low | 已修（文件） | 第 7 節、HANDOFF §3 更正 | — |
 | F8 `/llm` 連線測試沒記帳 | Low | 已修（R2-2） | 連線測試經 bus、在 `ledger_direct_call` 內進行 | `test_llm_direct_calls_ledger.py` |
 | F9 `google-generativeai==0.8.6` 已停止支援 | Low | 延後（第 5 節） | 只記錄，沒有換 SDK | — |
-| F10 中和只認 ASCII | Low | 已修（R2-3） | 骨架比對＋同形字表 | `test_untrusted_prompt_inventory.py` |
+| F10 中和只認 ASCII | Low | 已修（R2-3；審查 L1 指出表不夠，已補「形狀」比對） | 骨架比對＋同形字表＋結尾標記形狀比對 | `test_untrusted_prompt_inventory.py`、`test_untrusted_homoglyph_property.py` |
 | F11 CSRF 失敗導向 `request.referrer` | Low | 已修（R2-7） | 只接受同主機的 Referer，路徑再過 `safe_next_url` | `test_csrf_redirect.py` |
 | F12 超額訊號被丟掉 | Low | 已修 | 因上限／冷卻被擋的訊號改為延後（`signal_deferred`），狀態前進後交還呼叫端（`signal_carried`、`take_carried()`），harness 重新檢查後重送 | `test_ptsc_ledger_and_deferral.py`、`test_orchestration_track1.py` |
 | G10 CI | — | 已做 | unit job 本來就收 `tests` 與 `test/unit` 整個目錄；新增 `dependency-audit` job（pip-audit，只報告） | `test_ci_workflow.py` |
 
+**Round 2 獨立審查（第 1 輪，89 分）之後的修正**（審查以 `74d15e0` 為準；先紅後綠的失敗訊息寫在各 commit 訊息裡）：
+
+| 發現 | 嚴重度 | 狀態 | 做了什麼 | 回歸測試 |
+|---|---|---|---|---|
+| M1 PTSC 真實 provider 模式照文件跑不起來，而且靜默失敗 | Medium | 已修 | `ptsc_t1` 加進 `init_db()` 的白名單（以前每次啟動被 `DELETE ... NOT IN` 清掉）與 `/llm` 清單；`/binding/update`、`/binding/lock`、`/binding/unlock` 改到 0 列時回 404；CLI 在每個 trial 都 provider_failed 時結束碼 3 | `test_ptsc_real_mode_bindable.py`（照文件綁定後經真的 dispatcher 跑完；provider 只在 LlmBus 換成假的） |
+| L1 同形字表漏掉希臘大寫、IPA 等 | Low | 已修（有一項限制） | 見第 3 節「外部文字」；開頭標記只走同形字表 | `test_untrusted_homoglyph_property.py`（審查列的 6 個例子＋固定 seed 的性質測試：3200 個隨機替換的結尾標記、1200 段多語內文不被改動） |
+| L2 `verify_fresh_bootstrap.py` 照文件跑四項全 FAIL | Low | 已修 | 環境沒設金鑰時，自己產生一組只給這次執行用的隨機金鑰；其他會呼叫 `create_app()` 的腳本在檔頭註明要用與目標環境相同的金鑰 | `test_verify_fresh_bootstrap_keys.py`（含在拋棄式 git worktree 上照文件指令實跑） |
+| L3 「沒有推送、沒有 CI 紀錄」過時 | Low | 已修（文件） | 第 1、6 節改成實際的 CI 紀錄 | — |
+| L4 prompt 清單只到檔案層級 | Low | 已修 | AST 掃描，以「檔案::函式」與呼叫次數登記 33 個呼叫點；改名匯入或把送出函式當值傳遞的檔案要另外登記 | `test_untrusted_prompt_inventory.py` |
+| L5 有已知漏洞的間接相依 | Low | 已修（三個套件）；F9 仍延後 | dnspython 2.9.2、filelock 4.3.0、pyasn1 0.6.5；pip-audit 對新 lock：沒有已知漏洞 | `test_py312_lock.py::test_lock_has_no_known_advisory_versions_of_audited_packages` |
+
 有兩個舊測試鎖住了審查點名的錯誤行為，Round 2 改了它們並在 commit 說明原因：
 `test_input_safety.py` 的範本 SECRET_KEY 測試（原本斷言開發模式可豁免，F2），以及
 `test_orchestration_track1.py` 的上限／冷卻測試（原本斷言 `signal_dropped`，F12）。
-沒有刪除、跳過或放寬其他測試。
+沒有刪除、跳過或放寬其他測試。審查後的修正只改了一個舊測試的假 DB：`test_llm_binding_guard.py` 補上
+`execute_update`（路由改用它取得影響列數），斷言沒有改。
 
 ### Phase 2：Dev Triangle MCP
 
@@ -202,6 +219,10 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
    - **正式站 VM 要搬遷**：VM 上有一份本機修改過的 `docker-compose.override.yml`（正式站專用的 CORS 等設定）。
      更新前要把裡面的設定搬進 `.env` 或 `docker-compose.prod.yml`，再刪掉 override 檔。步驟見 `HANDOFF.md` §5。
    - `main.py` 直接執行時預設綁 127.0.0.1（`FLASK_HOST` 可改）。
+   - （審查後修正）`/api/llm/binding/update`、`/binding/lock`、`/binding/unlock` 對不存在的 task_id 回 404（以前回成功）。
+     `/llm` 清單最後多一個實驗用的 `ptsc_t1`。runtime lock 升級 dnspython、filelock、pyasn1，更新時要重建映像。
+     `scripts/verify_fresh_bootstrap.py` 不必先設金鑰；其他會開 app 的腳本（claim_projects、export_references 等）
+     要先 export 與目標環境相同的 SECRET_KEY／FERNET_KEY（這些腳本不讀 .env）。
 4. **ASR**：
    - 正式環境請用 gunicorn（`wsgi.py` + `gunicorn.conf.py`）。
    - 新增套件 `gunicorn==23.0.0`。
@@ -228,10 +249,11 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
   等預算比較靠每 trial 同一個 `--budget-tokens` 上限；prereg 寫明 `tokens_mean` 必須和品質一起報告。
   fixture-v1 沒有獨立的錯誤假說標註，所以 Incorrect-Hypothesis Contamination 的 `final_rate` 與偽反例採納率重疊，
   需要 fixture-v2。
-- pip-audit（G10 新增的報告，不屬於審查發現）：本機對 `requirements-py312.lock` 跑出 3 個間接相依有已知弱點：
-  dnspython 2.9.0（修在 2.9.2）、filelock 4.2.1（修在 4.3.0）、pyasn1 0.6.4（修在 0.6.5），共 35 筆 advisory；
-  torch／torchvision 是 URL 需求，pip-audit 跳過。這輪沒有升級：要重新產生 hash-pinned lock 並重建映像，而這台機器
-  拿不到 torch，無法驗證整個映像。建議下一輪處理。
+- pip-audit（G10 新增的報告）：Round 2 時 `requirements-py312.lock` 有 3 個間接相依有已知弱點（dnspython 2.9.0、
+  filelock 4.2.1、pyasn1 0.6.4，共 35 筆 advisory）。審查後（L5）已升到 2.9.2、4.3.0、0.6.5，pip-audit 對新 lock 回報
+  沒有已知漏洞（torch／torchvision 是 URL 需求，pip-audit 跳過）。剩下的風險：這台機器連不到 torch 的下載主機，
+  所以 lock 是直接改這三筆的版本與 PyPI 官方 hash，沒有整份重跑 uv；Docker 映像也沒有重建。三個套件在 venv 裡已換成新版、
+  全部測試通過，但 torch 相關程式碼沒有和新版一起實跑。
 
 **Roothinks Round 2 不在範圍內（G11）**
 真實 provider 的實驗 run、真實多語音訊金標集、臨床或專家評估、GPU 量測、負載與長時間測試、備份與還原演練、
@@ -263,9 +285,13 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
 
 最終結果見 `PHASE_RESULTS.md` 最後一節「最終累積重審」。
 
-**Roothinks 補充（Round 2）**：PHASE_RESULTS 裡 Roothinks 的 CI run ID（48743418262、48750191748）「success」沒有經過
-獨立驗證：審查時拿不到 GitHub API。Round 2 的 commit 只在本機分支，沒有推送，所以也沒有 CI 紀錄；
-Round 2 的測試數字是本機跑的（第 1 節）。
+**Roothinks 補充（Round 2）**：
+- Round 2 曾寫「commit 只在本機、沒有推送、沒有 CI 紀錄」，這已經過時（審查 L3）。`74d15e0` 已在 GitHub 上，
+  CI run 48792148018 成功：security-regressions 成功、unit 成功（2113 passed、51 skipped，和本機相同）、
+  dependency-audit 成功（只報告；當時報出 3 個套件 35 筆 advisory，審查後已升級，見第 5 節）。
+  `b0e68bc` 的 run 48775304302 也成功。
+- PHASE_RESULTS 裡 Round 1 的 run ID 48743418262（`55c8908`）與 48750191748（`7bed9f3`）用 `gh run list` 查過，結論都是 success。
+- 審查後修正的 commit 目前只在本機分支，還沒推送，所以沒有 CI 紀錄；它們的測試數字（2157 passed、51 skipped）是本機跑的。
 ## 7. 沒做到或沒驗證的
 
 - **Roothinks**：
@@ -275,7 +301,11 @@ Round 2 的測試數字是本機跑的（第 1 節）。
   - 這台機器下載不到 torch（pytorch 下載站被擋），venv 用的是 lock 減掉 torch；torch 相關程式碼沒有在這裡實跑。
   - F9：`google-generativeai==0.8.6` 已停止支援（end-of-support），import 時印 FutureWarning（`llm_google.py`）。
     對「商用等級」來說這是風險；換 SDK 延後（第 5 節）。
-  - PTSC：真實 provider 模式已寫好並用假的 dispatch 測過，**沒有**用真實模型跑過。
+  - PTSC：真實 provider 模式已寫好並用假的 dispatch／假的 LlmBus 測過，**沒有**用真實模型跑過。
+    Round 2 原本照文件（`--task-id ptsc_t1`）根本綁不上模型，每個 trial 都失敗而 CLI 仍回 0（審查 M1）；已修。
+  - 不可信資料中和：沒有斜線的「開頭」標記只靠同形字表，表外的同形字拼出的開頭標記不保證被中和（它不能關閉資料區塊）。
+    這台機器拿不到 Unicode 的 confusables.txt，同形字表是手列的；結尾標記由「形狀」比對兜底，不靠表。
+  - `validation/python312/requirements.lock`（舊的驗證快照，CI 與 Dockerfile 不用它）沒有跟著升級。
 - **ASR**：Docker 映像、GPU、GKE 部署都沒有在真機上建或跑過；只跑了單元測試。
 - **Rootmedicals 舊問題**（不是這次造成的）：
   - `state_db.save_retrieval_log` 仍存原始病歷摘要；`/retrieval/{id}` 會回傳它（在金鑰後面）。
@@ -296,3 +326,5 @@ Round 2 的測試數字是本機跑的（第 1 節）。
   5. Roothinks Round 2（比較 `b0e68bc` 與分支最新；commit 訊息裡有先紅後綠的失敗訊息）：
      `f78809f` R2-1 Gemini 重試、`c0d09ee` 與 `41a275a` R2-2、`5646d8a` R2-3、`b613055` R2-4（部署）、
      `cd01162` F11、`e39f0ed` R2-5（Study 取消）、`a4c2e7a` R2-6／F12（PTSC）、`9da7af3` G10（CI pip-audit）。
+  6. Roothinks Round 2 審查後修正（比較 `74d15e0` 與分支最新）：`333b91b` M1（PTSC 可綁定）、`ad07ace` L1（同形字）、
+     `b249726` L2（fresh bootstrap）、`d2c408c` L4（呼叫點清單）、`bb8612e` L5（依賴升級），以及文件 commit（L3 等）。
