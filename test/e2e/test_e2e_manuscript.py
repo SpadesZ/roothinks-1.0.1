@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_manuscript.py
-# 建立時間: 2026-12-12 +08:00；版本: v1.0（Round 3 審查 r3a H1、M6）
+# 建立時間: 2026-12-12 +08:00；版本: v1.1（Round 3 審查 r3a H1、M6；v1.1 存檔訊息與面板標題用中文）
 # 目的: 寫論文（Manuscript）的主要任務在真的瀏覽器裡走一遍（真 app、假模型、合成資料）：
 #   1. 儲存型 XSS（H1）：使用者在 AI 起草對話打的 HTML、模型回覆夾帶的 HTML、別人存進章節／全文的 HTML，
 #      送出當下、重新整理後、以及「另一位成員（reader，檢視者）」開啟時都只能顯示成文字，不能執行。
@@ -143,6 +143,8 @@ def test_writing_task_draft_import_save_and_cite(site, driver):
     save.click()
     B.wait_for(drv, lambda d: d.execute_script(
         "return Array.from(document.querySelectorAll('#sectionVersion option')).some(o => /V0\\.1/.test(o.textContent))"), 20)
+    status = drv.find_element(By.ID, "saveStatus").text
+    assert "saved as" not in status.lower() and "V0.1" in status, f"存檔後的狀態不是中文或沒寫版本：{status!r}"
 
     # 引用：點正文段落 → 「引用」→ 建議卡 → 採用（只記錄，不改正文）
     before = drv.execute_script("return document.getElementById('editorCanvas').innerText")
@@ -154,6 +156,9 @@ def test_writing_task_draft_import_save_and_cite(site, driver):
     cite.click()
     B.wait_for(drv, lambda d: d.execute_script(
         "var h = document.getElementById('citSuggestions'); return h && !h.querySelector('.spinner-border') && h.innerText.trim().length > 0"), 20)
+    title = drv.find_element(By.ID, "citationOffcanvasLabel").text
+    heading = drv.execute_script("return document.body.innerText")
+    assert "(Citation)" not in title and "(Manuscript)" not in heading, f"面板或頁首仍是中英混排：{title!r}"
     accept = drv.find_elements(By.CSS_SELECTOR, "#citSuggestions .cit-accept")
     assert accept, "引用建議沒有任何可採用的文獻：" + drv.execute_script(
         "return document.getElementById('citSuggestions').innerText")
