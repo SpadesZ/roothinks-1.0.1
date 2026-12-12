@@ -209,6 +209,8 @@ def _writing(S, drv, site, w):
     card_btn = B.wait_for(drv, lambda d: d.find_element(By.CSS_SELECTOR, "#chatCanvas .draft-card-btn"), 40)
     drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", card_btn)
     S.shot(drv, 5, "manuscript", "drafted", w, "AI 起草：對話與草稿卡（文字照原樣顯示）")
+    # 拍照時窄寬度會重排版面，按鈕可能被推出畫面：按之前再捲一次。
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", card_btn)
     card_btn.click()
     B.wait_for(drv, lambda d: "Perovskite films" in d.find_element(By.ID, "editorCanvas").text, 15)
     S.shot(drv, 5, "manuscript", "imported", w, "草稿放進「章節編輯」")
