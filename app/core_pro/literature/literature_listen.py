@@ -5,7 +5,7 @@
 # 上下游: Literature routes/runner 呼叫本層，讀寫 data/<pid>/literature、EvidenceSegment 與 LLM task，結果回到 Literature UI。
 # 維護邊界: 維持 PID/paper_id 隔離、來源 lineage、segment identity 與可重跑性；fallback 不得冒充高品質完成。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/core_proc/literature/Literature_listen.py) #版本 v1.0 #更版時間 20260206-1635
+#路徑(./app/core_proc/literature/Literature_listen.py) #版本 v1.1（r3a M2：沒帶 pid 只落在自己的專案）#更版時間 20261212
 import os
 import threading
 import json
@@ -52,8 +52,9 @@ def register_routes(bp):
         target_ids = data.get('paper_ids', [])
         pid = (data.get('pid') or '').strip()
         if not pid:
-            proj = Project.query.filter_by(status='formal').order_by(Project.created_at.desc()).first()
-            pid = proj.project_id if proj else ''
+            # Round 3 review a M2：只落在使用者自己的正式專案。
+            from app.security import latest_accessible_formal_pid
+            pid = latest_accessible_formal_pid(module='literature')
 
         if not pid:
             return jsonify({"ok": False, "msg": "Missing project id (pid). Please select project in PAQ first."}), 400

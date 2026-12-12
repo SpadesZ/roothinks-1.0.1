@@ -1,11 +1,12 @@
-<!-- Roothinks source maintenance contract
+{# Roothinks source maintenance contract
   檔案路徑: app/templates/errors/403_module.html
   模組定位: Flask/Jinja 呈現層；建立頁面結構與前端腳本所依賴的穩定 DOM contract。
   主要責任: 宣告可存取的頁面結構、表單/狀態容器與靜態資源接線；不承擔授權判斷。
   上下游: Flask route 注入 session/PID/initial data，模板載入 static CSS/JS，使用者操作再回到後端 API。
   維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
   驗證: python -m pytest test/integration_smoke/test_routes_smoke.py -q；再以登入後瀏覽器檢查對應頁面。
--->
+  版本: v1.1（Round 3 review a M2：依 reason 說明——section_scoped 才說「限定編輯」，非成員另有說明，不再替使用者編造角色）
+#}
 {# 模組層權限不足的說明頁。
    刻意講清楚「為什麼看不到」而不是丟一個冷冰冰的 403——
    限定編輯看到空白或錯誤頁只會來問人，說明角色與去處才省得掉那趟。 #}
@@ -21,26 +22,38 @@
 </head>
 <body class="bg-light">
 {% include '_navbar.html' %}
-<div class="container" style="max-width: 640px; margin-top: 8vh;">
+<main class="container" style="max-width: 640px; margin-top: 8vh;">
     <div class="card shadow-sm border-0">
         <div class="card-body p-4 text-center">
             <i class="bi bi-shield-lock text-secondary" style="font-size: 3rem;"></i>
-            <h5 class="fw-bold mt-3 mb-2">這個模組不在你的權限範圍內</h5>
+            {% if reason == 'section_scoped' %}
+            <h1 class="h5 fw-bold mt-3 mb-2">這個模組不在你的權限範圍內</h1>
             <p class="text-muted mb-1">
                 你在這個專案的角色是<strong>限定編輯</strong>，
-                只能存取<strong>論文手稿（Manuscript）</strong>中被指派給你的章節。
+                只能存取<strong>寫論文</strong>中被指派給你的章節。
             </p>
             <p class="text-muted small mb-4">
                 需要其他模組的權限，請專案擁有者調整你的角色。
             </p>
+            {% else %}
+            <h1 class="h5 fw-bold mt-3 mb-2">你不是這個研究的成員</h1>
+            <p class="text-muted mb-1">
+                這個研究沒有把你的帳號加入成員，所以不能開啟。
+            </p>
+            <p class="text-muted small mb-4">
+                如果你應該可以看到它，請專案負責人把你加入；或回「我的研究」開啟你自己的研究。
+            </p>
+            {% endif %}
+            {% if reason == 'section_scoped' %}
             <a href="/manuscript" class="btn btn-primary">
                 <i class="bi bi-pen me-1"></i>前往我的章節
             </a>
+            {% endif %}
             <a href="/" class="btn btn-outline-secondary ms-2">
-                <i class="bi bi-speedometer2 me-1"></i>回 Dashboard
+                <i class="bi bi-house me-1" aria-hidden="true"></i>回到我的研究
             </a>
         </div>
     </div>
-</div>
+</main>
 </body>
 </html>

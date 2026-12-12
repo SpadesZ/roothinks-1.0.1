@@ -2,7 +2,7 @@
 # 上下游: Flask-Login/route decorator -> User/Project/WorkspaceMember/Session -> 各 Blueprint 的授權與序列化。
 # 檔案路徑: app/security.py
 # 產生時間: 2026-07-04 00:00 +08:00
-# 版本: v1.1
+# 版本: v1.2（Round 3 review a M2：latest_accessible_formal_pid／module_denial_reason——沒帶 pid 時只落在自己的專案，權限頁不編造角色）
 # 模組定位:
 #   Roothinks 安全核心：請求驗證、專案存取控制、工作區角色授權。
 # 主要責任: 集中輸入/路徑驗證、token/session 認證與 workspace/project 授權 decorator，作為所有 Blueprint 的信任邊界。
@@ -730,6 +730,88 @@ def _has_any_non_section_scoped_membership(user_id: int) -> bool:
         # 查不出來時保守放行：這個分支只在「沒帶 pid」時走到，
         # 真正的資料存取仍會帶 pid 再被擋一次。
         return True
+
+
+def project_exists(pid: Optional[str]) -> bool:
+    """這個 pid（base 或 formal 形式）在 Project 表裡是否存在。"""
+    aliases = _normalize_pid_aliases(pid or "")
+    if not aliases:
+        return False
+    try:
+        from app.models import Project
+
+        return Project.query.filter(Project.project_id.in_(aliases)).first() is not None
+    except Exception:
+        LOGGER.exception("project_exists failed pid=%s", pid)
+        return True  # 查不出來時不要謊稱「不存在」，交給權限頁處理
+
+
+def module_denial_reason(user_id: int, pid: Optional[str]) -> str:
+    """模組被擋時的原因（Round 3 review a M2：權限頁不可以替使用者編造角色）。
+
+    - ``not_found``：帶了 pid，但這個專案不存在 → 頁面給 404。
+    - ``not_member``：專案存在，但使用者不是成員。
+    - ``section_scoped``：使用者在這個專案（或沒帶 pid 時：所有專案）都只是限定編輯。
+    """
+    if pid:
+        if not project_exists(pid):
+            return "not_found"
+        role = get_workspace_role(user_id, pid)
+        if role is None:
+            return "not_member"
+        return "section_scoped" if is_section_scoped_role(role) else "not_member"
+    return "section_scoped"
+
+
+def latest_accessible_formal_pid(module: Optional[str] = None) -> str:
+    """回傳「目前使用者」可以進的最新正式專案 pid；沒有就回 ''。
+
+    Round 3 review a M2：Study／Manuscript／Literature 管線在沒帶 pid 時，原本直接拿
+    「全站最新的正式專案」——新帳號一點進去就落在別人的專案（洩漏 pid，還顯示錯的角色）。
+    這裡只看使用者自己的成員資格（session 模式）或 token ACL（Bearer 模式）；
+    ``module`` 不允許限定編輯時，跳過使用者只是限定編輯的專案。
+    AUTH_MODE=none（開發／測試、沒有帳號）維持原行為：沒有「別人」可以洩漏給誰。
+    """
+    try:
+        from app.models import Project
+
+        rows = (
+            Project.query.filter_by(status="formal")
+            .order_by(Project.created_at.desc())
+            .all()
+        )
+    except Exception:
+        LOGGER.exception("latest_accessible_formal_pid query failed")
+        return ""
+
+    mode = _get_auth_mode()
+    uid = None
+    if mode == "session":
+        try:
+            from flask_login import current_user
+
+            if current_user.is_authenticated:
+                uid = current_user.id
+        except Exception:
+            uid = None
+        if uid is None:
+            return ""
+    token = getattr(g, "auth_token", "") or ""
+
+    for proj in rows:
+        pid = str(proj.project_id or "").strip()
+        if not pid:
+            continue
+        if token and not check_ownership(token, pid):
+            continue
+        if uid is not None:
+            role = get_workspace_role(uid, pid)
+            if role is None:
+                continue
+            if module and module not in COAUTHOR_ALLOWED_MODULES and is_section_scoped_role(role):
+                continue
+        return pid
+    return ""
 
 
 def request_pid() -> Optional[str]:
