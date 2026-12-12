@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_interact.js
-/* 路徑(./app/static/js/paq_interact.js) #版本 v4.0 #更版時間 20261211 */
+/* 路徑(./app/static/js/paq_interact.js) #版本 v4.1（r3a M4：立方體失敗依原因顯示白話訊息，不顯示 HTTP 代碼、不 console.error） #更版時間 20261212 */
 /* v4.0（Round 3）：打字或增刪標籤不再默默鎖住「AI 全新生成」；全新生成一律先預覽、採用後可復原。 */
 /**
  * ==================================================================================
@@ -468,7 +468,8 @@ async function runCubeTask() {
     if (typeof CubeRenderer !== 'undefined') {
         CubeRenderer.clear(containerId);
     }
-    
+    showCubeError('');
+
     if(btn) btn.disabled = true;
     if(loading) loading.classList.remove('d-none');
 
@@ -480,55 +481,64 @@ async function runCubeTask() {
         const tz = currentData.axis_tags.z || [];
 
         if (tx.length === 0 || ty.length === 0 || tz.length === 0) {
-            throw new Error("Taxonomy is incomplete. Please complete Task 1 first (Ensure all axes have tags).");
+            showCubeError('三個軸都要至少有一個分類標籤，才能生成研究立方體。請先完成「步驟 1：研究分類軸」。');
+            return;
         }
 
-    // v3.8 增修起點 ================================================================
-        const res = await fetch('/api/paq/run_task', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                pid: currentPid,
-                task_id: 'task_2cubegen',
-                input_data: {
-                    labels: currentData.axis_labels, 
-                    tags: currentData.axis_tags      
-                }
-            })
-        });
-        
-        // === [新增防呆機制] ===
-        if (!res.ok) {
-            throw new Error(`伺服器連線或運算異常 (HTTP ${res.status})。可能是 AI 運算逾時，請稍後再試。`);
+        let res;
+        try {
+            res = await fetch('/api/paq/run_task', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    pid: currentPid,
+                    task_id: 'task_2cubegen',
+                    input_data: {
+                        labels: currentData.axis_labels,
+                        tags: currentData.axis_tags
+                    }
+                })
+            });
+        } catch (_networkErr) {
+            showCubeError('連不上伺服器，請確認網路連線後再按一次「生成研究立方體」。');
+            return;
         }
-        // ======================
 
-        const result = await res.json();
-         
-    //v3.8 增修終點============================================= ======================    
+        // Round 3 review a M4：伺服器會依原因給白話訊息（格式不對／AI 沒回應／分類不完整）；
+        // 不再一律說「可能是 AI 運算逾時」，也不顯示 HTTP 代碼。
+        let result = null;
+        try { result = await res.json(); } catch (_parseErr) { result = null; }
 
-        if (result.success && result.data && result.data.view_data) {
+        if (res.ok && result && result.success && result.data && result.data.view_data) {
             if (typeof CubeRenderer !== 'undefined') {
                 CubeRenderer.renderVoxels(containerId, {
                     voxels: result.data.view_data,
                     axis_labels: currentData.axis_labels
                 });
             } else {
-                 throw new Error('CubeRenderer library not loaded.');
+                showCubeError('畫立方體的元件沒有載入完成，請重新整理頁面後再試。');
             }
-        } else {
-            const el = document.getElementById(containerId);
-            if(el) el.innerHTML = `<div class="text-danger text-center mt-5">AI Error: ${escapeHtml(result.message || 'No Data')}</div>`;
+            return;
         }
-
-    } catch (e) {
-        console.error(e);
-        const el = document.getElementById(containerId);
-        if(el) el.innerHTML = `<div class="text-danger text-center mt-5">System Error: ${escapeHtml(e.message)}</div>`;
+        const msg = (result && typeof result.message === 'string' && result.error)
+            ? result.message
+            : '生成研究立方體時發生問題，請稍後再試。';
+        showCubeError(msg);
     } finally {
         if(btn) btn.disabled = false;
         if(loading) loading.classList.add('d-none');
     }
+}
+
+/** 立方體區的錯誤槽（textContent，不經 innerHTML）；空字串表示清除。 */
+function showCubeError(message) {
+    const box = document.getElementById('cube-error');
+    if (!box) {
+        if (message) RtUI.notify(message);
+        return;
+    }
+    box.textContent = message || '';
+    box.classList.toggle('d-none', !message);
 }
 
 // ==================================================================================

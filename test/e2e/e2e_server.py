@@ -99,6 +99,7 @@ def _fake_comparison(prompt):
 
 XSS_PROBE = "xss-probe"  # 使用者訊息含這個字時，假模型在回覆裡夾帶 HTML，測「模型輸出」也不會被執行
 MODEL_XSS = '<img src=x onerror="window.__xss=22">'
+CUBE_BAD_PROBE = "bad-format"  # 軸名稱含這個字時，假模型回不能用的立方體格式（同一台伺服器就能測錯誤訊息）
 
 
 def _fake_drafter(prompt):
@@ -116,8 +117,8 @@ def _fake_drafter(prompt):
 
 def _fake_cube(prompt):
     """task_2cubegen 的假回覆：照 prompt 裡三個軸的標籤，回兩個高潛力交點（voxels）。E2E_FAKE_CUBE=bad 時回不能用的格式，
-    測「模型格式錯誤」的錯誤訊息（審查 r3a M4）。"""
-    if os.environ.get("E2E_FAKE_CUBE") == "bad":
+    測「模型格式錯誤」的錯誤訊息（審查 r3a M4）；軸名稱含 CUBE_BAD_PROBE 時也一樣。"""
+    if os.environ.get("E2E_FAKE_CUBE") == "bad" or CUBE_BAD_PROBE in (prompt or ""):
         return "這不是 JSON"
     tags = {}
     for axis in ("X", "Y", "Z"):
