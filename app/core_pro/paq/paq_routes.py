@@ -5,7 +5,7 @@
 # 上下游: Dashboard/PAQ 頁面 -> PAQ routes/core -> Project 與 data/<pid>/literature/paq_records。
 # 維護邊界: 設定與共享狀態只能在既定初始化邊界改動；錯誤不得以表面成功掩蓋資料或授權不完整。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/core_pro/paq/paq_routes.py) #版本 v2.8（r3a M4：立方體失敗依原因回白話訊息、轉正回傳 formal_pid）#更版時間 20261212
+#路徑(./app/core_pro/paq/paq_routes.py) #版本 v2.9（r3b M1：正式研究可用固定分類軸補生成一次立方體；v2.8 r3a M4：立方體失敗依原因回白話訊息、轉正回傳 formal_pid）#更版時間 20261212
 # v2.7（Round 3 U6）：task_1paqswot 支援 input_data.preview=true —— 只回傳 AI 結果，不寫 PaqSurvey、
 #   不寫 taxonomy_v1.json。前端「全新生成」先顯示新舊對照，使用者按「採用」才經 /save_taxonomy 存檔；
 #   「捨棄」時使用者原本的修改完全沒被動過。
@@ -278,6 +278,18 @@ def run_paq_task():
                 'axis_labels': input_data.get('labels', {}),
                 'axis_tags': input_data.get('tags', {})
             }
+            if project.status == 'formal':
+                # R3b M1：沒有立方體就轉正的正式研究，要能補生成，否則「定題目」永遠無法完成。
+                # 正式研究的分類軸已固定：一律用伺服器存的分類軸，不用瀏覽器送來的；
+                # 已經有立方體就不再覆蓋（正式研究的架構定案後不變）。
+                survey = PaqSurvey.query.filter_by(project_ref_id=project.id).first()
+                if survey is not None and survey.cube_data:
+                    return jsonify({'success': False, 'error': 'fixed',
+                                    'message': '這個正式研究已經有研究立方體，分類架構已固定，不會重新生成。'}), 409
+                taxonomy_context = {
+                    'axis_labels': (survey.axis_labels if survey else None) or {},
+                    'axis_tags': (survey.axis_tags if survey else None) or {},
+                }
             
             success, result = task_2cubegen.execute_cube_gen(context, taxonomy_context)
             if success:

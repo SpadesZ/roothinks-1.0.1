@@ -72,3 +72,42 @@ def test_promote_returns_formal_pid(client):
     body = r.get_json()
     assert r.status_code == 200 and body["success"], body
     assert body.get("formal_pid") == f"{PID}-p", f"轉正成功卻沒有回傳正式研究的 pid：{body}"
+
+
+def _promote_without_cube(client):
+    """轉正前只存分類軸、不生成立方體（審查 r3b M1 的重現步驟）。"""
+    saved = client.post("/api/paq/save_taxonomy", json={"pid": PID, "labels": {"x": "方法", "y": "對象", "z": "結果"},
+                                                         "tags": {"x": ["m1"], "y": ["o1"], "z": ["r1"]}})
+    assert saved.status_code == 200, saved.get_data(as_text=True)
+    r = client.post("/api/paq/promote", json={"pid": PID, "final_topic": "沒有立方體的研究"})
+    assert r.status_code == 200, r.get_data(as_text=True)
+    return r.get_json()["formal_pid"]
+
+
+def test_formal_study_without_cube_can_generate_it_from_its_fixed_axes(client, monkeypatch):
+    """R3b M1：沒有立方體就轉正 → 正式研究的「定題目」永遠無法完成。
+
+    正式研究要能補生成立方體，而且一定用**已固定的分類軸**（伺服器存的），
+    不得用瀏覽器送來的分類（那等於在正式研究裡改分類軸）。生成一次之後就固定，不再覆蓋。
+    """
+    formal = _promote_without_cube(client)
+    from app.llm_service.matching_tasks import task_2cubegen
+    seen = []
+
+    def fake(ctx, tax):
+        seen.append(tax)
+        return True, {"voxels": [{"x": "m1", "y": "o1", "z": "r1", "value": 1}]}
+
+    monkeypatch.setattr(task_2cubegen, "execute_cube_gen", fake)
+    r = client.post("/api/paq/run_task", json={"pid": formal, "task_id": "task_2cubegen", "input_data": {
+        "labels": {"x": "瀏覽器改的", "y": "Y", "z": "Z"}, "tags": {"x": ["hacked"], "y": ["b"], "z": ["c"]}}})
+    assert r.status_code == 200 and r.get_json()["success"], r.get_data(as_text=True)
+    assert seen and seen[0]["axis_tags"] == {"x": ["m1"], "y": ["o1"], "z": ["r1"]}, (
+        f"正式研究的立方體沒有用固定的分類軸：{seen}")
+    assert seen[0]["axis_labels"]["x"] == "方法"
+    state = client.get(f"/api/paq/status/{formal}").get_json()
+    survey = (state.get("data") or state).get("survey") or {}
+    assert survey.get("cube_data"), f"生成後正式研究仍沒有立方體：{survey}"
+    again = client.post("/api/paq/run_task", json={"pid": formal, "task_id": "task_2cubegen", "input_data": {}})
+    assert again.status_code == 409, f"正式研究的立方體被重新生成覆蓋（{again.status_code}）"
+    assert "已經有" in again.get_json()["message"]

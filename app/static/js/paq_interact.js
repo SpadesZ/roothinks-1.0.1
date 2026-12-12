@@ -75,6 +75,9 @@ document.addEventListener('DOMContentLoaded', () => {
  */
 function renderTaxonomyUI() {
     const axes = ['x', 'y', 'z'];
+    // R3b L2：正式研究（或沒有編輯權）的分類軸是固定的，重新渲染時不能再長出 × 與「新增項目」。
+    const fixed = typeof paqProjectState !== 'undefined'
+        && (paqProjectState.status === 'formal' || paqProjectState.canEdit === false);
     
     axes.forEach(axis => {
         const list = document.getElementById(`list-${axis}`);
@@ -97,11 +100,12 @@ function renderTaxonomyUI() {
                 <span class="badge bg-light text-dark border text-wrap text-start shadow-sm" style="max-width: 90%; font-weight: normal;">
                     ${displayTag}
                 </span>
-                <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-danger remove-tag-icon" onclick="removeTag('${axis}', ${idx})" title="刪除這個項目" aria-label="刪除這個項目"><i class="bi bi-x" aria-hidden="true"></i></button>
+                ${fixed ? '' : `<button type="button" class="btn btn-link btn-sm p-0 ms-1 text-danger remove-tag-icon" onclick="removeTag('${axis}', ${idx})" title="刪除這個項目" aria-label="刪除這個項目"><i class="bi bi-x" aria-hidden="true"></i></button>`}
             `;
             list.appendChild(li);
         });
 
+        if (fixed) return;
         // [v3.6 Critical Fix] 動態注入新增按鈕，確保它永遠存在於列表最下方
         const addBtnLi = document.createElement('li');
         addBtnLi.className = 'list-group-item px-2 py-1 border-0 bg-transparent text-center mt-2';
@@ -512,6 +516,11 @@ async function runCubeTask() {
         try { result = await res.json(); } catch (_parseErr) { result = null; }
 
         if (res.ok && result && result.success && result.data && result.data.view_data) {
+            if (typeof paqProjectState !== 'undefined') {
+                paqProjectState.hasCube = true;
+                // 正式研究只補生成一次（R3b M1）：之後架構固定，按鈕收起來。
+                if (paqProjectState.status === 'formal' && btn) btn.classList.add('d-none');
+            }
             if (typeof CubeRenderer !== 'undefined') {
                 CubeRenderer.renderVoxels(containerId, {
                     voxels: result.data.view_data,
