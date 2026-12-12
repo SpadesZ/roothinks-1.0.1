@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/browser.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.2（Round 3 F2/F5/F6；v1.1 收集器缺席即失敗、CDN 被擋的本機模式；
+# 建立時間: 2026-12-11 +08:00；版本: v1.3（Round 3 F2/F5/F6；v1.3 axe 含 wcag22aa、可只跑指定 rule（Fix 5／r3b M5）；v1.1 收集器缺席即失敗、CDN 被擋的本機模式；
 #   v1.2 key_controls_problems：主要控制項在畫面內、沒被裁掉、沒被蓋住；emulate_width：WebKitGTK 的 390 px 模擬）
 # 模組定位: e2e 測試與截圖腳本共用的瀏覽器工具（不含測試本身）。
 # 主要責任:
@@ -202,18 +202,25 @@ def axe_source():
     return Path(path).read_text(encoding="utf-8")
 
 
-def run_axe(drv, context=None):
-    """回傳 critical/serious 違規清單（id、impact、說明、前幾個節點）。沒有 axe 時回傳 None。"""
+AXE_WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+
+
+def run_axe(drv, context=None, rules=None):
+    """回傳 critical/serious 違規清單（id、impact、說明、前幾個節點）。沒有 axe 時回傳 None。
+    預設跑 WCAG 2.0／2.1／2.2 A＋AA 的 tag（v1.3 起含 wcag22aa，和審查 r3b 的指令相同）；
+    rules 給一串 rule id 時只跑那幾條（例如 best-practice 的 aria-dialog-name、label-title-only）。"""
     src = axe_source()
     if src is None:
         return None
     drv.execute_script(src)
+    run_only = ({"type": "rule", "values": list(rules)} if rules
+                else {"type": "tag", "values": AXE_WCAG_TAGS})
     res = drv.execute_async_script(
         "var done = arguments[arguments.length-1];"
-        "axe.run(arguments[0] || document, {runOnly: {type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa']},"
+        "axe.run(arguments[0] || document, {runOnly: arguments[1],"
         " resultTypes: ['violations']}).then(function(r){done(JSON.stringify(r.violations));})"
         ".catch(function(e){done(JSON.stringify([{id:'axe-error', impact:'critical', help:String(e), nodes:[]}]));});",
-        context)
+        context, run_only)
     out = []
     for v in json.loads(res):
         if v.get("impact") in ("critical", "serious"):

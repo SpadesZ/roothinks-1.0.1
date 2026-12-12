@@ -383,33 +383,58 @@
         } finally { button.disabled = false; }
     }
 
+    // R3b M3：匯入的錯誤放在欄位正下方、白話（不顯示 SyntaxError 這類瀏覽器例外字串）、
+    // 標 aria-invalid 並把焦點還給欄位；成功或重新輸入時清掉。
+    function setImportError(box, message) {
+        const slot = document.getElementById("libImportError");
+        if (message) {
+            if (slot) { slot.textContent = message; slot.hidden = false; }
+            box.setAttribute("aria-invalid", "true");
+            box.classList.add("is-invalid");
+            box.focus();
+        } else {
+            if (slot) { slot.textContent = ""; slot.hidden = true; }
+            box.removeAttribute("aria-invalid");
+            box.classList.remove("is-invalid");
+        }
+    }
+
+    const IMPORT_HELP = "這段文字不是 CSL JSON。請在 Zotero 選取文獻 → 匯出 →「CSL JSON」，把檔案內容整段貼上"
+        + "（以 [ 開頭、] 結尾）。";
+
     async function importItems() {
         const box = document.getElementById("libImportText");
-        if (!box || !box.value.trim()) return;
+        if (!box) return;
+        if (!box.value.trim()) { setImportError(box, "請先貼上要匯入的引用資料（CSL JSON）。"); return; }
         let items;
         try {
             items = JSON.parse(box.value);
-            if (!Array.isArray(items)) throw new Error("需要 JSON 陣列");
         } catch (err) {
-            RtUI.notify(`JSON 解析失敗: ${err}`);
+            setImportError(box, IMPORT_HELP);
             return;
         }
+        if (!Array.isArray(items)) {
+            setImportError(box, "格式不對：需要一整串文獻（以 [ 開頭的清單），不是單一一筆。若只有一篇，請在前後加上 [ ]。");
+            return;
+        }
+        if (!items.length) { setImportError(box, "清單是空的，沒有可匯入的文獻。"); return; }
         try {
             const res = await fetch("/api/literature/library/import", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ pid: pid(), items: items }),
             });
-            const data = await res.json();
-            if (data.status === "success") {
-                RtUI.notify(`匯入完成: +${data.added} 新增, ${data.updated} 更新, ${data.skipped} 略過`);
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.status === "success") {
+                setImportError(box, "");
+                RtUI.notify(`匯入完成：新增 ${data.added} 篇、更新 ${data.updated} 篇、略過 ${data.skipped} 篇。`, "success");
                 box.value = "";
                 loadLibrary();
             } else {
-                RtUI.notify(`匯入失敗: ${data.message || "unknown"}`);
+                setImportError(box, `沒有匯入：${data.message || "伺服器沒有接受這份資料"}。輸入的內容還在，可以修改後再試一次。`);
             }
         } catch (err) {
-            RtUI.notify(`匯入失敗: ${err}`);
+            setImportError(box, "沒有匯入：連不上伺服器。輸入的內容還在，請稍後再試一次。");
         }
     }
 
@@ -459,6 +484,10 @@
             updateCounter();
         });
         document.querySelectorAll('[data-lib-batch]').forEach(btn => btn.addEventListener('click', () => batchDecide(btn.dataset.libBatch)));
+        const importBox = document.getElementById("libImportText");
+        if (importBox) importBox.addEventListener("input", () => {
+            if (importBox.getAttribute("aria-invalid") === "true") setImportError(importBox, "");
+        });
         const qEl = document.getElementById("libFilterQuery");
         if (qEl) qEl.addEventListener("keydown", function (ev) { if (ev.key === "Enter") loadLibrary(); });
         // literatureApp bootstrap 先跑完（拿到 currentPid）再載入

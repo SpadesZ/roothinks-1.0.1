@@ -89,9 +89,11 @@ const WORKFLOW_STATUS_LABELS = {
     complete: '完成', ready: '可開始', working: '進行中',
     blocked: '等前一步', empty: '未開始',
 };
+// R3b M5：流程小標籤的字很小（約 9px），白字配 Bootstrap 的 bg-success／bg-secondary 只有 4.2:1、
+// bg-warning 更低，WCAG AA 不過。改用 paq.css 的 rt-wf-* 色票（每一種都 ≥ 6:1）。
 const WORKFLOW_TONE = {
-    complete: 'bg-success', ready: 'bg-primary', working: 'bg-warning',
-    blocked: 'bg-secondary', empty: 'bg-light text-muted border',
+    complete: 'rt-wf rt-wf--complete', ready: 'rt-wf rt-wf--ready', working: 'rt-wf rt-wf--working',
+    blocked: 'rt-wf rt-wf--blocked', empty: 'rt-wf rt-wf--empty',
 };
 
 async function renderCardWorkflows(projects) {
@@ -277,7 +279,8 @@ function renderTempCards(projects) {
         const safeTime = escapeHtml(timeStr);
 
         const isReadonly = p.status === 'readonly';
-        const cardStyle = isReadonly ? 'background-color: #f8f9fa; opacity: 0.95;' : 'background-color: #f0f8ff;';
+        // 不用 opacity 表示唯讀：整張卡變淡會把卡內小字的對比壓到 AA 以下（R3b M5）。
+        const cardStyle = isReadonly ? 'background-color: #f8f9fa;' : 'background-color: #f0f8ff;';
         
         const badgeHtml = isReadonly 
             ? `<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-2" title="此專案已轉正，僅供唯讀"><i class="bi bi-lock-fill"></i> ${escapeHtml(projectId)}</span>`
@@ -427,7 +430,7 @@ function renderFormalCards(projects) {
                         </div>
                         <div class="col-6">
                             <a href="/manuscript?pid=${projectIdUrl}" class="btn btn-outline-warning w-100 fw-bold">
-                                <i class="bi bi-pen me-1"></i> Manuscript
+                                <i class="bi bi-pen me-1" aria-hidden="true"></i> 寫論文
                             </a>
                         </div>
                     </div>
@@ -827,7 +830,8 @@ async function submitCreate() {
     const statusVal = document.getElementById('c_target_status') ? document.getElementById('c_target_status').value : 'temp';
 
     // v1.9: 必填與後端/UI 星號一致——只有專案名稱必填,其餘欄位選填。
-    if (!name) {
+    // R3b L4：只有零寬字元的名稱看起來是空白，trim() 卻放行；和後端同一條規則。
+    if (!name || !name.replace(/[\u200B-\u200F\u2060-\u2064\uFEFF\u00AD]/g, '').trim()) {
         showCreateFormError('請填寫「專案名稱」。', document.getElementById('c_name'));
         return;
     }
@@ -1391,6 +1395,10 @@ async function renderCardProgress(projects) {
         list.className = 'rt-progress-list';
         list.style.maxHeight = '132px';
         list.style.overflowY = 'auto';
+        // 可捲動的區塊要能用鍵盤捲（axe scrollable-region-focusable；R3b M5）。
+        list.tabIndex = 0;
+        list.setAttribute('role', 'group');
+        list.setAttribute('aria-label', '各章節完成度（可捲動）');
 
         info.sections.forEach((sec) => {
             const row = document.createElement('div');
