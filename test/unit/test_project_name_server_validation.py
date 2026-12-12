@@ -77,7 +77,7 @@ def _project_count(app):
         return Project.query.count()
 
 
-@pytest.mark.parametrize("name", ["", "   ", "\t\n", "　"])
+@pytest.mark.parametrize("name", ["", "   ", "\t\n", "　", "\u200b", " \u200b\ufeff \u2060"])
 def test_create_rejects_blank_name_like_the_form_does(app, name):
     c = _client(app)
     before = _project_count(app)

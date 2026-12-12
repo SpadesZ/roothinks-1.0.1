@@ -145,3 +145,33 @@ def test_literature_library_titles_are_readable_at_phone_width(site):
         assert B.no_horizontal_scroll(drv), "文獻頁在手機寬度會左右捲動"
     finally:
         drv.quit()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_paq_header_labels_do_not_overlap_their_values(site, width):
+    """R3b L1：PAQ 標頭的小標籤（研究代碼、研究名稱、負責人）不得壓在值上。"""
+    drv = B.make_driver(max(width, 1024), 900)
+    try:
+        B.login(drv, site)
+        _open(drv, site, "/paq?pid={temp}", settle=2.5)
+        if width < 1024:
+            B.emulate_width(drv, width)
+        B.wait_for(drv, lambda d: "載入" not in d.find_element(By.ID, "header-pname").text, 20)
+        time.sleep(0.5)
+        pairs = drv.execute_script(
+            "var out = [];"
+            "['header-pid', 'header-pname', 'header-pi'].forEach(function (id) {"
+            "  var v = document.getElementById(id); if (!v) return;"
+            "  var label = v.parentElement.querySelector('small');"
+            "  if (!label) return;"
+            # 量文字本身（Range 的字形框），不量元素框：line-height: 1 時元素框不重疊，字卻會畫出框外壓到下一行。
+            "  function ink(el) { var r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); }"
+            "  var a = ink(label), b = ink(v);"
+            "  out.push([label.textContent.trim(), Math.round(a.bottom * 10) / 10, Math.round(b.top * 10) / 10]);"
+            "});"
+            "return out;")
+        assert len(pairs) == 3, f"找不到標頭的三組標籤：{pairs}"
+        overlaps = [p for p in pairs if p[1] > p[2] + 0.5]
+        assert not overlaps, f"寬度 {width}：標籤壓在值上（標籤底, 值頂）：{overlaps}"
+    finally:
+        drv.quit()
