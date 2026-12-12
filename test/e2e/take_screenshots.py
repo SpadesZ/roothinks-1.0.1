@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/take_screenshots.py
-# 建立時間: 2026-12-12 +08:00；版本: v1.0（Round 3 U1/U3）
+# 建立時間: 2026-12-12 +08:00；版本: v1.1（Round 3 U1/U3；v1.1 r3a：寫作任務 T9、研究立方體與轉正、側欄比較、沒有研究的新帳號）
 # 模組定位: UX 驗收截圖。對 e2e_server 的合成站（真的 app、假 LLM、暫存資料）走 UX_TASKS.md 的主要任務，
 #   每個主要畫面與狀態在 1280×800 與 390×844 各存一張 PNG，檔名 <nn>-<task>-<state>-<width>.png。
 # 主要責任:
@@ -100,8 +100,10 @@ def main_shots(S, site, w, h):
         # 04 Study（完成的比較）
         S.run("study", _study_done, S, drv, site, w)
         # 05 / 06 / 07 / 08
+        S.run("study-sidebar", _study_sidebar, S, drv, site, w)
         _open(drv, site, "/manuscript/?pid={pid}", 2.5)
         S.shot(drv, 5, "manuscript", "default", w, "稿件工作區")
+        S.run("writing", _writing, S, drv, site, w)
         _open(drv, site, "/submit?pid={pid}")
         S.shot(drv, 6, "submit", "default", w, "投稿前檢查清單與 Word 匯出入口")
         _open(drv, site, "/setup", 2)
@@ -118,8 +120,8 @@ def _dashboard_create(S, drv, site, w):
     B.wait_for(drv, lambda d: d.find_element(By.ID, "c_name").is_displayed(), 10)
     S.shot(drv, 1, "dashboard", "createform", w, "新增研究構想表單")
     _click(drv, drv.find_element(By.ID, "btn-submit-project"))
-    B.wait_for(drv, lambda d: d.find_element(By.ID, "create-form-error").is_displayed(), 10)
-    S.shot(drv, 1, "dashboard", "createerror", w, "沒填名稱就儲存：錯誤顯示在表單內")
+    B.wait_for(drv, lambda d: d.find_element(By.ID, "c_name-error").is_displayed(), 10)
+    S.shot(drv, 1, "dashboard", "createerror", w, "沒填名稱就建立：錯誤顯示在名稱欄位旁，焦點移到名稱欄位")
     drv.find_element(By.ID, "c_name").send_keys(f"合成研究構想 {w}")
     drv.find_element(By.ID, "c_context").send_keys("合成背景：想比較不同退火溫度對薄膜穩定性的影響。")
     _click(drv, drv.find_element(By.ID, "btn-submit-project"))
@@ -175,6 +177,97 @@ def _study_done(S, drv, site, w):
     S.shot(drv, 4, "study", "matrix", w, "比較完成：矩陣、[n] 來源編號、系統檢查說明")
 
 
+def _study_sidebar(S, drv, site, w):
+    """r3a H2：從左側「文獻選取」勾兩篇再比較（手機寬度時側欄蓋在畫面上，比較開始後收起）。"""
+    _open(drv, site, "/study?pid={pid}", 2.5)
+    mini = drv.find_element(By.CSS_SELECTOR, "button[title='文獻選取']")
+    _click(drv, mini)
+    B.wait_for(drv, lambda d: len([c for c in d.find_elements(By.CSS_SELECTOR, ".paper-checkbox") if c.is_displayed()]) >= 2, 20)
+    boxes = [c for c in drv.find_elements(By.CSS_SELECTOR, ".paper-checkbox") if c.is_displayed()][:2]
+    for c in boxes:
+        _click(drv, c)
+    S.shot(drv, 4, "study", "select", w, "文獻選取：勾兩篇（手機寬度時側欄蓋滿畫面，勾選框與按鈕都在畫面內）")
+    gen = next(b for b in drv.find_elements(By.CSS_SELECTOR, "#tab-papers button.btn-success") if b.is_displayed())
+    _click(drv, gen)
+    B.wait_for(drv, lambda d: "研究矩陣" in d.find_element(By.ID, "matrixContainer").text, 30)
+    S.shot(drv, 4, "study", "matrix-from-sidebar", w, "從側欄開始比較後：側欄收起，矩陣可見")
+
+
+def _writing(S, drv, site, w):
+    """UX_TASKS T9（r3a M6）：AI 起草 → 放進章節 → 存成新版 → 引用建議 → 採用（只記錄）。"""
+    from selenium.webdriver.common.keys import Keys
+
+    B.wait_for(drv, lambda d: d.execute_script("return !!(window.wsApp && wsApp.socket && wsApp.socket.connected)"), 30)
+    drv.execute_script(
+        "var s = document.getElementById('drafterTargetSection'); s.value = 'discussion';"
+        "s.dispatchEvent(new Event('change', {bubbles: true}));")
+    B.wait_for(drv, lambda d: "「Discussion」的對話紀錄" in d.find_element(By.ID, "chatCanvas").text, 15)
+    time.sleep(0.5)
+    box = drv.find_element(By.ID, "chatInput")
+    box.send_keys("請幫我寫討論的第一段")
+    box.send_keys(Keys.ENTER)
+    card_btn = B.wait_for(drv, lambda d: d.find_element(By.CSS_SELECTOR, "#chatCanvas .draft-card-btn"), 40)
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", card_btn)
+    S.shot(drv, 5, "manuscript", "drafted", w, "AI 起草：對話與草稿卡（文字照原樣顯示）")
+    card_btn.click()
+    B.wait_for(drv, lambda d: "Perovskite films" in d.find_element(By.ID, "editorCanvas").text, 15)
+    S.shot(drv, 5, "manuscript", "imported", w, "草稿放進「章節編輯」")
+    save = drv.find_element(By.ID, "btnSaveSection")
+    _click(drv, save)
+    B.wait_for(drv, lambda d: d.execute_script(
+        "return Array.from(document.querySelectorAll('#sectionVersion option')).some(o => /V0\\.1/.test(o.textContent))"), 20)
+    S.shot(drv, 5, "manuscript", "saved", w, "按「存成新版」後：章節版本 V0.1")
+    drv.execute_script("""
+        var p = document.querySelector('#editorCanvas .card-content');
+        var r = document.createRange(); r.selectNodeContents(p); r.collapse(true);
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);""")
+    _click(drv, drv.find_element(By.CSS_SELECTOR, "button[onclick*='manuscriptCitation.open']"))
+    B.wait_for(drv, lambda d: d.find_elements(By.CSS_SELECTOR, "#citSuggestions .cit-accept"), 20)
+    S.shot(drv, 5, "manuscript", "cite", w, "引用建議：每篇附理由與證據層級")
+    drv.find_elements(By.CSS_SELECTOR, "#citSuggestions .cit-accept")[0].click()
+    B.wait_for(drv, lambda d: "已記錄：採用" in d.find_element(By.ID, "citSuggestions").text, 15)
+    S.shot(drv, 5, "manuscript", "cite-accepted", w, "採用引用：只記錄，不自動改正文")
+
+
+def promote_shots(S, site, w, h):
+    """r3a M4：研究立方體（成功與模型格式錯誤）與轉成正式研究。會把待擬研究鎖成唯讀，所以每個寬度用自己的站。"""
+    drv = B.make_driver(w, h)
+    try:
+        B.login(drv, site)
+        _open(drv, site, "/paq/{temp}", 2)
+        _click(drv, drv.find_element(By.ID, "btn-tax-fresh"))
+        B.wait_for(drv, lambda d: d.find_element(By.ID, "btn-tax-preview-accept").is_displayed(), 30)
+        _click(drv, drv.find_element(By.ID, "btn-tax-preview-accept"))
+        B.wait_for(drv, lambda d: d.find_element(By.ID, "label-x").get_attribute("value").strip() != "", 15)
+        label_x = drv.find_element(By.ID, "label-x")
+        good = label_x.get_attribute("value")
+        drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", label_x)
+        label_x.clear()
+        label_x.send_keys("bad-format 測試軸")
+        _click(drv, drv.find_element(By.ID, "btn-run-cube"))
+        B.wait_for(drv, lambda d: d.find_element(By.ID, "cube-error").is_displayed(), 30)
+        S.shot(drv, 2, "paq", "cube-error", w, "模型回了不能用的格式：說明原因，沒有 HTTP 代碼")
+        label_x = drv.find_element(By.ID, "label-x")
+        drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", label_x)
+        label_x.clear()
+        label_x.send_keys(good)
+        _click(drv, drv.find_element(By.ID, "btn-run-cube"))
+        B.wait_for(drv, lambda d: d.execute_script(
+            "var c = document.getElementById('cube-container'); return !!(c && c.querySelector('.js-plotly-plot, canvas, svg'))"), 30)
+        S.shot(drv, 2, "paq", "cube", w, "研究立方體（合成資料）")
+        _click(drv, drv.find_element(By.CSS_SELECTOR, "button[onclick='openPromoteModal()']"))
+        confirm = B.wait_for(drv, lambda d: next((b for b in d.find_elements(By.CSS_SELECTOR, "#promoteModal button.btn-danger")
+                                                  if b.is_displayed()), None), 10)
+        S.shot(drv, 2, "paq", "promote-confirm", w, "定案並轉成正式研究前的確認")
+        _click(drv, confirm)
+        B.wait_for(drv, lambda d: d.find_elements(By.ID, "paq-next-step"), 30)
+        S.shot(drv, 2, "paq", "promoted", w, "轉正後直接開啟正式研究，提示下一步：找文獻")
+        _open(drv, site, "/paq/{temp}", 2)
+        S.shot(drv, 2, "paq", "snapshot", w, "轉正前的唯讀快照：有「開啟正式研究」")
+    finally:
+        drv.quit()
+
+
 def slow_shots(S, site, w, h):
     """假 LLM 每次 6 秒：拍進行中、預覽、停止。"""
     drv = B.make_driver(w, h)
@@ -216,6 +309,15 @@ def member_shots(S, site, w, h):
         B.login(drv, site, email=site["member_email"])
         _open(drv, site, "/setup", 1)
         S.shot(drv, 7, "setup", "nonadmin", w, "一般使用者開設定頁：白話說明，不是 JSON")
+        # r3a M2：沒有任何研究的新帳號點「讀文獻」「寫論文」，不會落在別人的研究
+        _open(drv, site, "/study", 1.5)
+        S.shot(drv, 4, "study", "noproject-member", w, "沒有研究的新帳號開讀文獻：回到我的研究，不會落在別人的研究")
+        _open(drv, site, "/manuscript/", 1.5)
+        S.shot(drv, 5, "manuscript", "noproject-member", w, "沒有研究的新帳號開寫論文：說明頁")
+        _open(drv, site, "/study/project/DOESNOTEXIST", 1.5)
+        S.shot(drv, 8, "error", "unknown-project", w, "不存在的研究：找不到，不會說你是限定編輯")
+        _open(drv, site, "/study/project/{pid}", 1.5)
+        S.shot(drv, 8, "error", "not-member", w, "別人的研究：說明你不是成員")
     finally:
         drv.quit()
 
@@ -243,6 +345,11 @@ def main():
         servers.append(p2)
         empty, p3 = B.start_server(empty=True)
         servers.append(p3)
+        for w, h in WIDTHS:
+            # 轉正會鎖住待擬研究：每個寬度各用一個站
+            promo, pp = B.start_server()
+            servers.append(pp)
+            S.run(f"promote-{w}", promote_shots, S, promo, w, h)
         for w, h in WIDTHS:
             S.run(f"login-{w}", login_shots, S, site, w, h)
             S.run(f"main-{w}", main_shots, S, site, w, h)
