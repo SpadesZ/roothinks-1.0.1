@@ -1,6 +1,6 @@
 # 檔案路徑: app/auth/routes.py
 # 產生時間: 2026-07-26 00:35 +08:00
-# 版本: v2.0
+# 版本: v2.1（20261212 Round 3 U4：登入失敗保留已輸入的 Email 與 next）
 # 模組定位:
 #   Auth blueprint 路由：HTML 表單（register/login/logout/account）
 #   與 JSON API（/api/auth/login, /api/auth/logout, /api/auth/me）。
@@ -176,6 +176,7 @@ def login():
         return redirect(next_url or url_for("main.index"))
 
     error = None
+    email_raw = ""
     if request.method == "POST":
         email_raw = (request.form.get("email") or "").strip()
         password = request.form.get("password") or ""
@@ -193,8 +194,9 @@ def login():
             # 帳號不存在與密碼錯誤共用同一訊息，不透露該 email 是否已註冊。
             error = "Email 或密碼錯誤。"
 
-    next_val = request.args.get("next", "")
-    return render_template("auth/login.html", error=error, next=next_val)
+    # 失敗時把使用者打的 Email 放回表單（密碼不放），next 也照原樣帶回；樣板會 escape。
+    next_val = request.form.get("next") or request.args.get("next", "")
+    return render_template("auth/login.html", error=error, next=next_val, email=email_raw[:254])
 
 
 @auth_bp.route("/logout", methods=["POST"])

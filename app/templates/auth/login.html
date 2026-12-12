@@ -4,7 +4,7 @@
 <!--
   檔案路徑: app/templates/auth/login.html
   產生時間: 2026-07-26 00:40 +08:00
-  版本: v2.0
+  版本: v2.1（20261212：登入失敗保留 Email，游標放在密碼欄）
   模組定位:
     使用者登入頁面，支援 AUTH_MODE=session。
   主要責任: 宣告可存取的頁面結構、表單/狀態容器與靜態資源接線；不承擔授權判斷。
@@ -47,7 +47,8 @@
                 <div class="mb-3">
                     <label for="email" class="form-label fw-semibold">Email</label>
                     <input type="text" id="email" name="email" class="form-control"
-                           autocomplete="email" required autofocus
+                           autocomplete="email" required {% if not email %}autofocus{% endif %}
+                           value="{{ email or '' }}"
                            maxlength="254"
                            placeholder="you@example.com"
                            pattern="[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}">
@@ -56,7 +57,7 @@
                 <div class="mb-3">
                     <label for="password" class="form-label fw-semibold">密碼</label>
                     <input type="password" id="password" name="password" class="form-control"
-                           autocomplete="current-password" required>
+                           autocomplete="current-password" required {% if email %}autofocus{% endif %}>
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 mt-1">
