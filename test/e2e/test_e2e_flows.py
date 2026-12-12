@@ -30,6 +30,28 @@ def _dialog(drv):
     return B.wait_for(drv, lambda d: d.find_element(By.CSS_SELECTOR, "[role=alertdialog]"), 10)
 
 
+def _notice_covers(drv, selectors):
+    """把每個按鈕捲到畫面上方（工具列常在的位置），看提示條有沒有蓋住它。回傳被蓋住的按鈕。"""
+    hits = []
+    for sel in selectors:
+        hit = drv.execute_script("""
+            var b = document.querySelector(arguments[0]);
+            if (!b || !b.offsetParent) return null;
+            b.scrollIntoView({block: 'start', behavior: 'instant'});
+            window.scrollBy({top: -90, left: 0, behavior: 'instant'});
+            var r = b.getBoundingClientRect();
+            var notes = Array.from(document.querySelectorAll('[data-rt-notice]'));
+            for (var n of notes) {
+                var q = n.getBoundingClientRect();
+                if (q.width && r.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top)
+                    return (b.innerText || b.getAttribute('title') || arguments[0]).trim();
+            }
+            return null;""", sel)
+        if hit:
+            hits.append(hit)
+    return hits
+
+
 def _notice_text(drv):
     return drv.execute_script("return Array.from(document.querySelectorAll('[data-rt-notice]')).map(n => n.innerText).join(' | ')")
 
@@ -70,6 +92,10 @@ def test_literature_fast_screening_with_keys_undo_and_batch(logged_in, site):
     B.wait_for(drv, lambda d: dict(_rows(d)).get(first) == "included", 15)
     assert drv.switch_to.active_element.get_attribute("data-entry") != first, "按 I 之後焦點沒有移到下一篇"
     assert "復原" in _notice_text(drv), "決定之後沒有提供復原"
+    covered = _notice_covers(drv, ['button[title="匯出 CSL JSON"]', '[data-lib-batch="included"]', '[data-lib-batch="excluded"]'])
+    assert not covered, f"復原提示蓋住了文獻庫的按鈕（r3a L3）：{covered}"
+    row = drv.find_element(By.CSS_SELECTOR, f'tr.lib-row[data-entry="{first}"]')
+    drv.execute_script("arguments[0].focus()", row)
     drv.switch_to.active_element.send_keys("z")
     B.wait_for(drv, lambda d: dict(_rows(d)).get(first) == "candidate", 15)
 
@@ -299,4 +325,27 @@ def test_submit_page_points_to_the_real_export(logged_in, site):
     body = drv.find_element(By.TAG_NAME, "body").text
     assert "Word" in body and "待接線" not in body
     assert not drv.find_elements(By.CSS_SELECTOR, "button:disabled.btn-primary"), "投稿頁仍有按了沒反應的主要按鈕"
+    B.assert_no_js_errors(drv)
+
+
+def test_create_form_error_is_next_to_the_field_and_focused(logged_in, site):
+    """Round 3 review a L1：開啟時焦點在專案名稱；沒填名稱就建立 → 錯誤在欄位旁、焦點回到欄位、aria-invalid。"""
+    drv = logged_in
+    _open(drv, site, "/")
+    _click(drv, drv.find_element(By.ID, "btn-create-project"))
+    B.wait_for(drv, lambda d: d.find_element(By.ID, "c_name").is_displayed(), 10)
+    time.sleep(0.5)
+    assert drv.execute_script("return document.activeElement && document.activeElement.id") == "c_name", \
+        f"開啟表單時焦點不在專案名稱：{drv.execute_script('return document.activeElement && (document.activeElement.id || document.activeElement.className)')}"
+    _click(drv, drv.find_element(By.ID, "btn-submit-project"))
+    time.sleep(0.5)
+    state = drv.execute_script("""
+        var f = document.getElementById('c_name');
+        var fb = document.getElementById('c_name-error');
+        return {focus: document.activeElement === f, invalid: f.getAttribute('aria-invalid'),
+                text: fb ? fb.innerText : '', described: f.getAttribute('aria-describedby')};""")
+    assert state["text"] and "專案名稱" in state["text"], f"錯誤訊息沒有出現在名稱欄位旁：{state}"
+    assert state["invalid"] == "true", f"名稱欄位沒有標 aria-invalid：{state}"
+    assert state["focus"], "按建立後焦點沒有移到要修正的欄位"
+    assert state["described"] == "c_name-error", f"欄位沒有用 aria-describedby 指向錯誤訊息：{state}"
     B.assert_no_js_errors(drv)

@@ -1,6 +1,6 @@
 // Roothinks source maintenance contract
 // 檔案路徑: app/static/js/nav_progress.js
-// 建立時間: 2026-12-11 +08:00；版本: v1.0（Round 3 U5，benchmark P0「導覽列顯示專案進度」）
+// 建立時間: 2026-12-11 +08:00；版本: v1.1（r3a L2：「跳到主要內容」的目標；v1.0 Round 3 U5，benchmark P0「導覽列顯示專案進度」）
 // 模組定位: 導覽列五個研究步驟旁的進度點（完成／進行中／可開始／未開始）。
 // 主要責任:
 //   1. 標出目前所在步驟（aria-current="page"）。
@@ -20,9 +20,31 @@
     };
     var PATHS = { paq: /^\/paq/, literature: /^\/literature/, study: /^\/study/, manuscript: /^\/manuscript(?!\/change-impact)/, submit: /^\/submit/ };
 
+    // Round 3 review a L2：「跳到主要內容」的目標。各頁的主要區塊結構不同，
+    // 所以取 <main>，沒有就取導覽列後面第一個看得見的區塊，給它 id 與 tabindex=-1 讓焦點進得去。
+    function setupSkipLink(nav) {
+        var link = document.querySelector('[data-rt-skip]');
+        if (!link) return;
+        var target = document.getElementById('rt-main') || document.querySelector('main');
+        if (!target) {
+            var el = nav.nextElementSibling;
+            while (el && (el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.offsetParent === null)) el = el.nextElementSibling;
+            target = el;
+        }
+        if (!target) { link.remove(); return; }
+        if (!target.id) target.id = 'rt-main';
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+        link.setAttribute('href', '#' + target.id);
+        link.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            target.focus({ preventScroll: false });
+        });
+    }
+
     function init() {
         var nav = document.querySelector('[data-rt-nav]');
         if (!nav) return;
+        setupSkipLink(nav);
         var here = window.location.pathname;
         nav.querySelectorAll('[data-nav-step]').forEach(function (a) {
             var re = PATHS[a.dataset.navStep];

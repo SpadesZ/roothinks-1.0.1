@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_library.js
-//路徑(./app/static/js/literature_library.js) #版本 v1.0 #更版時間 20261211
+//路徑(./app/static/js/literature_library.js) #版本 v1.1（r3a L3：篩選提示放左下角） #更版時間 20261212
 // v1.0（Round 3 benchmark P0「快速篩選」）：每列一鍵「納入／排除／待篩選」、鍵盤模式
 //   （↑↓ 或 J/K 移動、I 納入、E 排除、C 改回待篩選、X 勾選、Z 復原）、勾選後批次決策、
 //   每次決策後提示條附「復原」；計數「已篩 n/N」。狀態一律顯示中文（候選 candidate 等只是 API 值）。
@@ -255,13 +255,14 @@
         if (!undoItems.length) return;
         if (opts.isUndo) {
             lastUndo = null;
-            RtUI.notify(`已復原 ${undoItems.length} 篇的決策。`, 'success');
+            RtUI.notify(`已復原 ${undoItems.length} 篇的決策。`, 'success', {placement: 'bottom-start'});
             return;
         }
         lastUndo = {items: undoItems};
         const word = STATUS_WORD[status];
         RtUI.notify(undoItems.length > 1 ? `已將 ${undoItems.length} 篇標為「${word}」。` : `已標為「${word}」。`, 'success',
-            {action: {label: '復原（Z）', onClick: undoLast}});
+            // r3a L3：放在左下角，不蓋住文獻庫右上角的匯出（CSL）與批次按鈕。
+            {action: {label: '復原（Z）', onClick: undoLast}, placement: 'bottom-start'});
     }
 
     async function undoLast() {

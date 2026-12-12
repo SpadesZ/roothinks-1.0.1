@@ -1,6 +1,6 @@
 // Roothinks source maintenance contract
 // 檔案路徑: app/static/js/rt_ui.js
-// 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 U4/U5/U6；v1.1 載入時即注入樣式）
+// 建立時間: 2026-12-11 +08:00；版本: v1.2（r3a L3：notify 可選 placement:'bottom-start'，不蓋住右上角的操作按鈕；v1.1 載入時即注入樣式）
 // 模組定位: 全站共用的非阻塞提示、確認對話框與長任務進度面板（window.RtUI）。
 // 主要責任:
 //   1. RtUI.notify(message, level, opts)：取代 alert()。浮動提示條（沿用 manuscript_wsui.js 的
@@ -32,7 +32,10 @@
         s.textContent = [
             '#rt-notice-host{position:fixed;top:64px;right:16px;z-index:2000;max-width:min(420px,calc(100vw - 32px));',
             'display:flex;flex-direction:column;gap:8px;pointer-events:none}',
-            '#rt-notice-host>.alert{pointer-events:auto;white-space:pre-line;word-break:break-word}',
+            '#rt-notice-host>.alert,#rt-notice-host-bottom>.alert{pointer-events:auto;white-space:pre-line;word-break:break-word}',
+            // Round 3 review a L3：工作區右上角放著操作按鈕的頁面（文獻庫的匯出／批次）用左下角的提示區。
+            '#rt-notice-host-bottom{position:fixed;bottom:16px;left:16px;z-index:2000;max-width:min(420px,calc(100vw - 32px));',
+            'display:flex;flex-direction:column-reverse;gap:8px;pointer-events:none}',
             '.rt-notice-actions{display:flex;gap:6px;margin-top:6px}',
             '.rt-dialog-backdrop{position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:2100;display:flex;',
             'align-items:center;justify-content:center;padding:16px}',
@@ -53,11 +56,12 @@
         document.head.appendChild(s);
     }
 
-    function host() {
-        var h = document.getElementById('rt-notice-host');
+    function host(placement) {
+        var id = placement === 'bottom-start' ? 'rt-notice-host-bottom' : 'rt-notice-host';
+        var h = document.getElementById(id);
         if (!h) {
             h = document.createElement('div');
-            h.id = 'rt-notice-host';
+            h.id = id;
             h.setAttribute('aria-live', 'polite');
             h.setAttribute('aria-relevant', 'additions');
             document.body.appendChild(h);
@@ -111,7 +115,7 @@
         close.style.cssText = 'position:absolute;top:6px;right:8px;font-size:0.7rem;';
         close.addEventListener('click', function () { bar.remove(); });
         bar.appendChild(close);
-        host().appendChild(bar);
+        host(opts.placement).appendChild(bar);
         var ttl = opts.timeout != null ? opts.timeout : ((level === 'success' || level === 'info') ? 6000 : 0);
         if (opts.action && ttl) ttl = Math.max(ttl, 10000);
         if (ttl) setTimeout(function () { bar.remove(); }, ttl);

@@ -1,4 +1,4 @@
-<!-- Roothinks source maintenance contract
+{# Roothinks source maintenance contract
   檔案路徑: app/templates/errors/page_error.html
   建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 review a M2：code 可為空，給「還沒有可以開啟的研究」說明頁用；v1.0 Round 3 U4）
   模組定位: 非 API 頁面的錯誤頁（403／404／405／500…）。取代 Werkzeug 預設英文頁、純文字與原始 JSON。
@@ -7,7 +7,7 @@
           code、title、message；全部經 Jinja 自動跳脫。
   維護邊界: 不得把例外訊息、路徑或任何伺服器內部資訊放進 message。
   驗證: python -m pytest test/unit/test_friendly_error_pages.py -q
--->
+#}
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>

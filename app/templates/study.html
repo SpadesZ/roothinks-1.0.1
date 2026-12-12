@@ -1,17 +1,17 @@
-<!-- Roothinks source maintenance contract
+{# Roothinks source maintenance contract
   檔案路徑: app/templates/study.html
   模組定位: Flask/Jinja 呈現層；建立頁面結構與前端腳本所依賴的穩定 DOM contract。
   主要責任: 宣告可存取的頁面結構、表單/狀態容器與靜態資源接線；不承擔授權判斷。
   上下游: Flask route 注入 session/PID/initial data，模板載入 static CSS/JS，使用者操作再回到後端 API。
   維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
   驗證: python -m pytest test/integration_smoke/test_routes_smoke.py -q；再以登入後瀏覽器檢查對應頁面。
--->
-<!-- 路徑(app/templates/study.html) 版本(v2.7) 更版時間(20261212；v2.7 窄螢幕側欄改滿版面板，審查 r3a H2)
+#}
+{# 路徑(app/templates/study.html) 版本(v2.7) 更版時間(20261212；v2.7 窄螢幕側欄改滿版面板，審查 r3a H2)
 [MVP+Prototype Handoff Header]
 本模板目前定位為 MVP/Prototype 實作；非最終產品級設計。
 對應規劃檔：CHANGE_PLAN_STUDY_FLOWB_2026-04-20.md
 Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團隊接手進行產品化調整。
--->
+#}
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
@@ -134,8 +134,8 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
         }
     </style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <!-- 改 study.css 一定要一起 bump 這個版號，否則瀏覽器吃舊樣式表，
-         看起來就像「CSS 改了但沒生效」。 -->
+    {# 改 study.css 一定要一起 bump 這個版號，否則瀏覽器吃舊樣式表，
+         看起來就像「CSS 改了但沒生效」。 #}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/study.css') }}?v=1.4">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/study_matrix.css') }}?v=1.1">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
@@ -144,7 +144,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
 </head>
 <body>
 
-<!-- 加載指示器 -->
+{# 加載指示器 #}
 <div id="app-loading-indicator" style="
     position: fixed;
     top: 0; left: 0; width: 100%; height: 100%;
@@ -208,7 +208,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
             </ul>
 
             <div class="tab-content flex-grow-1 overflow-auto custom-scrollbar">
-                <!-- 對話歷史標籤頁 (類似 Gemini 風格) -->
+                {# 對話歷史標籤頁 (類似 Gemini 風格) #}
                 <div class="tab-pane fade show active" id="tab-conversations">
                     <div class="d-grid mb-3">
                         <button class="btn btn-light fw-bold shadow-sm" onclick="window.studyChat.createNewConversation()">
@@ -223,7 +223,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
                     </div>
                 </div>
 
-                <!-- 文獻選取標籤頁 -->
+                {# 文獻選取標籤頁 #}
                 <div class="tab-pane fade" id="tab-papers">
                     <div id="paperListContainer" class="text-secondary small py-2">
                         <div class="spinner-border spinner-border-sm me-2"></div>載入論文中…
@@ -235,7 +235,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
                     </div>
                 </div>
                 
-                <!-- 矩陣歷史標籤頁 -->
+                {# 矩陣歷史標籤頁 #}
                 <div class="tab-pane fade" id="tab-history">
                     <div id="historyListContainer" class="text-secondary small">
                         <i class="bi bi-info-circle me-1"></i> 暫無記錄
@@ -270,10 +270,10 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
                             <option value="table">表</option>
                         </select>
                     </div>
-                    <!-- 預設留空。空的時候由 CSS (#matrix-title:empty) 整個隱藏，
+                    {# 預設留空。空的時候由 CSS (#matrix-title:empty) 整個隱藏，
                          連分隔線一起消失 —— 分隔線是這個 span 的 border-left，
                          不是獨立的 .vr，否則會留下一根孤兒直線。
-                         原本預設字串是「等待任務啟動...」，在 Idle 狀態純屬雜訊。 -->
+                         原本預設字串是「等待任務啟動...」，在 Idle 狀態純屬雜訊。 #}
                     <span id="matrix-title" class="fw-bold small text-dark"></span>
                 </div>
                 <div class="d-flex gap-2">

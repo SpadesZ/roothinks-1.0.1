@@ -202,3 +202,34 @@ def test_member_without_project_never_lands_on_someone_elses_project(site, drive
         if "DOESNOTEXIST" in path:
             assert "找不到" in body, f"{path}：不存在的研究沒有說找不到：{body[:160]!r}"
     B.assert_no_js_errors(driver)
+
+
+@pytest.mark.parametrize("path", ["/", "/literature?pid={pid}", "/manuscript/?pid={pid}"])
+def test_skip_link_is_the_first_tab_stop(logged_in, site, path):
+    """Round 3 review a L2：第一個 Tab 是「跳到主要內容」，按 Enter 後焦點離開導覽列。"""
+    from selenium.webdriver.common.action_chains import ActionChains
+    from selenium.webdriver.common.keys import Keys
+
+    drv = logged_in
+    _open(drv, site, path)
+    drv.execute_script("document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0);")
+    ActionChains(drv).send_keys(Keys.TAB).perform()
+    first = drv.execute_script("var a = document.activeElement; return a ? (a.innerText || a.getAttribute('aria-label') || a.tagName) : ''")
+    assert "跳到主要內容" in first, f"{path}：第一個 Tab 停在「{first}」，不是跳到主要內容"
+    ActionChains(drv).send_keys(Keys.ENTER).perform()
+    time.sleep(0.3)
+    inside_nav = drv.execute_script("var a = document.activeElement; return !!(a && a.closest('[data-rt-nav]')) || a === document.body")
+    assert not inside_nav, f"{path}：按下跳到主要內容後焦點還在導覽列"
+
+
+def test_navbar_is_one_line_at_desktop_width(logged_in, site):
+    """Round 3 review a L4：1280 寬時每一頁的導覽列都是一行（寫論文頁原本折成兩行）。"""
+    drv = logged_in
+    B.set_viewport(drv, 1280, 800)
+    heights = {}
+    for name, path in PAGES:
+        _open(drv, site, path)
+        heights[name] = drv.execute_script(
+            "var n = document.querySelector('[data-rt-nav]'); return n ? Math.round(n.getBoundingClientRect().height) : null")
+    tall = {k: v for k, v in heights.items() if v and v > 64}
+    assert not tall, f"導覽列在 1280 寬折成多行：{tall}（全部：{heights}）"

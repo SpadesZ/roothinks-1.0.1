@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Roothinks source maintenance contract
+{# Roothinks source maintenance contract
   檔案路徑: app/templates/literature.html
   模組定位: Flask/Jinja 呈現層；建立頁面結構與前端腳本所依賴的穩定 DOM contract。
   主要責任: 宣告可存取的頁面結構、表單/狀態容器與靜態資源接線；不承擔授權判斷。
   上下游: Flask route 注入 session/PID/initial data，模板載入 static CSS/JS，使用者操作再回到後端 API。
   維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
   驗證: python -m pytest test/integration_smoke/test_routes_smoke.py -q；再以登入後瀏覽器檢查對應頁面。
--->
+#}
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
@@ -330,10 +330,10 @@
         </div>
     </div>
 
-    <!-- [ui] 作業順序：搜尋 → 文獻庫（下載/標記）→ 上傳 → 解析/翻譯。
+    {# [ui] 作業順序：搜尋 → 文獻庫（下載/標記）→ 上傳 → 解析/翻譯。
          原本上傳與搜尋並排在最上面，等於要使用者還沒挑完文獻就先上傳；
          對調後編號一併改為 2.2B 文獻庫 / 2.2C 上傳，讓編號與版面順序一致。
-         改成上傳緊接在文獻庫之後、流程之前，與實際作業順序一致。 -->
+         改成上傳緊接在文獻庫之後、流程之前，與實際作業順序一致。 #}
     <div class="row mb-4">
 <div class="col-12">
             <div class="card shadow-sm border-0 h-100">
@@ -401,8 +401,8 @@
                         <table class="table table-sm table-hover align-middle mb-2">
                             <caption class="visually-hidden">文獻庫：每一列是一篇文獻，可直接按納入或排除</caption>
                             <thead class="table-light sticky-top">
-                                <!-- [ui] Reading 欄已移除：讀了沒讀是閱讀進度，歸 Study 模組管，
-                                     放在文獻庫會和 Screening（納入與否）混淆。 -->
+                                {# [ui] Reading 欄已移除：讀了沒讀是閱讀進度，歸 Study 模組管，
+                                     放在文獻庫會和 Screening（納入與否）混淆。 #}
                                 <tr><th scope="col"><input type="checkbox" class="form-check-input" id="libPickAll" aria-label="勾選目前清單全部"></th>
                                     <th scope="col">文獻</th><th scope="col" style="width:12rem;">篩選決策</th><th scope="col" style="width:7rem;">全文</th></tr>
                             </thead>
@@ -479,11 +479,11 @@
                 </div>
                 
                 <div class="card-body p-0">
-                    <!-- [ui] 改為「一次一篇」：拿掉全選與批次執行按鈕，
+                    {# [ui] 改為「一次一篇」：拿掉全選與批次執行按鈕，
                          每篇文獻在自己那一列各自有「文獻解析」與「文獻翻譯」。
                          解析要打雲端 LLM（task_4cv 走 gpt-4.1），批次跑等於一次噴掉
                          好幾篇的費用而使用者看不到中間結果；改成單篇才能在解析後
-                         看到實際 token 用量與金額，再決定要不要翻譯。 -->
+                         看到實際 token 用量與金額，再決定要不要翻譯。 #}
                     <div class="p-3 border-bottom bg-light d-flex align-items-center gap-3">
                         <button class="btn btn-primary btn-sm px-4 fw-bold" onclick="document.getElementById('pdfUploadInput')?.click()">
                             <i class="bi bi-upload me-1" aria-hidden="true"></i> 上傳全文
@@ -492,11 +492,11 @@
                             <i class="bi bi-lightning-charge me-1"></i> 預熱翻譯模型
                         </button>
 
-                        <!-- [ui] 翻譯引擎入口。
+                        {# [ui] 翻譯引擎入口。
                              原本引擎一律由程式自動判斷，規則是「本機 NLLB 可用就優先用」
                              以節省 API 費用。但那條規則在核心數少的機器上會讓整篇論文
                              翻到 Flow B 逾時被砍——省了費用卻永遠翻不完。
-                             機器條件差太多不是程式猜得準的事，交給使用者按情況選。 -->
+                             機器條件差太多不是程式猜得準的事，交給使用者按情況選。 #}
                         <div class="d-flex align-items-center gap-2">
                             <label for="translationEngineSelect" class="form-label mb-0 small text-muted text-nowrap">
                                 <i class="bi bi-translate me-1"></i>翻譯引擎
@@ -514,9 +514,9 @@
                         </span>
                     </div>
 
-                    <!-- [ui] 文獻多了以後，要在列表裡找某一篇只能用眼睛掃。
+                    {# [ui] 文獻多了以後，要在列表裡找某一篇只能用眼睛掃。
                          搜尋比對「標題」與「ID」兩者：解析前只有 ID，解析後才有標題，
-                         只比其中一邊都會有一半的文獻搜不到。 -->
+                         只比其中一邊都會有一半的文獻搜不到。 #}
                     <div class="p-2 px-3 border-bottom d-flex align-items-center gap-3 flex-wrap">
                         <div class="input-group input-group-sm" style="max-width: 380px;">
                             <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
@@ -538,8 +538,8 @@
                     <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light sticky-top">
-                                <!-- 第一欄原為勾選框（配合全選批次）。改為一次一篇後勾選失去意義，
-                                     欄位保留為空白佔位，維持既有欄寬比例不跑版。 -->
+                                {# 第一欄原為勾選框（配合全選批次）。改為一次一篇後勾選失去意義，
+                                     欄位保留為空白佔位，維持既有欄寬比例不跑版。 #}
                                 <tr>
                                     <th style="width: 3%;"></th>
                                     <th style="width: 25%;">文件</th>
@@ -659,8 +659,8 @@
     </div>
 </div>
 
-<!-- [2.2A+] 對話式找文獻：A 判斷意圖、B/C 各自上網搜尋並互檢、回查真實來源剔除幻覺。
-     挑中的論文可帶入上方 2.1 主題欄或直接併進 2.2B 文獻庫，接回既有作業流程。 -->
+{# [2.2A+] 對話式找文獻：A 判斷意圖、B/C 各自上網搜尋並互檢、回查真實來源剔除幻覺。
+     挑中的論文可帶入上方 2.1 主題欄或直接併進 2.2B 文獻庫，接回既有作業流程。 #}
 <button class="btn btn-dark rounded-pill shadow position-fixed d-flex align-items-center gap-2"
         style="right: 24px; bottom: 24px; z-index: 1045;"
         type="button" id="btnLitChatOpen"
@@ -703,7 +703,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 <script src="{{ url_for('static', filename='js/literature_app.js') }}?v=5.9"></script>
-<script src="{{ url_for('static', filename='js/literature_library.js') }}?v=1.0"></script>
+<script src="{{ url_for('static', filename='js/literature_library.js') }}?v=1.1"></script>
 <script src="{{ url_for('static', filename='js/literature_scholar.js') }}?v=1.5"></script>
 <script src="{{ url_for('static', filename='js/literature_origins.js') }}?v=1.5"></script>
 <script src="{{ url_for('static', filename='js/literature_chat.js') }}?v=0.2"></script>

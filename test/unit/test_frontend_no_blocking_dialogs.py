@@ -29,7 +29,7 @@ def _strip_js_comments(src: str) -> str:
 
 
 def _strip_html_comments(src: str) -> str:
-    src = re.sub(r"<!--.*?-->", "", src, flags=re.S)
+    src = re.sub(r"<!--.*?-->|\{#.*?#\}", "", src, flags=re.S)
     return re.sub(r"\{#.*?#\}", "", src, flags=re.S)
 
 
