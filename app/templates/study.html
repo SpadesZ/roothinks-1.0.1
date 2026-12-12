@@ -276,7 +276,8 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
             </div>
 
 
-            <div id="matrixContainer" class="matrix-container flex-grow-1">
+            {# 矩陣常比畫面寬或高，要能用鍵盤捲動（axe scrollable-region-focusable）：可聚焦並有名稱。 #}
+            <div id="matrixContainer" class="matrix-container flex-grow-1" tabindex="0" role="region" aria-label="比較矩陣">
                 <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted">
                     <i class="bi bi-table display-1 opacity-25" aria-hidden="true"></i>
                     <p class="mt-3 matrix-placeholder-hint">還沒有比較矩陣。按左側「文獻選取」，勾選至少 2 篇已解析的文獻，再按「生成比較矩陣」。</p>
