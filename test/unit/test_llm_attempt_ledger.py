@@ -176,6 +176,9 @@ def test_cancel_after_provider_returned_is_billed_as_cancelled_and_not_cached(us
     assert result == {"ok": False, "cancelled": True, "msg": "LLM request cancelled"}
     assert saved == [], "取消後的回應被寫進 cache"
     assert client.calls == 1, "取消後仍重試"
+    # R1-2 的「dispatch_task」那一半：直接呼叫 llm_dispatcher.dispatch_task 時 cancel_event 也要傳到 adapter
+    # （LlmBus 那一半由 test_legacy_bus_dispatch_task_threads_cancel_event_to_adapter 測）。
+    assert client.seen_cancel_events == [cancel_event], "dispatch_task 沒有把 cancel_event 傳到 adapter"
     rows = _rows(usage_db)
     assert [r["outcome"] for r in rows] == ["cancelled"]
     assert rows[0]["total_tokens"] == 1200 and rows[0]["usage_unknown"] == 0
