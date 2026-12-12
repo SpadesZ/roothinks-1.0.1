@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_app.js
-//路徑(app/static/js/literature_app.js) #版本 v4.5-PlainWords（r3a M3：空清單中文說明、篇數用中文） #更版時間 20261212
+//路徑(app/static/js/literature_app.js) #版本 v4.6-ParseSync（Fix 6／r3c M2：解析狀態變了就重讀文獻庫；v4.5 r3a M3：空清單中文說明、篇數用中文） #更版時間 20261212
 
 /**
  * Roothinks Literature Application Logic (Merged v3.8)
@@ -741,6 +741,17 @@ window.literatureApp = {
                 this.pipelineLastError = "";
                 this.pipelineLastGoodPapers = data.papers;
                 this.renderPipelineTable(data.papers);
+                // Fix 6（r3c M2）：解析狀態變了（開始、完成、失敗）就安靜地重讀文獻庫，
+                // 讓「已上傳，待解析／解析中／全文」跟步驟 4 同步，不用重新整理頁面。
+                // 使用者正在文獻庫裡打字或展開了理由欄時先不重畫（下一次輪詢再試），免得打斷輸入。
+                const sig = data.papers.map(p => `${p.paper_id}:${p.progress_state || ''}`).sort().join('|');
+                const libHost = document.getElementById('libraryTableBody');
+                const busy = libHost && (libHost.contains(document.activeElement) || libHost.querySelector('details[open]'));
+                if (this._parseSig !== undefined && sig !== this._parseSig && !busy
+                    && window.literatureLibrary && typeof window.literatureLibrary.loadLibrary === 'function') {
+                    window.literatureLibrary.loadLibrary({quiet: true});
+                }
+                if (!busy) this._parseSig = sig;
             })
             .catch(err => {
                 console.error('Status poll error:', err);

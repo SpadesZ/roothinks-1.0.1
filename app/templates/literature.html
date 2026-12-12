@@ -21,6 +21,11 @@
         body.bg-light { padding-bottom: 96px; }
         /* 鍵盤移動焦點或捲到某個元素時，留出右下角按鈕的高度，焦點不會停在它底下。 */
         html { scroll-padding-bottom: 88px; }
+        /* Fix 6（r3c L6）：手機寬度只留圖示（44×44），蓋到「勾選的全部排除」等按鈕的範圍小很多；名稱仍由 aria-label 提供。 */
+        @media (max-width: 575.98px) {
+            #btnLitChatOpen { right: 12px !important; bottom: 12px !important; width: 44px; height: 44px; padding: 0; justify-content: center; }
+            #btnLitChatOpen .rt-fab-label { display: none; }
+        }
         /* 2.3 Pipeline Table Specific Styles */
         
         /* Log Box: 模擬終端機風格，自動滾動 */
@@ -449,7 +454,7 @@
                     <label class="w-75 mb-3">本次上傳對應文獻（請先核對是否同篇）
                         <select id="libUploadTarget" class="form-select form-select-sm"><option value="">建立獨立候選文獻</option></select>
                     </label>
-                    <input type="file" id="pdfUploadInput" accept=".pdf,image/*" style="display: none;">
+                    <input type="file" id="pdfUploadInput" accept=".pdf,image/*" style="display: none;" aria-label="選擇要上傳的 PDF 或圖片">
                     
                     <div class="w-100 text-center mb-3">
                         <button class="btn btn-success w-75 py-2 fw-bold shadow-sm rounded-pill" id="btnUpload">
@@ -479,7 +484,7 @@
 
     <div class="row mb-5">
         <div class="col-12">
-            <div class="card shadow-sm border-0">
+            <div class="card shadow-sm border-0" id="step4-parse">
                 <div class="card-header bg-info-subtle text-dark fw-bold py-3 d-flex justify-content-between align-items-center">
                     <h2 class="h6 fw-bold m-0"><i class="bi bi-cpu-fill me-2" aria-hidden="true"></i>步驟 4：解析與翻譯全文</h2>
                     {# Round 3 U5：有文件在解析／翻譯時才出現；按下後正在跑的那一步做完就停，還沒開始的不處理。 #}
@@ -677,10 +682,10 @@
      挑中的論文可帶入上方 2.1 主題欄或直接併進 2.2B 文獻庫，接回既有作業流程。 #}
 <button class="btn btn-dark rounded-pill shadow position-fixed d-flex align-items-center gap-2"
         style="right: 24px; bottom: 24px; z-index: 1045;"
-        type="button" id="btnLitChatOpen"
+        type="button" id="btnLitChatOpen" aria-label="AI 找文獻" title="AI 找文獻"
         data-bs-toggle="offcanvas" data-bs-target="#litChatPanel" aria-controls="litChatPanel">
-    <i class="bi bi-chat-dots-fill"></i>
-    <span class="fw-bold">AI 找文獻</span>
+    <i class="bi bi-chat-dots-fill" aria-hidden="true"></i>
+    <span class="fw-bold rt-fab-label">AI 找文獻</span>
 </button>
 
 <div class="offcanvas offcanvas-end" tabindex="-1" id="litChatPanel" aria-labelledby="litChatPanelLabel"
@@ -716,8 +721,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
-<script src="{{ url_for('static', filename='js/literature_app.js') }}?v=6.1"></script>
-<script src="{{ url_for('static', filename='js/literature_library.js') }}?v=1.2"></script>
+<script src="{{ url_for('static', filename='js/literature_app.js') }}?v=6.2"></script>
+<script src="{{ url_for('static', filename='js/literature_library.js') }}?v=1.3"></script>
 <script src="{{ url_for('static', filename='js/literature_scholar.js') }}?v=1.6"></script>
 <script src="{{ url_for('static', filename='js/literature_origins.js') }}?v=1.5"></script>
 <script src="{{ url_for('static', filename='js/literature_chat.js') }}?v=0.2"></script>

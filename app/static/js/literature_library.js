@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_library.js
-//路徑(./app/static/js/literature_library.js) #版本 v1.1（r3a L3：篩選提示放左下角） #更版時間 20261212
+//路徑(./app/static/js/literature_library.js) #版本 v1.2（Fix 6／r3c M2：未解析的 PDF 寫「已上傳，待解析」，全文與去研讀只在解析完成後出現；v1.1 r3a L3：篩選提示放左下角） #更版時間 20261212
 // v1.0（Round 3 benchmark P0「快速篩選」）：每列一鍵「納入／排除／待篩選」、鍵盤模式
 //   （↑↓ 或 J/K 移動、I 納入、E 排除、C 改回待篩選、X 勾選、Z 復原）、勾選後批次決策、
 //   每次決策後提示條附「復原」；計數「已篩 n/N」。狀態一律顯示中文（候選 candidate 等只是 API 值）。
@@ -103,6 +103,25 @@
         }).join('');
     }
 
+    // Fix 6（r3c M2）：「全文／去研讀」只在解析完成後出現；剛上傳的 PDF 寫「已上傳，待解析」並指到步驟 4，
+    // 和 Study 側欄、步驟 4 的說法一致。paper_parse_state 來自 /api/literature/library（沒有時當作未知，不說有全文）。
+    const PDF_STATE = {
+        not_parsed: ['bg-light text-dark border', '已上傳，待解析', '到步驟 4 解析', '到步驟 4 按「文獻解析」'],
+        processing: ['bg-info-subtle text-dark border border-info', '解析中', '', '解析完成後就能研讀'],
+        failed: ['bg-danger-subtle text-danger border border-danger', '解析失敗', '到步驟 4 重跑', '到步驟 4 按「重跑解析」'],
+    };
+    function pdfTag(e) {
+        const id = esc(e.paper_id);
+        if (e.paper_parse_state === 'ready') {
+            return `<span class="badge bg-success-subtle text-success border border-success" title="全文已解析，可以研讀">全文 ${id}</span>`
+                // R5：從文獻庫直接到 Study 的雙語閱讀器（選文、解釋／批判、證據筆記）。
+                + ` <a class="small" data-open-in-study="${id}" href="/study/project/${encodeURIComponent(pid())}?pid=${encodeURIComponent(pid())}&read=${encodeURIComponent(e.paper_id)}">去研讀</a>`;
+        }
+        const [cls, word, linkText, tip] = PDF_STATE[e.paper_parse_state] || ['bg-light text-dark border', '已上傳 PDF', '看步驟 4', '解析狀態請看步驟 4'];
+        const link = linkText ? `<br><a class="small" href="#step4-parse" title="${tip}">${linkText}</a>` : '';
+        return `<span class="badge ${cls}" title="${tip}">${word}</span> <span class="text-muted small">${id}</span>${link}`;
+    }
+
     function renderLibrary(focusEntry) {
         const host = document.getElementById("libraryTableBody");
         if (!host) return;
@@ -152,11 +171,7 @@
                 : esc(titleText);
             const authors = (e.authors || []).slice(0, 3).join(", ") + ((e.authors || []).length > 3 ? " et al." : "");
             // [ui] 移除逐列的「上傳PDF」按鈕：上傳統一由「上傳全文」進入，同一件事不要有兩個入口。
-            const paperTag = e.paper_id
-                ? `<span class="badge bg-success-subtle text-success border border-success" title="已連結全文 PDF">全文 ${esc(e.paper_id)}</span>`
-                  // R5：從文獻庫直接到 Study 的雙語閱讀器（選文、解釋／批判、證據筆記）。
-                  + ` <a class="small" data-open-in-study="${esc(e.paper_id)}" href="/study/project/${encodeURIComponent(pid())}?pid=${encodeURIComponent(pid())}&read=${encodeURIComponent(e.paper_id)}">去研讀</a>`
-                : '<span class="text-muted small">尚無全文</span>';
+            const paperTag = e.paper_id ? pdfTag(e) : '<span class="text-muted small">尚無全文</span>';
             const revision = Number(e._rev || 0);
             const word = STATUS_WORD[e.screening_status] || esc(e.screening_status);
             const details = `

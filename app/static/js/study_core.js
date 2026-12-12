@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/study_core.js
-// #路徑(app/static/js/study_core.js) #版本 v2.4-ToastLabel #更版時間 20261212（提示的關閉鈕有名稱，螢幕閱讀器與 axe button-name）
+// #路徑(app/static/js/study_core.js) #版本 v2.5-ParseState #更版時間 20261212（Fix 6：文獻選取的勾選框有名稱、深色側欄按鈕對比、未解析／解析中／失敗分開說；v2.4 提示的關閉鈕有名稱）
 /* [MVP+Prototype Handoff Header]
  * 本檔案目前定位為 MVP/Prototype 實作；非最終產品級設計。
  * 對應規劃檔：CHANGE_PLAN_STUDY_FLOWB_2026-04-20.md
@@ -274,10 +274,19 @@ class StudyCore {
 
     renderPaperList(papers, container) {
         if (!papers || papers.length === 0) {
-            container.innerHTML = '<div class="text-muted small p-2">No processed papers.</div>';
+            container.innerHTML = '<div class="text-light small p-2">還沒有文獻。先到文獻頁上傳 PDF 並按「文獻解析」，解析完成的文獻會出現在這裡。</div>';
             return;
         }
 
+        // Fix 6（r3c M2）：四種狀態各說各的，不再把「已上傳、還沒解析」說成「處理中」。
+        // parse_state 來自 /api/study/paper_list（app/core_pro/paper_parse_state.py）；舊回應沒有時退回 is_ready。
+        const literatureUrl = `/literature?pid=${encodeURIComponent(this.pid || '')}#step4-parse`;
+        const STATE = {
+            ready:      {badge: 'bg-success', word: '可閱讀', tip: '全文已解析，可以閱讀與比較'},
+            processing: {badge: 'bg-info text-dark', word: '解析中', tip: '正在解析，完成後可以閱讀與比較'},
+            not_parsed: {badge: 'bg-light text-dark', word: '尚未解析', tip: '已上傳，還沒有解析；到文獻頁按「文獻解析」'},
+            failed:     {badge: 'bg-danger', word: '解析失敗', tip: '解析沒有完成；到文獻頁按「重跑解析」'},
+        };
         let html = `<div class="list-group list-group-flush bg-transparent">`;
         papers.forEach(p => {
             const safeTitle = this.escapeHtml(p.title || p.paper_id);
@@ -285,12 +294,29 @@ class StudyCore {
             const safePaperIdJs = this.escapeJs(p.paper_id);
             const safePidJs = this.escapeJs(this.pid);
             const isActive = (p.paper_id === this.currentPaperId) ? 'active' : '';
-            const statusBadge = p.is_ready 
-                ? `<span class="badge bg-success rounded-pill" style="font-size:0.5em;" title="全文與譯文已就緒，可以閱讀">可閱讀</span>`
-                : `<span class="badge bg-secondary rounded-pill" style="font-size:0.5em;" title="全文或譯文還在處理中">處理中</span>`;
-            
+            const state = STATE[p.parse_state] ? p.parse_state : (p.is_ready ? 'ready' : 'processing');
+            const ready = state === 'ready' && p.is_ready !== false;
+            const info = STATE[state];
+            const statusBadge = `<span class="badge ${info.badge} rounded-pill" title="${info.tip}">${info.word}</span>`;
+            // Fix 6（r3c M1）：勾選框要有名稱（報讀軟體唸出是哪一篇），不能只是「核取方塊，未勾選」。
+            const pickLabel = ready ? `選取「${safeTitle}」來比較` : `「${safeTitle}」${info.word}，還不能比較`;
+            let action;
+            if (ready) {
+                action = `<button type="button" class="btn btn-sm btn-outline-light w-100"
+                        onclick="window.studyView.loadFulltext('${safePidJs}', '${safePaperIdJs}')">
+                    <i class="bi bi-book-half me-1" aria-hidden="true"></i> 閱讀全文
+                </button>`;
+            } else if (state === 'processing') {
+                action = `<div class="small text-light"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>解析中，完成後就能閱讀與比較。</div>`;
+            } else {
+                const verb = state === 'failed' ? '到文獻頁重跑解析' : '到文獻頁解析';
+                action = `<a class="btn btn-sm btn-outline-light w-100" href="${literatureUrl}">
+                    <i class="bi bi-cpu me-1" aria-hidden="true"></i> ${verb}
+                </a>`;
+            }
+
             html += `
-            <div class="list-group-item bg-transparent text-light border-secondary px-0 py-2 ${isActive}">
+            <div class="list-group-item bg-transparent text-light border-secondary px-0 py-2 ${isActive}" data-parse-state="${state}">
                 <div class="d-flex w-100 justify-content-between align-items-start mb-2">
                     <h6 class="mb-1 text-truncate flex-grow-1" title="${safeTitle}" style="max-width: 70%;">
                         ${safeTitle}
@@ -299,18 +325,10 @@ class StudyCore {
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <small style="font-size:0.7em;">${safePaperId}</small>
-                    <input class="form-check-input paper-checkbox" type="checkbox" value="${safePaperId}" ${p.is_ready ? '' : 'disabled'}>
+                    <input class="form-check-input paper-checkbox" type="checkbox" value="${safePaperId}"
+                           aria-label="${pickLabel}" ${ready ? '' : 'disabled'}>
                 </div>
-                ${p.is_ready ? `
-                <button class="btn btn-sm btn-outline-primary w-100" 
-                        onclick="window.studyView.loadFulltext('${safePidJs}', '${safePaperIdJs}')">
-                    <i class="bi bi-book-half me-1"></i> 閱讀全文
-                </button>
-                ` : `
-                <button class="btn btn-sm btn-outline-secondary w-100" disabled>
-                    <i class="bi bi-hourglass-split me-1"></i> 處理中...
-                </button>
-                `}
+                ${action}
             </div>`;
         });
         html += `</div>`;
@@ -879,9 +897,9 @@ class StudyCore {
     }
 
     escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = String(text ?? '');
-        return div.innerHTML;
+        // Fix 6：結果也會放進屬性值（title、aria-label），引號一定要跳脫；只轉 innerHTML 會留下 " 和 '。
+        return String(text ?? '').replace(/[&<>"']/g,
+            (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
     }
 
     escapeJs(text) {

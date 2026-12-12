@@ -143,7 +143,10 @@ def test_versioned_professor_author_closed_loop_and_cas(workflow):
     assert client(bundle,'viewer').post(events_url,json={'action':'confirm','base_rev':1,'body':'other reviewer approve'}).status_code == 403
     assert author.post(events_url,json={'action':'respond','base_rev':0,'target_version':'V2','body':'stale'}).status_code == 409
     assert mentor.post(events_url,json={'action':'confirm','base_rev':1,'body':'Verified conditions'}).status_code == 201
-    assert mentor.get(endpoint+'?version=V1').json['items'][0]['comment']['state'] == 'confirmed'
+    # Fix 6（SAI r3 L4）：用這個測試自己建的 cid 找那一筆；channel_app 是 module scope，前面的測試也會建審閱項目，
+    # 用 items[0] 時結果取決於執行順序。
+    mine = [i for i in mentor.get(endpoint+'?version=V1').json['items'] if (i.get('comment') or {}).get('id') == cid]
+    assert len(mine) == 1 and mine[0]['comment']['state'] == 'confirmed'
     assert author.patch(f'/manuscript/api/chapter/{PID}/comments/{cid}',json={'resolved':False}).status_code == 409
     assert mentor.delete(f'/manuscript/api/chapter/{PID}/comments/{cid}').status_code == 409
     comments = author.get(f'/manuscript/api/chapter/{PID}/comments?scope=paper&g_ver=V1').json['comments']

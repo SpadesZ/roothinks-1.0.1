@@ -51,6 +51,34 @@ def _study_matrix_loaded(drv, site):
     time.sleep(1)
 
 
+def _study_sidebar_picked_here(drv):
+    B.wait_for(drv, lambda d: d.execute_script("return !!(window.studyCore && window.studyMatrixView && window.studyView)"), 30)
+    _click(drv, drv.find_element(By.CSS_SELECTOR, "#sidebar-pane .sidebar-mini button[title='文獻選取']"))
+    B.wait_for(drv, lambda d: len([c for c in d.find_elements(By.CSS_SELECTOR, "#paperListContainer .paper-checkbox")
+                                   if c.is_displayed() and c.is_enabled()]) >= 2, 30)
+    time.sleep(0.8)
+    boxes = [c for c in drv.find_elements(By.CSS_SELECTOR, "#paperListContainer .paper-checkbox") if c.is_enabled()]
+    for box in boxes[:2]:
+        _click(drv, box)
+    B.wait_for(drv, lambda d: len(d.find_elements(By.CSS_SELECTOR, "#rt-matrix-setup [data-order-id]")) == 2, 10)
+
+
+def _study_sidebar_open_two_picked(drv, site):
+    """Fix 6（審查 r3c M1）：使用者真的會走的路：按左側「文獻選取」打開側欄、用滑鼠勾兩篇。
+    舊的 _study_matrix_loaded 用 JS 直接呼叫 runCompare，側欄一直關著，axe 不掃隱藏元素，所以沒抓到側欄的問題。"""
+    _open(drv, site, "/study?pid={pid}")
+    _study_sidebar_picked_here(drv)
+
+
+def _study_sidebar_compared(drv, site):
+    """側欄打開、勾兩篇、按「生成比較矩陣」（真的點擊）→ 矩陣載入後側欄還開著。"""
+    _study_sidebar_open_two_picked(drv, site)
+    _click(drv, drv.find_element(By.XPATH, "//div[@id='tab-papers']//button[contains(., '生成比較矩陣')]"))
+    B.wait_for(drv, lambda d: "研究矩陣" in d.find_element(By.ID, "matrixContainer").text, 60)
+    B.wait_for(drv, lambda d: d.find_elements(By.CSS_SELECTOR, "#matrixContainer .rt-ask"), 20)
+    time.sleep(1)
+
+
 def _dashboard_formal(drv, site):
     _open(drv, site, "/")
     _click(drv, drv.find_element(By.ID, "tab-formal"))
@@ -69,6 +97,8 @@ def _dashboard_dialog(drv, site):
 
 STATES = {
     "study-matrix-loaded": _study_matrix_loaded,
+    "study-sidebar-papers-picked": _study_sidebar_open_two_picked,
+    "study-sidebar-matrix-compared": _study_sidebar_compared,
     "dashboard-formal-tab": _dashboard_formal,
     "dashboard-create-dialog": _dashboard_dialog,
 }
@@ -81,6 +111,47 @@ def test_loaded_states_have_no_serious_accessibility_issues(logged_in, site, sta
     _axe_clean(drv, state)
     _axe_clean(drv, f"{state}（best-practice）", rules=["aria-dialog-name", "label-title-only"])
     B.assert_no_js_errors(drv, state)
+
+
+def test_study_paper_sidebar_at_phone_width_has_no_serious_accessibility_issues(site):
+    """Fix 6（r3c M1）：390 寬時側欄的維度勾選框點擊區不足（axe target-size serious）。"""
+    drv = B.make_driver(390, 844)
+    try:
+        B.login(drv, site)
+        _open(drv, site, "/study?pid={pid}")
+        B.emulate_width(drv, 390)
+        time.sleep(0.3)
+        drv.execute_script("window.scrollTo(0, 0)")
+        _study_sidebar_picked_here(drv)
+        _axe_clean(drv, "study-sidebar-390")
+        B.assert_no_js_errors(drv, "study-sidebar-390")
+    finally:
+        drv.quit()
+
+
+def test_study_empty_hint_is_not_cut_off_when_the_paper_sidebar_is_open(driver):
+    """Fix 6（r3c L5）：側欄打開時，中間「還沒有比較矩陣…」的提示整句要在矩陣區裡看得到（舊版單行、左右被切掉）。
+    用自己的全新合成站：同模組的其他測試會產生比較矩陣，Study 會自動載入最近的矩陣，空狀態就不見了（不靠執行順序）。"""
+    info, proc = B.start_server()
+    try:
+        B.login(driver, info)
+        _empty_hint_check(driver, info)
+    finally:
+        B.stop_server(proc)
+
+
+def _empty_hint_check(drv, site):
+    _open(drv, site, "/study?pid={pid}")
+    B.wait_for(drv, lambda d: d.execute_script("return !!(window.studyCore && window.studyView)"), 30)
+    _click(drv, drv.find_element(By.CSS_SELECTOR, "#sidebar-pane .sidebar-mini button[title='文獻選取']"))
+    time.sleep(1)
+    box = drv.execute_script(
+        "var h = document.querySelector('#matrixContainer .matrix-placeholder-hint');"
+        "var p = document.getElementById('matrix-pane').getBoundingClientRect();"
+        "if (!h) return null; var r = h.getBoundingClientRect();"
+        "return {left: r.left, right: r.right, paneLeft: p.left, paneRight: p.right, width: r.width};")
+    assert box, "沒有找到空狀態提示"
+    assert box["left"] >= box["paneLeft"] - 1 and box["right"] <= box["paneRight"] + 1, f"提示被矩陣區左右切掉：{box}"
 
 
 def test_manuscript_version_menus_have_real_labels(logged_in, site):
@@ -189,3 +260,36 @@ def test_paq_panel_header_buttons_are_at_least_24px(logged_in, site):
     assert len(sizes) >= 7, f"找不到 PAQ 區塊標頭的按鈕：{sizes}"
     small = [s for s in sizes if s[1] < 24 or s[2] < 24]
     assert not small, f"PAQ 區塊標頭按鈕小於 24×24 px（名稱, 寬, 高）：{small}"
+
+
+def test_floating_ai_search_button_is_icon_only_at_phone_width(site):
+    """Fix 6（r3c L6）：390 寬時右下角浮動的「AI 找文獻」只留 44×44 的圖示鈕（仍有名稱），少蓋住文獻庫的批次按鈕。"""
+    drv = B.make_driver(390, 844)
+    try:
+        B.login(drv, site)
+        _open(drv, site, "/literature?pid={pid}", settle=2.5)
+        B.emulate_width(drv, 390)
+        time.sleep(0.5)
+        fab = drv.find_element(By.ID, "btnLitChatOpen")
+        size = drv.execute_script("var r = arguments[0].getBoundingClientRect(); return [r.width, r.height];", fab)
+        assert size[0] <= 48 and size[1] <= 48, f"手機寬度的浮動鈕仍是整條文字鈕：{size}"
+        assert size[0] >= 24 and size[1] >= 24, f"浮動鈕小於 24×24：{size}"
+        assert fab.get_attribute("aria-label") == "AI 找文獻"
+    finally:
+        drv.quit()
+
+
+def test_study_notes_header_save_stays_on_one_line_and_hint_is_plain(logged_in, site):
+    """Fix 6（r3c L8）：筆記面板的「儲存」不斷成兩行；筆記欄提示字不中英混雜。"""
+    import re
+
+    drv = logged_in
+    _open(drv, site, "/study?pid={pid}")
+    B.wait_for(drv, lambda d: d.execute_script("return !!window.studyCore"), 30)
+    save = drv.find_element(By.XPATH, "//div[@id='aux-notes-pane']//button[normalize-space()='儲存']")
+    lines = drv.execute_script(
+        "var b = arguments[0], cs = getComputedStyle(b), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;"
+        "return b.getBoundingClientRect().height / lh;", save)
+    assert lines < 1.6, f"「儲存」斷成 {lines:.1f} 行"
+    hint = drv.find_element(By.ID, "study-notes").get_attribute("placeholder")
+    assert not re.search(r"[A-Za-z]", hint), f"筆記欄提示字中英混雜：{hint!r}"

@@ -98,7 +98,9 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
             </div>
             <div class="modal-body bg-light">
-                <form id="projectForm">
+                {# Fix 6（r3c L2）：「儲存專案」是這個表單的送出鈕（form 屬性），在名稱欄按 Enter 就送出；
+                     驗證照舊由 submitCreate 做（novalidate：錯誤顯示在欄位旁，不用瀏覽器的泡泡）。 #}
+                <form id="projectForm" novalidate>
                     <input type="hidden" id="edit-pid"> 
                     <input type="hidden" id="c_target_status" value="temp"> 
 
@@ -166,7 +168,7 @@
                 {# v1.9: inline 表單錯誤區(取代阻塞式 alert) #}
                 <div id="create-form-error" class="alert alert-danger w-100 py-2 mb-2 d-none" role="alert"></div>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                <button type="button" class="btn btn-primary px-4" id="btn-submit-project" onclick="submitCreate()">
+                <button type="submit" form="projectForm" class="btn btn-primary px-4" id="btn-submit-project">
                     <i class="bi bi-save"></i> 儲存專案
                 </button>
             </div>
@@ -246,4 +248,4 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 {# ?v= 是快取破壞參數，改 dashboard.js 時必須一併調高，
      否則瀏覽器會沿用舊檔（部署後看不到變更）。 #}
-<script src="/static/js/dashboard.js?v=3.4"></script>
+<script src="/static/js/dashboard.js?v=3.5"></script>

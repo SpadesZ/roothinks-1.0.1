@@ -39,6 +39,35 @@ def _without_reading_notes(entry):
     return out
 
 
+def _annotate_parse_state(deps, pid, entries):
+    """Fix 6（r3c M2）：有連結 PDF 的列加上 paper_parse_state（not_parsed／processing／failed／ready），
+    文獻庫才能說「已上傳，待解析」而不是一律「全文」。只讀；讀不到就不加，前端當作未知。"""
+    linked = {e.get("paper_id") for e in entries if e.get("paper_id")}
+    if not linked:
+        return
+    from app.core_pro.paper_parse_state import paper_parse_state
+    from app.core_pro.storage_layout import resolve_literature_paper_dir
+
+    rows = {}
+    try:
+        rows = {p.paper_id: p for p in deps.Paper.query.filter(deps.Paper.pid == pid,
+                                                              deps.Paper.paper_id.in_(sorted(linked))).all()}
+    except Exception:
+        deps.logger.warning("[library] Paper 狀態讀取失敗 pid=%s", pid, exc_info=True)
+    states = {}
+    for paper_id in linked:
+        try:
+            paper_dir = resolve_literature_paper_dir(deps.DATA_ROOT, pid, str(paper_id))
+        except Exception:
+            continue
+        row = rows.get(paper_id)
+        states[paper_id] = paper_parse_state(paper_dir, getattr(row, "interpretation_status", None),
+                                             getattr(row, "updated_at", None), pid)
+    for entry in entries:
+        if entry.get("paper_id") in states:
+            entry["paper_parse_state"] = states[entry["paper_id"]]
+
+
 def register_library_routes(literature_bp, deps):
     @literature_bp.route('/api/literature/library', methods=['GET'])
     def get_library():
@@ -55,6 +84,7 @@ def register_library_routes(literature_bp, deps):
             from app.security import current_user_review_scoped
             if current_user_review_scoped(pid):
                 entries = [_without_reading_notes(e) for e in entries]
+            _annotate_parse_state(deps, pid, entries)
             return jsonify({"status": "success", "count": len(entries), "entries": entries})
         except Exception as e:
             return deps._internal_error("get_library", e)
