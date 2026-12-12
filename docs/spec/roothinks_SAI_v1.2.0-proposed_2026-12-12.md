@@ -9,13 +9,13 @@
 
 | 項目 | 內容 |
 |---|---|
-| 提議版本 | v1.2.0（提議稿，2026-12-12），**修訂 3**（2026-12-12，Fix 6：§16 不再寫審查進度、OD-15 時間標 UTC；加 PA-07：通過門檻依 OD-16 提高到 >95，只加嚴）。修訂 2＝加 PA-06、記入 OD-15（`adc007f`）；修訂 1＝SAI 審查 r1 的修正（`00f726a`、`5efcb78`）。 |
+| 提議版本 | v1.2.0（提議稿，2026-12-12），**修訂 4**（2026-12-12，Fix 7：§17.1 加稽核說明 `sai-audit-brief.md` 的 sha256；§18 C-06 已處理）。修訂 3（2026-12-12，Fix 6：§16 不再寫審查進度、OD-15 時間標 UTC；加 PA-07：通過門檻依 OD-16 提高到 >95，只加嚴）。修訂 2＝加 PA-06、記入 OD-15（`adc007f`）；修訂 1＝SAI 審查 r1 的修正（`00f726a`、`5efcb78`）。 |
 | 前一版 | v1.1.2（[科學完整性建議](roothinks_SAI_v1.1.2_2026-10-24.md)），承接凍結的 [v1.1.0](roothinks_SAI_v1.1.0_2026-10-23.md) 與 [v1.1.1](roothinks_SAI_v1.1.1_2026-10-24.md)。三份都**不改**。 |
 | 提議者 | SAI agent（依 Owner 2026-12-12 07:54Z 治理規則 OD-12） |
 | 規格基準 SHA | 有效條款檔（v1.1.0 的 md 與 pdf、v1.1.1、v1.1.2）最後一次改動在 `900394e`（2026-10-24）。可重現的指令（要完整歷史；`git rev-parse --is-shallow-repository` 必須是 `false`，淺層 clone 先 `git fetch --unshallow`，否則會量到 clone 邊界的合併 commit，舊記錄的 `a0f0c32` 就是這樣來的）：`git log -1 --format=%h -- docs/spec/roothinks_SAI_v1.1.0_2026-10-23.md docs/spec/roothinks_SAI_v1.1.0_2026-10-23.pdf docs/spec/roothinks_SAI_v1.1.1_2026-10-24.md docs/spec/roothinks_SAI_v1.1.2_2026-10-24.md`。blob（`git rev-parse HEAD:<路徑>`）：v1.1.0 md `0650fc3307133df081184b9f73cc1e7aee598026`、v1.1.0 pdf `f7caf683fda3c890557d7539fb96788b31ecebee`、v1.1.1 `46c4b75d98bc4c0203cecc49f8eb81f9c228f7bc`、v1.1.2 `75b9e319508062b97e69101410890bfba9d69a85`。`docs/SAI.md` 是入口與登錄表（不是條款檔），它的 blob 與最後改動 commit 記在 PROJECT_STATE.md §1。 |
 | 適用分支 | `claude/commercial-grade-20261211`（起點 `codex/integration-hotfix-r7-20261102` @ `a0f0c32`） |
 | Owner 核准 | **未核准** |
-| 本檔修改紀錄 | 2026-12-12 初稿（`0f1b6e6`）；2026-12-12 依 SAI 獨立審查 r1（專案外 `reviews/sai-roothinks-r1.md`，85 分）修正：規格 SHA 改成可重現的定義、§6 加不變條件 9、§10 不重抄評分權重、§11 發佈關卡用詞、§12 加 OD-13 與 Owner 原話、§13 加禁止條款 12、§16 逐條對照改指向驗收矩陣、§17 prereg 權威用詞與專案外規範來源、§18 C-04 已更正。2026-12-12 修訂 2（Fix 5，依 SAI 獨立審查 r2，專案外 `reviews/sai-roothinks-r2.md`，83 分）：§12 加 OD-15 與逐字原話、寫明 v1.1.1／v1.1.2「已核准」的實際依據、OD-13 不再把改寫的句子放進引號；§13 加第 13 條（PA-06）；§16 加 OD-15、PA-06，v1.1.x 需求改指向驗收矩陣的測試函式對照；§17.1 更新 OWNER_DECISIONS.md 的 sha256；§19.1 是 PA-06 的修訂紀錄。2026-12-12 修訂 3（Fix 6，依 SAI 獨立審查 r3，專案外 `reviews/sai-roothinks-r3.md`）：§16「執行狀態」欄不再抄審查輪次、分數與「待審查」，改指向 PROJECT_STATE.md（r3 M1）；§12 OD-15 的時間標成 UTC，和 OWNER_DECISIONS.md 一致（r3 L1）；依 Owner 決策 OD-16（2026-12-12 15:04 UTC，「改成95分」）加提議 PA-07：§8、§10 的通過門檻由 >90 改成 >95、不設輪數上限，並寫明 SAI 治理稽核用同一門檻（§19.2 有第 7 節欄位），§12 加 OD-16、§16 加 OD-16 與 PA-07、§17.1 更新 OWNER_DECISIONS.md 與驗收條件原檔的 sha256。只加嚴，沒有放寬任何條件；v1.1.x 條款內容不變。**仍是提議，狀態不變。** |
+| 本檔修改紀錄 | 2026-12-12 初稿（`0f1b6e6`）；2026-12-12 依 SAI 獨立審查 r1（專案外 `reviews/sai-roothinks-r1.md`，85 分）修正：規格 SHA 改成可重現的定義、§6 加不變條件 9、§10 不重抄評分權重、§11 發佈關卡用詞、§12 加 OD-13 與 Owner 原話、§13 加禁止條款 12、§16 逐條對照改指向驗收矩陣、§17 prereg 權威用詞與專案外規範來源、§18 C-04 已更正。2026-12-12 修訂 2（Fix 5，依 SAI 獨立審查 r2，專案外 `reviews/sai-roothinks-r2.md`，83 分）：§12 加 OD-15 與逐字原話、寫明 v1.1.1／v1.1.2「已核准」的實際依據、OD-13 不再把改寫的句子放進引號；§13 加第 13 條（PA-06）；§16 加 OD-15、PA-06，v1.1.x 需求改指向驗收矩陣的測試函式對照；§17.1 更新 OWNER_DECISIONS.md 的 sha256；§19.1 是 PA-06 的修訂紀錄。2026-12-12 修訂 3（Fix 6，依 SAI 獨立審查 r3，專案外 `reviews/sai-roothinks-r3.md`）：§16「執行狀態」欄不再抄審查輪次、分數與「待審查」，改指向 PROJECT_STATE.md（r3 M1）；§12 OD-15 的時間標成 UTC，和 OWNER_DECISIONS.md 一致（r3 L1）；依 Owner 決策 OD-16（2026-12-12 15:04 UTC，「改成95分」）加提議 PA-07：§8、§10 的通過門檻由 >90 改成 >95、不設輪數上限，並寫明 SAI 治理稽核用同一門檻（§19.2 有第 7 節欄位），§12 加 OD-16、§16 加 OD-16 與 PA-07、§17.1 更新 OWNER_DECISIONS.md 與驗收條件原檔的 sha256。只加嚴，沒有放寬任何條件；v1.1.x 條款內容不變。**仍是提議，狀態不變。** 2026-12-12 修訂 4（Fix 7，依 SAI 獨立審查 r4，專案外 `reviews/sai-roothinks-r4.md`）：§17.1 加一列專案外稽核說明 `root-phases/sai-audit-brief.md`（九項權重的來源）與它的 sha256（r4 L2）；§18 C-06（README 的 Python 版本與規格依據）改為已處理：PROJECT_STATE.md §4 把 README.md 指給 SAI 維護者，README 改成指向 SAI.md §0 並寫明 3.12 開發基線（r4 L6）。只改文件權威與來源登錄，沒有改任何條件。**仍是提議，狀態不變。** |
 | 動態進度 | 不寫在本檔。唯一動態入口是 repo 根目錄的 [PROJECT_STATE.md](../../PROJECT_STATE.md)。 |
 
 ### 0.1 各部分的啟用狀態
@@ -342,6 +342,7 @@ sha256 是 2026-12-12 用 `sha256sum` 量的 [verified]。
 | Owner 決策與原話 | `root-phases/sai/OWNER_DECISIONS.md` | `a666e240ece4bbbbec3882c4ab3e93dc4389a7753c5002ab18f9aeb1562223d4`（2026-12-12 Fix 6 量；加入 OD-16 之後的版本。之前：加入 OD-15 後 `dbce6b6c81fce7d2dba52261bef07587574a3d1e4accee6c3b0745b96262fe8e`，更早 `f00d36601966130a8916e53a9c0cab6a4c4076cee74ca541a407e28573944c31`） | 對本 repo 有效的決策與**逐字原話**已抄在 §12 | 其他系統的決策不屬本 repo |
 | 審查規則 | `root-phases/reviewer-rules.md` | `85e78caa2b75ebf733544544cb675ec131fd91f0cd9baa48053bde91d80a28a5` | 有約束力的部分（全新獨立審查、評分、通過條件）在 §10 與 ACCEPTANCE_CRITERIA；其餘是審查流程 | 流程性文件 |
 | 驗收條件原檔 | `root-phases/acceptance-criteria.md`（2026-12-11 14:37Z 版；2026-12-12 15:45Z 版加入 OD-16 的 >95 門檻） | 15:45Z 版 `67068e4d4c6683eacdddd746e302f0cf2dcc4dc90b9194a4030474b0dc7a3ff6`（Fix 6 量；14:37Z 版沒有記錄雜湊） | 已逐字搬進 `docs/commercial-grade/ACCEPTANCE_CRITERIA.md`（`0f1b6e6`；OD-16 的兩處「通過」在 Fix 6 逐字同步，只加嚴），repo 版是權威 | 已在 repo |
+| SAI 治理稽核說明 | `root-phases/sai-audit-brief.md` | `f0c8b7ca356f431b685c3417dab2a0106e9f244e92883368497447cf2699a3fe`（2026-12-12 Fix 7 量；SAI 審查 r4 L2） | 九個評分項目的權重與上限（§10「SAI 治理稽核」只引用、不重抄）；其餘是稽核流程 | 協調者給稽核者的流程說明，不專屬本 repo（檔內用 `<repo>` 代稱）；有約束力的只有權重與上限，§10 已寫明出處 |
 | 原始基底 v1.0.1 PDF | Owner 的 Windows 桌面（SAI.md §0） | 未知 | 歷史版本；v1.1.0 起的版本都在 repo | 不在這台工作機；待 Owner 決定（RT-SAI-12） |
 
 ## 18. 未解衝突（回報，不自行選擇）
@@ -353,7 +354,7 @@ sha256 是 2026-12-12 用 `sha256sum` 量的 [verified]。
 | C-03 | U3 要求截圖存在專案外 `root-review/ux/roothinks/`；有樣式的權威截圖只在 CI artifact（保存 30 天）；本機那份沒有樣式且早於最後兩個 commit。綁定的驗收證據不在 repo，而且會過期 | ACCEPTANCE_CRITERIA U3；UX_TASKS；Owner 治理規則第 1 點 | Owner（是否把截圖或其雜湊放進 repo 或長期存放處） |
 | C-04 | REPORT.md §1、§6 說 Round 3 的 commit「在本機、未推送」，並指向不存在的「Roothinks Round 3」一節；實際已推送，CI run 48955097118 全綠。HANDOFF §3 的 2157 也過時 | REPORT；HANDOFF | **已更正**：Fix 4 的 `0a18a6e`（REPORT 表格與 §6 改成已推送並指向 PROJECT_STATE；HANDOFF 的 2157 標為歷史數字）[verified：`git show 0a18a6e`] |
 | C-05 | PHASE_RESULTS 把 Roothinks Phase 0 記為「自審通過」，REPORT 更正為 R0-2 當時未達成；依規定 PHASE_RESULTS 不改 | PHASE_RESULTS；REPORT | 已標 PHASE_RESULTS 為歷史；不需決定 |
-| C-06 | README 說 Python 3.10+、依據「SAI v1.1.0」；SAI.md 與 CI 以 Python 3.12 為開發基線，有效規格是 v1.1.0＋v1.1.1＋v1.1.2 | README；SAI.md §3；ci.yml | 文件擁有者 |
+| C-06 | README 說 Python 3.10+、依據「SAI v1.1.0」；SAI.md 與 CI 以 Python 3.12 為開發基線，有效規格是 v1.1.0＋v1.1.1＋v1.1.2 | README；SAI.md §3；ci.yml | **已處理（修訂 4，Fix 7）**：README 由 SAI 維護者負責（PROJECT_STATE.md §4），已改成指向 SAI.md §0 並寫明 3.12 開發基線 |
 | C-07 | Fix 3 報告寫 run 48952086819 是「e2e failure（3 failed）」，GitHub API 回報該 run 的 conclusion 是 `cancelled` | Fix 3 報告；GitHub | 只是證據紀錄差異 |
 | C-08 | 同一份 ACCEPTANCE_CRITERIA 的「F」同時指獨立審查發現與前端條件；本檔用 AUD-F 區分 | ACCEPTANCE_CRITERIA；REPORT | 建議 Owner 接受 AUD-F 命名 |
 

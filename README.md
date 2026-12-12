@@ -14,7 +14,7 @@ paper-to-manuscript path and current deployment were not verified in this batch.
 
 [Start locally](#start-locally) · [See the workflow](#workflow) · [Data layout](DATA_LAYOUT_POLICY.md)
 
-目前優化依據：[SAI v1.1.0](docs/SAI.md) · [需求驗收矩陣](docs/ACCEPTANCE_MATRIX.md)。規格完成與產品驗收分開記錄。
+目前優化依據：[docs/SAI.md §0](docs/SAI.md)（有效規格＝SAI v1.1.0＋v1.1.1＋v1.1.2；v1.2.0 是提議稿）· [需求驗收矩陣](docs/ACCEPTANCE_MATRIX.md) · 進度看 [PROJECT_STATE.md](PROJECT_STATE.md)。規格完成與產品驗收分開記錄。
 
 <img src="docs/assets/manuscript-workspace.png" alt="Actual local manuscript editor with a saved sample writing plan" width="500">
 
@@ -28,7 +28,7 @@ from a paper. See [what was checked](#verification-scope) for the export boundar
 
 ## Start locally
 
-Use Python 3.10+ in a fresh environment. The app is Flask with Socket.IO.
+Use Python 3.12 in a fresh environment: it is the development and CI baseline (older versions are not tested; production migration to 3.12 is still NO-GO, see docs/SAI.md §4). The app is Flask with Socket.IO.
 The dependency set includes OCR and translation libraries; installing it can
 download large packages. Configure models separately before processing papers.
 
@@ -83,7 +83,7 @@ images; fresh installation, model calls and cloud deployment were not tested.
 # 🔬 Roothinks
 ### **AI Research & Medical Literature Workflow Processing System**
 
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Flask-3.0-009688?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-AI%20Engine-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![EasyOCR](https://img.shields.io/badge/EasyOCR-Layout%20Parse-FF6F00?style=for-the-badge&logo=opencv&logoColor=white)](https://github.com/JaidedAI/EasyOCR)

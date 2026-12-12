@@ -1,6 +1,6 @@
 <!--
   檔案路徑: docs/commercial-grade/UX_TASKS.md
-  建立時間: 2026-12-12 +08:00；版本: v1.1（Round 3 review a 修正：T2 表單、T3 立方體與轉正、T6 手機寬度、新增 T9 寫作；拿掉「沒有內部用語」的過度宣稱；v1.0 Round 3 U1／U3／U5／U7）
+  建立時間: 2026-12-12 +08:00；版本: v1.2（Fix 7，審查 r3d H1：T7／T9 寫明匯出前要「放進全文」、匯出前的過時提醒與只用鍵盤的匯出測試；截圖資料夾 `fix7/`；v1.1 Round 3 review a 修正：T2 表單、T3 立方體與轉正、T6 手機寬度、新增 T9 寫作；拿掉「沒有內部用語」的過度宣稱；v1.0 Round 3 U1／U3／U5／U7）
   模組定位: Roothinks 使用者的主要任務：步驟數、會看到的畫面與狀態、對應的截圖與 e2e 測試。
   截圖怎麼來: test/e2e/take_screenshots.py 對合成站（真的 Flask app 與路由、真的登入與 CSRF、假的 LLM、暫存資料）
     走下面的任務，每個狀態拍 1280×800 與 390×844 兩張，檔名 <nn>-<task>-<state>-<width>.png。
@@ -15,7 +15,7 @@
 
 - **CI 拍的（有 Bootstrap 樣式，驗收以這份為準）**：GitHub Actions `ci` workflow 的 `e2e` job，artifact `roothinks-ux-screenshots`
   （Chrome headless；可視區剛好 1280×800 與 390×844；每張的網址、可視區與 JS 錯誤數在同一個 artifact 的 `manifest.json`）。
-- **本機拍的（WebKitGTK）**：審查資料夾 `root-review/ux/roothinks/` 下依修正輪次分資料夾（repo 外）：最新是 `fix6/`（Fix 6 修正後，含 `axe-fix6.json`），較早的 `fix5/`、`fix4/` 是當時的畫面。這台機器連不到 CDN，
+- **本機拍的（WebKitGTK）**：審查資料夾 `root-review/ux/roothinks/` 下依修正輪次分資料夾（repo 外）：最新是 `fix7/`（Fix 7 修正後，含 `axe-fix7.json`），較早的 `fix6/`、`fix5/`、`fix4/` 是當時的畫面。這台機器連不到 CDN，
   拍照時用一個只在本機跑的代理，把同版本的 Bootstrap／Socket.IO 等檔案從本機副本送出（repo 的載入方式沒改），所以有樣式、對話框會動。
   WebKitGTK 的視窗最窄只能到 447px：檔名 `390` 的那張，視窗是 447×844，拍照前把 `<html>` 限制在 390px 寬（`browser.emulate_width`），
   所以版面是 390px 的版面，但截圖右邊會多出約 57px 空白。`manifest.json` 記的可視區是視窗大小（447）。
@@ -32,7 +32,7 @@
 | T4 | 篩選候選文獻 | 研究者 | 每篇 1 鍵（I 納入／E 排除），錯了 1 鍵（Z）；批次：每篇 1 鍵（X）＋1 次點擊 | 篩選決定寫入、顯示「已篩 n/N」 | `test_literature_fast_screening_with_keys_undo_and_batch` |
 | T5 | 停止進行中的解析／翻譯 | 研究者 | 2（停止處理、確認） | 提示已停止，已完成的結果保留 | `test_literature_processing_can_be_stopped`（狀態是合成的，見下） |
 | T6 | 比較多篇文獻 | 研究者 | 4（文獻選取、勾第 1 篇、勾第 2 篇、生成比較矩陣）；停止再 1 | 矩陣：列＝維度、欄＝論文，每格有 `[n]` 來源編號 | `test_study_compare_from_the_sidebar_on_the_real_backend`、`test_study_compare_stop_reaches_the_real_backend`、`test_study_compare_at_phone_width` |
-| T7 | 投稿前檢查並匯出 Word | 研究者 | 2（投稿、匯出 Word） | 檢查清單＋前往稿件頁的 Word 匯出 | `test_submit_page_points_to_the_real_export` |
+| T7 | 投稿前檢查並匯出 Word | 研究者 | 3（投稿、前往稿件頁、放進全文後匯出 Word） | 檢查清單＋前往稿件頁的 Word 匯出；全文比章節舊時匯出前會提醒 | `test_submit_page_points_to_the_real_export`；`test_keyboard_only_write_save_push_export_puts_the_new_text_in_the_docx`（檢查 docx 內容）；`test_export_warns_when_a_section_is_newer_than_the_full_text_and_can_merge_first` |
 | T9 | 寫論文：AI 起草、放進章節、存成新版、加引用 | 研究者 | 5（送出起草要求、放進章節編輯、存成新版、引用、採用） | 章節版本 V0.1；引用建議採用後只記錄、不改正文 | `test_writing_task_draft_import_save_and_cite`；XSS：`test_drafter_chat_is_text_live_after_reload_and_for_another_member`、`test_stored_section_and_paper_html_is_not_executed` |
 | T8 | 設定模型連線 | 系統管理者 | 見下（只驗了頁面能開、一般使用者看到說明頁） | 設定頁 | `test_non_admin_setup_is_a_readable_page` |
 
@@ -149,13 +149,15 @@
 
 1. 導覽列「5 投稿」：看檢查清單（每項說明是否完成）。
 2. 按「匯出 Word」前往稿件頁的 Word 匯出。
+3. **Word 匯出的是右側「全文」的內容，不是中間的章節編輯。** 先按工具列的「放進全文」（或章節卡片上一直看得到的「推送到全文」），再按「匯出 Word」。
+   如果有章節比全文新（還開著沒放進去，或存過更新的版本），匯出前會跳出「全文不是最新的」，列出哪幾章，可以選「先放進全文再匯出」或「照目前全文匯出」。
 
 | 狀態 | 截圖 |
 |---|---|
 | 檢查清單 | `06-submit-default-*.png` |
 | 稿件工作區（匯出所在頁） | `05-manuscript-default-*.png` |
 
-寫作見 T9。沒有驗到的：實際下載 Word 檔（e2e 只確認連結指向稿件頁）。
+寫作見 T9。Fix 7 起 e2e 只用鍵盤走「寫→存→放進全文→匯出」並打開下載的 docx 檢查剛寫的字在裡面（`test_keyboard_only_write_save_push_export_puts_the_new_text_in_the_docx`）。
 
 ## T8 設定模型連線（系統管理者）
 
@@ -176,6 +178,8 @@
 3. 按草稿卡左邊的箭頭按鈕（「把這段草稿放進章節編輯」），草稿出現在中間的章節編輯。
 4. 按「存成新版」，章節版本出現 V0.1，狀態列寫「已存成章節版本 V0.1」。
 5. 點一段正文，按「引用」→「取得建議」→ 在建議卡按「採用」：只記錄你的決定，不自動改正文。
+6. 章節卡片上的「推送到全文」「儲存這段」「引用到 AI 對話」一直看得到，用 Tab 也到得了（Fix 7 之前只在滑鼠移上去時出現）；工具列另有「放進全文」，把開著的章節都放進全文。
+7. 把 AI 草稿放進一個已經有字的章節時，會先問「插在游標處」或「取代目前內容」，取代後的提示有「復原」（Fix 7 之前會直接蓋掉沒存的字）。
 
 | 狀態 | 截圖 |
 |---|---|
@@ -186,7 +190,7 @@
 | 採用後（只記錄） | `05-manuscript-cite-accepted-*.png` |
 | 沒有研究的新帳號開「寫論文」：說明頁 | `05-manuscript-noproject-member-*.png` |
 
-沒有驗到的：把引用真的插進正文、全文（2C）合併與匯出 Word 檔的內容。
+沒有驗到的：把引用真的插進正文。全文（2C）合併與匯出 Word 檔的內容見 T7。
 
 ## U7：要不要開終端機
 
