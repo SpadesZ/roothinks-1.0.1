@@ -2,7 +2,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 檔案路徑: roothinks/app/static/js/dashboard.js
 // 產生時間: 2026-07-19 11:40 +08:00
-// 版本: v2.4（r3a M3：卡片、提示、退出按鈕不再中英並列；v2.3 r3a L1：表單錯誤放在欄位旁、焦點移到欄位、aria-invalid；開啟時焦點在專案名稱；v2.2 r3a M3／L7：沒有負責人時顯示「未填寫負責人」，不顯示 Unknown）
+// 版本: v2.4（r3a M3：卡片、提示、退出按鈕、表單提示字不再用英文；v2.3 r3a L1：表單錯誤放在欄位旁、焦點移到欄位、aria-invalid；開啟時焦點在專案名稱；v2.2 r3a M3／L7：沒有負責人時顯示「未填寫負責人」，不顯示 Unknown）
 // 模組定位:
 //   Dashboard 專案管理中心前端:專案列表、建立/編輯 modal、刪除流程。
 // 主要責任: 初始化 Dashboard 專案清單、workflow status、成員選單與導頁狀態，依 server 授權結果顯示操作。
@@ -502,7 +502,7 @@ function openCreateModal(pid = null, readOnly = false) {
             btnEl.className = 'btn btn-primary px-4';
             btnEl.innerHTML = '<i class="bi bi-rocket-takeoff"></i> 建立專案';
         }
-        // 獨立研究預設不要求署名或教授；需要時使用 Add Person。
+        // 獨立研究預設不要求署名或教授；需要時使用「新增成員」。
     }
     
     applyReadOnlyState(form, readOnly);
@@ -561,7 +561,7 @@ function openCreateFormalModal(pid = null, readOnly = false) {
             btnEl.className = 'btn btn-success px-4';
             btnEl.innerHTML = '<i class="bi bi-rocket-takeoff" aria-hidden="true"></i> 建立正式研究';
         }
-        // 獨立研究預設不要求署名或教授；需要時使用 Add Person。
+        // 獨立研究預設不要求署名或教授；需要時使用「新增成員」。
     }
     
     applyReadOnlyState(form, readOnly);
@@ -663,7 +663,7 @@ function addMemberRow(data = null) {
                 </div>
                 <div class="col-md-6">
                     <label class="small text-muted">職銜 (Title)</label>
-                    <input type="text" class="form-control form-control-sm title-input" placeholder="e.g. Professor" value="${title}">
+                    <input type="text" class="form-control form-control-sm title-input" placeholder="例如：教授" value="${title}">
                 </div>
             </div>
 

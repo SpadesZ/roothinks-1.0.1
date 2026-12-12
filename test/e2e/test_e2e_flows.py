@@ -342,6 +342,12 @@ def test_create_form_error_is_next_to_the_field_and_focused(logged_in, site):
         "return Array.from(document.querySelectorAll('#createModal label')).map(l => l.innerText.trim())")
     mixed = [t for t in labels if re.search(r"\([A-Za-z][^)]*\)", t)]
     assert not mixed, f"建立表單的欄位名稱仍是中英並列（r3a M3／L1）：{mixed}"
+    hints = drv.execute_script(
+        "var m = document.getElementById('createModal');"
+        "return Array.from(m.querySelectorAll('[placeholder]')).map(e => e.placeholder)"
+        ".concat(Array.from(m.querySelectorAll('button')).map(b => b.innerText.trim()))")
+    english = [t for t in hints if re.search(r"e\.g\.|Use comma|Add Person", t)]
+    assert not english, f"建立表單的提示字或按鈕仍是英文（r3a M3）：{english}"
     _click(drv, drv.find_element(By.ID, "btn-submit-project"))
     time.sleep(0.5)
     state = drv.execute_script("""
