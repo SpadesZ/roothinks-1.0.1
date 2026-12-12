@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/cube_renderer.js
-/* 路徑(./app/static/js/cube_renderer.js) #版本 v1.6 #更版時間 20260226-0630 */
+/* 路徑(./app/static/js/cube_renderer.js) #版本 v1.7（r3a M3：等待訊息改中文） #更版時間 20261212 */
 
 /** CubeRenderer (v1.6) - 3D Academic Cube 視覺化
  * [v1.6 Update]:
@@ -134,7 +134,7 @@ const CubeRenderer = {
             container.innerHTML = `
                 <div class="h-100 w-100 d-flex align-items-center justify-content-center text-white-50">
                     <div class="text-center">
-                        <i class="bi bi-box-seam display-4 d-block mb-2"></i>
+                        <i class="bi bi-box-seam display-4 d-block mb-2" aria-hidden="true"></i>
                         No Data Available to Render
                     </div>
                 </div>`;
@@ -391,8 +391,8 @@ const CubeRenderer = {
             container.innerHTML = `
                 <div class="h-100 w-100 d-flex align-items-center justify-content-center text-white-50">
                     <div class="text-center">
-                        <i class="bi bi-box-seam display-4 d-block mb-2"></i>
-                        Waiting for Taxonomy Data...
+                        <i class="bi bi-box-seam display-4 d-block mb-2" aria-hidden="true"></i>
+                        完成三個分類軸後，按「生成研究立方體」
                     </div>
                 </div>`;
         }

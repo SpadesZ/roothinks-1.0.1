@@ -2,7 +2,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 檔案路徑: roothinks/app/static/js/dashboard.js
 // 產生時間: 2026-07-19 11:40 +08:00
-// 版本: v2.1
+// 版本: v2.2（r3a M3／L7：沒有負責人時顯示「未填寫負責人」，不顯示 Unknown）
 // 模組定位:
 //   Dashboard 專案管理中心前端:專案列表、建立/編輯 modal、刪除流程。
 // 主要責任: 初始化 Dashboard 專案清單、workflow status、成員選單與導頁狀態，依 server 授權結果顯示操作。
@@ -246,7 +246,7 @@ function renderTempCards(projects) {
         const safePidJs = projectId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const projectIdUrl = encodeURIComponent(projectId);
 
-        let piName = 'Unknown';
+        let piName = '';
         if (p.members && Array.isArray(p.members)) {
             const pi = p.members.find(m => isPrincipalInvestigator(m.role));
             if (pi) {
@@ -262,7 +262,7 @@ function renderTempCards(projects) {
         const motivation = escapeHtml(motivationRaw || '無背景描述...');
         const safeName = escapeHtml(p.name || '');
         const safeAbbr = escapeHtml(p.abbreviation || '');
-        const safePiName = escapeHtml(piName);
+        const safePiName = escapeHtml(piName || '未填寫負責人');
         let timeStr = '--';
         if (p.created_at) timeStr = p.created_at.substring(0, 10);
         const safeTime = escapeHtml(timeStr);
@@ -343,7 +343,7 @@ function renderFormalCards(projects) {
         const projectId = String(p.project_id || '');
         const safePidJs = projectId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const projectIdUrl = encodeURIComponent(projectId);
-        let piName = 'Unknown';
+        let piName = '';
         if (p.members && Array.isArray(p.members)) {
             const pi = p.members.find(m => isPrincipalInvestigator(m.role));
             if (pi) {
@@ -359,7 +359,7 @@ function renderFormalCards(projects) {
         const summary = escapeHtml(summaryRaw);
         const safeResearchTitle = escapeHtml(p.research_title || p.name || '');
         const safeAbbr = escapeHtml(p.abbreviation || '');
-        const safePiName = escapeHtml(piName);
+        const safePiName = escapeHtml(piName || '未填寫負責人');
         let timeStr = '--';
         if (p.created_at) timeStr = p.created_at.substring(0, 10);
         const safeTime = escapeHtml(timeStr);

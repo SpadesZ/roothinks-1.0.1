@@ -148,7 +148,7 @@ async function loadPaqStatus() {
                             } else if (typeof en === 'string') {
                                 piName = en;
                             } else {
-                                piName = n.full || n.display || 'Unknown';
+                                piName = n.full || n.display || '未填寫負責人';
                             }
                         } else if (typeof n === 'string') {
                             piName = n; // 單純字串
@@ -167,11 +167,11 @@ async function loadPaqStatus() {
 
         // 最終型別防呆：確保物件被轉化為乾淨的字串
         if (typeof piName === 'object' && piName !== null) {
-            piName = piName.zh || piName.en || piName.full || piName.display || 'Unknown';
+            piName = piName.zh || piName.en || piName.full || piName.display || '未填寫負責人';
         }
         
-        if (!piName || piName === '[object Object]' || piName.trim() === '') {
-            piName = 'Unknown';
+        if (!piName || piName === 'Unknown' || piName === '[object Object]' || piName.trim() === '') {
+            piName = '未填寫負責人';
         }
 
         document.getElementById('header-pi').textContent = piName;
@@ -304,7 +304,7 @@ function renderVoxelsFromSurvey(survey) {
     if (voxels === null || voxels === undefined
         || (Array.isArray(voxels) && voxels.length === 0)) {
         showVoxelNotice('尚未建立分類矩陣',
-            '完成 Task 1 的軸向與標籤後，按「Generate Cube Analysis」即可建立。');
+            '完成「步驟 1：研究分類軸」的三個軸與標籤後，按「生成研究立方體」即可建立。');
         return;
     }
 
