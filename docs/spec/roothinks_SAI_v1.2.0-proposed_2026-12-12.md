@@ -173,7 +173,7 @@
 
 1. **RELEASED 的定義不變**：已合併進 `main` **且**部署；分支測試通過不算（SAI.md §2）。
 2. 合併前：§10 評分循環通過；Owner audit 完成；Owner 明確核准合併（OD-05：先不合併，Owner 先 audit）。
-3. CI 在要合併的 SHA 上：四個有判定的 job 全綠（security-regressions、unit、e2e（Chrome，`ROOTHINKS_REQUIRE_E2E=1`）、frontend-js），**而且** dependency-audit 的 pip-audit 報告已經有人審閱，沒處理的漏洞列在 PROJECT_STATE.md §6。dependency-audit 是只產報告的 job（G10 允許），它的綠燈只代表報告有產出，**不代表依賴沒有漏洞**。
+3. CI 在要合併的 SHA 上五個 job 都成功：四個有判定的 job（security-regressions、unit、e2e（Chrome，`ROOTHINKS_REQUIRE_E2E=1`）、frontend-js）全綠，dependency-audit 有跑完並產出報告；**而且**該報告已經有人審閱，沒處理的漏洞列在 PROJECT_STATE.md §6。dependency-audit 是只產報告的 job（G10 允許），它的綠燈只代表報告有產出，**不代表依賴沒有漏洞**。
 4. 把 e2e（與其他 job）設為 `main` 的必要狀態檢查——**這是 Owner 的 repo 設定動作**；目前 `main` 沒有分支保護。
 5. 正式站 VM 搬遷照 [commercial-grade HANDOFF §5](../commercial-grade/HANDOFF.md)：備份、搬 override 設定、真金鑰、Compose ≥ 2.24、`deploy_preflight.py` 通過、回滾步驟。
 6. SAI.md §3.1「發佈前仍需 Owner 完成」五項仍有效（HTTPS、admin 帳號、暴露調查、token 輪替、舊稿件清理）。
