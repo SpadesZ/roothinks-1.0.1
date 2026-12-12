@@ -119,16 +119,16 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label for="c_abbr" class="form-label">專案簡稱</label>
-                                    <input type="text" class="form-control" id="c_abbr" placeholder="e.g. Roothinks-B" maxlength="50">
+                                    <input type="text" class="form-control" id="c_abbr" placeholder="例如：Roothinks-B" maxlength="50">
                                 </div>
 
                                 <div class="col-md-6">
                                     <label for="c_class" class="form-label">分類</label>
-                                    <input type="text" class="form-control" id="c_class" placeholder="e.g. Computer Science, AI" maxlength="200">
+                                    <input type="text" class="form-control" id="c_class" placeholder="例如：材料科學、人工智慧" maxlength="200">
                                 </div>
                                 <div class="col-md-6">
                                     <label for="c_keywords" class="form-label">關鍵字</label>
-                                    <input type="text" class="form-control" id="c_keywords" placeholder="Use comma to separate" maxlength="200">
+                                    <input type="text" class="form-control" id="c_keywords" placeholder="用逗號分隔" maxlength="200">
                                 </div>
                                 
                                 <div class="col-12" id="ai-summary-block" style="display: none;">
@@ -138,7 +138,7 @@
 
                                 <div class="col-12">
                                     <label for="c_context" class="form-label fw-bold">研究背景與動機</label>
-                                    <div class="form-text mb-1">請簡述研究問題、動機或初步構想 (作為 AI 生成 Taxonomy 的基礎)。</div>
+                                    <div class="form-text mb-1">請簡述研究問題、動機或初步構想 （AI 產生三個分類軸時會用）。</div>
                                     <textarea class="form-control" id="c_context" rows="4" placeholder="在此輸入研究背景描述..."></textarea>
                                 </div>
                             </div>
@@ -149,7 +149,7 @@
                         <div class="card-header bg-white fw-bold text-success d-flex justify-content-between align-items-center">
                             <span>研究成員</span>
                             <button type="button" class="btn btn-sm btn-success shadow-sm" onclick="addMemberRow()">
-                                <i class="bi bi-person-plus-fill"></i> Add Person
+                                <i class="bi bi-person-plus-fill" aria-hidden="true"></i> 新增成員
                             </button>
                         </div>
                         <div class="card-body bg-light">
@@ -246,4 +246,4 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 {# ?v= 是快取破壞參數，改 dashboard.js 時必須一併調高，
      否則瀏覽器會沿用舊檔（部署後看不到變更）。 #}
-<script src="/static/js/dashboard.js?v=3.2"></script>
+<script src="/static/js/dashboard.js?v=3.3"></script>
