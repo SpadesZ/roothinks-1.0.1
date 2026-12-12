@@ -186,6 +186,8 @@ async function loadPaqStatus() {
         // 3.2 依專案狀態與**伺服器回報的存取權**設定介面。
         // NOTE(NOTE-027): formal 只鎖 taxonomy 編輯面，對話維持可用；
         // 是否唯讀由 access.can_edit（伺服器算）決定，前端不自行推導角色。
+        paqProjectState.status = proj.status || '';
+        paqProjectState.canEdit = !(proj.access && proj.access.can_edit === false);
         if (proj.status === 'formal') {
             lockInterfaceForFormal();
         }
@@ -289,6 +291,18 @@ async function loadPaqStatus() {
  * 空值判斷刻意做在呼叫 renderVoxels **之前**：renderer 自己對空陣列會畫
  * 「Waiting for Data…」，那句話對「還沒建立矩陣」的人沒有任何指示作用。
  */
+/** 這一頁的研究狀態（R3b M1）：正式研究有沒有立方體、能不能編輯，決定立方體區要顯示什麼。 */
+var paqProjectState = { status: '', canEdit: true, hasCube: false };
+
+/** 正式研究還沒有立方體時，給一個「用固定的分類軸生成」的按鈕（R3b M1：原本按鈕被藏起來，定題目永遠完成不了）。 */
+function offerFormalCubeGeneration() {
+    const btn = document.getElementById('btn-run-cube');
+    if (!btn || paqProjectState.status !== 'formal' || paqProjectState.hasCube || !paqProjectState.canEdit) return false;
+    btn.classList.remove('d-none');
+    btn.innerHTML = '<i class="bi bi-cpu" aria-hidden="true"></i> 用固定的分類軸生成研究立方體';
+    return true;
+}
+
 function renderVoxelsFromSurvey(survey) {
     // survey === null 代表「專案資料根本沒載到」。這時候**不能說**「尚未建立
     // 分類矩陣」—— 我們沒有任何依據宣稱矩陣不存在。呼叫端已經在
@@ -303,10 +317,21 @@ function renderVoxelsFromSurvey(survey) {
 
     if (voxels === null || voxels === undefined
         || (Array.isArray(voxels) && voxels.length === 0)) {
+        paqProjectState.hasCube = false;
+        if (paqProjectState.status === 'formal') {
+            // R3b M1：正式研究的分類軸已固定，但還可以（也必須）補生成一次立方體，「定題目」才算完成。
+            const offered = offerFormalCubeGeneration();
+            showVoxelNotice('這個正式研究還沒有研究立方體',
+                offered
+                    ? '三個分類軸已固定。按下方「用固定的分類軸生成研究立方體」建立（不會改動分類軸）；建立後「定題目」才算完成。'
+                    : '三個分類軸已固定，還沒有生成研究立方體。請研究負責人或編輯者在這頁生成。');
+            return;
+        }
         showVoxelNotice('尚未建立分類矩陣',
             '完成「步驟 1：研究分類軸」的三個軸與標籤後，按「生成研究立方體」即可建立。');
         return;
     }
+    paqProjectState.hasCube = true;
 
     if (!Array.isArray(voxels)) {
         // 型別就不對，連交給 renderer 都不必。
@@ -472,6 +497,9 @@ function lockInterfaceForViewer() {
  */
 function openPromoteModal() {
     const modalEl = document.getElementById('promoteModal');
+    // R3b M1：還沒有立方體就轉正時先提醒（轉正後仍可用固定的分類軸補生成，但最好先在這裡看過結果）。
+    const noCube = document.getElementById('promote-no-cube');
+    if (noCube) noCube.hidden = !!paqProjectState.hasCube;
     if(modalEl) {
         // Bootstrap 5 Modal
         new bootstrap.Modal(modalEl).show();
