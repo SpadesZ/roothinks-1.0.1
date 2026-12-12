@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_paq.py
-# 建立時間: 2026-12-12 +08:00；版本: v1.0（Round 3 review a M4）
+# 建立時間: 2026-12-12 +08:00；版本: v1.1（Round 3 review a M4；v1.1 本機 CDN 被擋時說明並跳過，CI 必跑）
 # 目的: 在真的瀏覽器裡走「定題目」的後半段：生成研究立方體（成功與模型格式錯誤）與「定案並轉成正式研究」。
 #   - 模型回了不能用的格式時，畫面要說「格式不對」，不能說「可能是逾時」、不能顯示 HTTP 代碼、不能有 console.error。
 #   - 轉正後要直接開啟新的正式研究，並給「下一步：找文獻」；回到舊的唯讀快照時要有「開啟正式研究」。
@@ -8,6 +8,7 @@
 # 假模型: e2e_server._fake_cube（軸名稱含 "bad-format" 時回壞格式）。沒有真的 LLM 呼叫。
 import time
 
+import pytest
 from selenium.webdriver.common.by import By
 
 import browser as B
@@ -17,6 +18,9 @@ def _open(drv, site, path):
     drv.get(site["url"] + path)
     B.wait_for(drv, lambda d: d.execute_script("return document.readyState") == "complete", 30)
     time.sleep(1)
+    gap = B.local_cdn_gap(drv)  # 立方體要 Plotly、轉正確認要 Bootstrap：本機 CDN 被擋時跳過（CI 必跑）
+    if gap:
+        pytest.skip(f"paq：{gap}")
 
 
 def _click(drv, el):
