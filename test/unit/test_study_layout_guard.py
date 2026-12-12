@@ -107,9 +107,18 @@ def test_matrix_pane_clips_its_own_overflow():
 
 
 def test_placeholder_hint_does_not_go_vertical():
-    """pane 拉窄時佔位提示不得逐字折成直書，維持單行被裁掉即可。"""
+    """pane 拉窄時佔位提示不得逐字折成直書。
+
+    Fix 6（審查 r3c L5）刻意改變做法：原本用 white-space: nowrap 守住，但整句單行在側欄打開時左右被切掉；
+    現在照常換行、用 min-width（至少 8 個字寬）守住「不會直書」。不變的要求是「不直書」，所以兩種寫法都接受；
+    「不被切掉」由 test/e2e/test_e2e_states.py::test_study_empty_hint_is_not_cut_off_when_the_paper_sidebar_is_open 驗。"""
     assert "matrix-placeholder-hint" in HTML_RENDERED
-    assert re.search(r"\.matrix-placeholder-hint\s*\{[^}]*white-space:\s*nowrap", CSS)
+    block = re.search(r"\.matrix-placeholder-hint\s*\{([^}]*)\}", CSS)
+    assert block, "找不到 .matrix-placeholder-hint 的樣式"
+    body = block.group(1)
+    min_width = re.search(r"min-width:\s*([0-9.]+)em", body)
+    assert re.search(r"white-space:\s*nowrap", body) or (min_width and float(min_width.group(1)) >= 8), (
+        "佔位提示既不是單行、也沒有至少 8em 的最小寬度：pane 拉窄時會逐字折成直書")
 
 
 # --- 3 & 4. 分割 -----------------------------------------------------------

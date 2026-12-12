@@ -38,6 +38,7 @@ from app.security import (
     write_json_locked,
 )
 from app.core_pro.storage_layout import list_literature_papers, resolve_literature_paper_dir
+from app.core_pro.paper_parse_state import paper_parse_state
 from app.core_pro.study import study_anchors, study_cancel, study_evidence_notes
 
 # [Upgrade] 引入新版 AI 引擎 (v2.0)
@@ -1427,6 +1428,7 @@ def get_paper_list(pid):
             
             # 嘗試從 DB 讀取，失敗則用預設值
             title = paper_id
+            db_paper = None
             try:
                 db_paper = Paper.query.filter_by(paper_id=paper_id, pid=pid).first()
                 if db_paper and db_paper.title:
@@ -1435,10 +1437,19 @@ def get_paper_list(pid):
                 logger.warning(f"[get_paper_list] DB query failed for {paper_id}: {db_err}")
                 # 繼續使用文件系統推斷的狀態
 
+            # Fix 6（r3c M2）：剛上傳、還沒按「文獻解析」的 PDF 是 not_parsed，不是「處理中」。
+            parse_state = paper_parse_state(
+                p_dir,
+                getattr(db_paper, "interpretation_status", None),
+                getattr(db_paper, "updated_at", None),
+                pid,
+            )
+
             valid_papers.append({
                 "paper_id": paper_id,
                 "title": title,
                 "status": status_text,
+                "parse_state": parse_state,
                 "is_ready": is_ready,
                 "has_raw": has_raw,
                 "has_fixed": has_fixed,

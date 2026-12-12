@@ -365,3 +365,23 @@ def test_create_form_error_is_next_to_the_field_and_focused(logged_in, site):
     assert state["focus"], "按建立後焦點沒有移到要修正的欄位"
     assert state["described"] == "c_name-error", f"欄位沒有用 aria-describedby 指向錯誤訊息：{state}"
     B.assert_no_js_errors(drv)
+
+
+def test_enter_in_the_project_name_creates_the_project(logged_in, site):
+    """Fix 6（r3c L2）：在名稱欄打完按 Enter 就建立（和按「儲存專案」一樣），只用鍵盤的人不必再 Tab 到按鈕。"""
+    from selenium.webdriver.common.keys import Keys
+
+    drv = logged_in
+    _open(drv, site, "/")
+    gap = B.local_cdn_gap(drv)
+    if gap:
+        pytest.skip(gap)
+    _click(drv, drv.find_element(By.ID, "btn-create-project"))
+    B.wait_for(drv, lambda d: d.find_element(By.ID, "c_name").is_displayed(), 10)
+    time.sleep(0.5)
+    name = drv.find_element(By.ID, "c_name")
+    name.send_keys("Fix6 只用鍵盤建立的研究")
+    name.send_keys(Keys.ENTER)
+    B.wait_for(drv, lambda d: not d.find_element(By.ID, "createModal").is_displayed(), 15)
+    B.wait_for(drv, lambda d: "Fix6 只用鍵盤建立的研究" in d.find_element(By.TAG_NAME, "body").text, 15)
+    B.assert_no_js_errors(drv)

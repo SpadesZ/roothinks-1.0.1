@@ -93,6 +93,12 @@ button.rt-quote:hover { background: #e3f3e8; }
 .rt-order-actions button { font-size: 0.7rem; padding: 0 5px; border: 1px solid #6c757d; background: transparent; color: #e9ecef; border-radius: 3px; }
 .rt-order-actions button[disabled] { opacity: 0.35; }
 .rt-matrix-setup .rt-dim-add input { background: #212529; color: #fff; border-color: #6c757d; }
+/* Fix 6（r3c M1）：深色側欄上的「加入」要讀得到（axe color-contrast）；維度勾選框 20 px、每列至少 24 px 高再隔 6 px，相鄰點擊區中心相距超過 24 px（WCAG 2.5.8，axe target-size）。 */
+.rt-matrix-setup .rt-dim-add .btn { color: #f8f9fa; border-color: #adb5bd; }
+.rt-matrix-setup .rt-dim-add .btn:hover { color: #212529; background: #f8f9fa; }
+.rt-dim-option { min-height: 24px; }
+.rt-dim-option input[type="checkbox"] { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; }
+.rt-dim-options { row-gap: 6px; }
 
 @media (max-width: 768px) {
     .rt-matrix { padding: 8px; }

@@ -2,7 +2,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 檔案路徑: roothinks/app/static/js/dashboard.js
 // 產生時間: 2026-07-19 11:40 +08:00
-// 版本: v2.4（r3a M3：卡片、提示、退出按鈕、表單提示字不再用英文；v2.3 r3a L1：表單錯誤放在欄位旁、焦點移到欄位、aria-invalid；開啟時焦點在專案名稱；v2.2 r3a M3／L7：沒有負責人時顯示「未填寫負責人」，不顯示 Unknown）
+// 版本: v2.5（Fix 6／r3c L2：名稱欄按 Enter 建立；L3：刪除確認寫研究名稱）；v2.4（r3a M3：卡片、提示、退出按鈕、表單提示字不再用英文；v2.3 r3a L1：表單錯誤放在欄位旁、焦點移到欄位、aria-invalid；開啟時焦點在專案名稱；v2.2 r3a M3／L7：沒有負責人時顯示「未填寫負責人」，不顯示 Unknown）
 // 模組定位:
 //   Dashboard 專案管理中心前端:專案列表、建立/編輯 modal、刪除流程。
 // 主要責任: 初始化 Dashboard 專案清單、workflow status、成員選單與導頁狀態，依 server 授權結果顯示操作。
@@ -33,6 +33,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         createModalEl.addEventListener('hidden.bs.modal', clearCreateFormError);
     }
+    // Fix 6（r3c L2）：名稱欄按 Enter 會送出表單（「儲存專案」是它的送出鈕），走同一個 submitCreate。
+    const projectForm = document.getElementById('projectForm');
+    if (projectForm) projectForm.addEventListener('submit', (e) => { e.preventDefault(); submitCreate(); });
     const params = new URLSearchParams(window.location.search);
     const initialStatus = params.get('status') === 'formal' ? 'formal' : 'temp';
     switchDashboardView(initialStatus);
@@ -927,7 +930,11 @@ async function deleteProject(event, pid) {
         event.stopPropagation();
     }
 
-    if (!(await RtUI.confirm(`要刪除研究「${pid}」嗎？\n只刪除這個研究，不會連帶刪除配對的待擬／正式研究。刪除後無法復原。`, {title: '刪除研究', confirmLabel: '刪除', danger: true}))) return;
+    // Fix 6（r3c L3）：確認框寫研究名稱（代碼放括號），使用者才認得出刪的是哪一個。
+    const known = allProjectsCache.find(p => p.project_id === pid);
+    const name = known ? String(known.name || known.research_title || '').trim() : '';
+    const label = name ? `${name}（${pid}）` : pid;
+    if (!(await RtUI.confirm(`要刪除研究「${label}」嗎？\n只刪除這個研究，不會連帶刪除配對的待擬／正式研究。刪除後無法復原。`, {title: '刪除研究', confirmLabel: '刪除', danger: true}))) return;
 
     try {
         const encodedPid = encodeURIComponent(pid);

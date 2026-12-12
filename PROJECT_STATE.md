@@ -32,6 +32,7 @@
 
 - **階段**：商用等級 Round 3（前端與 UX）評分循環中。Round 3 **審查 b（第 2 輪）79 分**、**SAI 審查 r2 83 分** [reported：專案外 `root-phases/reviews/roothinks-r3b.md`、`sai-roothinks-r2.md` 第 1 行]。
   **Fix 5** 已處理兩份報告的 Medium 與大部分 Low（§3）。下一步是全新的 Round 3 審查 c 與全新的 SAI 審查 r3（§5）。
+- **Fix 6 進行中**（2026-12-12，UTC）：這個 commit 改程式與測試（Round 3 審查 c 的 M1、M2、L2、L3、L5、L6、L8；SAI 審查 r3 的 RT-SAI3-L4 測試）。§1、§3、§7、§10、§14 的完整更新在下一個 SAI commit，SHA 與 CI 由最後只改本檔的 commit 補上。
 - **工作分支**：`claude/commercial-grade-20261211`（origin＝`SpadesZ/roothinks-1.0.1`）。
 - **最後一個改程式或 SAI 的 commit**：**`388badf`**（PAQ 區塊標頭按鈕至少 24 px；最後一個改 SAI 文件的是 `adc007f`）。CI：**run 48984877688**（2026-12-12T14:20:58Z 開始、14:29:12Z 完成）**success**：security-regressions 150665926294、unit 150665926529、dependency-audit 150665926590、frontend-js 150665926612、e2e 150665926628 五個 job 都是 success
   [verified：`git log -1 --format=%h -- app test tests .github docs/SAI.md docs/spec`；`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/<id>/jobs`]。

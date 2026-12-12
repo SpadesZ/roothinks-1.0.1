@@ -202,9 +202,14 @@
     overflow: hidden;
 }
 
-/* pane 拉窄時，佔位提示會逐字折成一長條直書。讓它維持單行、被裁掉就好。 */
+/* pane 拉窄時，佔位提示不能逐字折成一長條直書；但整句單行會在側欄打開時左右被切掉（r3c L5）。
+   Fix 6：照常換行、置中，最窄保留 12 字寬（再窄才裁）。 */
 .matrix-placeholder-hint {
-    white-space: nowrap;
+    white-space: normal;
+    text-align: center;
+    min-width: 12em;
+    max-width: 36em;
+    padding: 0 1rem;
 }
 
 .matrix-toolbar .btn,
