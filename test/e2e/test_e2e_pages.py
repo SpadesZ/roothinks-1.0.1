@@ -84,10 +84,28 @@ def test_literature_titles_are_not_executed(logged_in, site):
     drv = logged_in
     _open(drv, site, "/literature?pid={pid}")
     B.wait_for(drv, lambda d: d.execute_script("return document.querySelectorAll('#libraryTableBody tr.lib-row').length") >= 7, 30)
-    assert drv.execute_script("return window.__xss === undefined"), "候選文獻的標題／摘要被當成 HTML 執行（XSS）"
+    xss = drv.execute_script("return window.__xss === undefined ? null : window.__xss")
+    assert xss is None, f"頁面上有不可信文字被當成 HTML 執行（XSS），window.__xss={xss}（1／2＝文獻庫標題／摘要，3＝上傳清單檔名）"
     assert drv.execute_script(
         "return !document.querySelector('#libraryTableBody img[src=\"x\"], #libraryTableBody script')"), "惡意標籤被插進 DOM"
     assert "<img src=x" in drv.execute_script("return document.getElementById('libraryTableBody').innerText"), "標題文字沒有照原樣顯示"
+    # 上傳清單：檔名來自 metadata.json（合成站放了一個惡意檔名）
+    B.wait_for(drv, lambda d: d.execute_script(
+        "return !!document.querySelector('[data-origin-delete]')"), 30)
+    time.sleep(0.5)
+    assert drv.execute_script("return window.__xss === undefined"), "上傳清單的檔名被當成 HTML 執行（XSS）"
+    assert not drv.execute_script("return !!document.querySelector('img[src=\"x\"]')"), "惡意檔名變成了 <img>"
+    names = drv.execute_script(
+        "return Array.from(document.querySelectorAll('[data-origin-delete]')).map(b => b.getAttribute('aria-label') || '')")
+    assert names and all(n.startswith("刪除檔案") for n in names), f"上傳清單的刪除鈕沒有名稱：{names}"
+
+
+def test_study_page_does_not_execute_file_names(logged_in, site):
+    drv = logged_in
+    _open(drv, site, "/study?pid={pid}")
+    B.wait_for(drv, lambda d: d.execute_script("return document.querySelectorAll('.paper-checkbox').length") >= 2, 30)
+    time.sleep(0.5)
+    assert drv.execute_script("return window.__xss === undefined"), "Study 的文獻清單把檔名或標題當成 HTML 執行（XSS）"
 
 
 def test_session_cookie_is_not_readable_from_js(logged_in, site):

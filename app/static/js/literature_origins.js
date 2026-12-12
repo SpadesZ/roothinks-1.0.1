@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_origins.js
-//路徑(./app/static/js/literature_origins.js) #版本 v0.10 #更版時間 20261211
+//路徑(./app/static/js/literature_origins.js) #版本 v0.11 #更版時間 20261212（上傳清單 escape 檔名、刪除鈕有名稱）
 class LiteratureOriginsHandler {
     constructor(app) {
         this.app = app;
@@ -303,21 +303,24 @@ class LiteratureOriginsHandler {
             .then(res => {
                 const files = res.papers || [];
                 if (files.length === 0) {
-                    container.innerHTML = '<div class="text-center text-muted small py-3">No files uploaded.</div>';
+                    container.innerHTML = '<div class="text-center text-muted small py-3">還沒有上傳檔案。在「步驟 3：上傳全文 PDF」加入 PDF。</div>';
                 } else {
                     let html = `
                     <div class="table-responsive">
                         <table class="table table-hover table-sm align-middle mb-0" style="font-size: 0.85rem;">
                             <thead class="table-light">
                                 <tr>
-                                    <th style="width: 50%;">Filename</th>
-                                    <th style="width: 30%;">Status</th>
-                                    <th style="width: 20%;">Action</th>
+                                    <th style="width: 50%;">檔案</th>
+                                    <th style="width: 30%;">狀態</th>
+                                    <th style="width: 20%;">動作</th>
                                 </tr>
                             </thead>
                             <tbody>
                     `;
 
+                    // v0.11：檔名與編號一律 escape 後才放進 HTML（含屬性）；刪除鈕有名稱（axe button-name）。
+                    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g,
+                        (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
                     html += files.map(f => {
                         // 狀態標籤。
                         // 原本讀 status_trans / status_fix / status_cv，但那三個是
@@ -341,17 +344,17 @@ class LiteratureOriginsHandler {
                         return `
                         <tr>
                             <td>
-                                <div class="text-truncate" style="max-width: 180px;" title="${f.filename}">
-                                    <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i>
-                                    <span class="fw-bold text-dark">${f.filename}</span>
+                                <div class="text-truncate" style="max-width: 180px;" title="${esc(f.filename)}">
+                                    <i class="bi bi-file-earmark-pdf-fill text-danger me-1" aria-hidden="true"></i>
+                                    <span class="fw-bold text-dark">${esc(f.filename)}</span>
                                 </div>
-                                <div class="text-muted" style="font-size: 0.7em;">${f.paper_id}</div>
+                                <div class="text-muted" style="font-size: 0.7em;">${esc(f.paper_id)}</div>
                             </td>
                             <td>${badge}</td>
                             <td>
-                                <button class="btn btn-sm btn-link text-danger p-0" 
-                                        onclick="event.stopPropagation(); window.literatureOrigins.deleteFile('${f.paper_id}')">
-                                    <i class="bi bi-trash"></i>
+                                <button type="button" class="btn btn-sm btn-link text-danger p-0" data-origin-delete="${esc(f.paper_id)}"
+                                        aria-label="刪除檔案 ${esc(f.filename)}" title="刪除檔案">
+                                    <i class="bi bi-trash" aria-hidden="true"></i>
                                 </button>
                             </td>
                         </tr>`;
@@ -359,6 +362,11 @@ class LiteratureOriginsHandler {
 
                     html += `</tbody></table></div>`;
                     container.innerHTML = html;
+                    // 不再把 paper_id 拼進 inline onclick 的 JS 字串（引號會破壞語法）；改由 data 屬性帶。
+                    container.querySelectorAll('[data-origin-delete]').forEach(btn => btn.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        window.literatureOrigins.deleteFile(btn.dataset.originDelete);
+                    }));
                 }
             })
             .catch(err => {

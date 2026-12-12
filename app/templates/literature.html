@@ -16,6 +16,9 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=1.6">
     <style>
+        /* Round 3（WCAG 2.4.11）：右下角固定的「AI 找文獻」鈕會蓋住頁面最底部、靠右的按鈕（例如步驟 4 的「停止處理」）。
+           底部留白讓最後的內容一定能捲到它上面。 */
+        body.bg-light { padding-bottom: 96px; }
         /* 2.3 Pipeline Table Specific Styles */
         
         /* Log Box: 模擬終端機風格，自動滾動 */
@@ -700,7 +703,7 @@
 <script src="{{ url_for('static', filename='js/literature_app.js') }}?v=5.8"></script>
 <script src="{{ url_for('static', filename='js/literature_library.js') }}?v=1.0"></script>
 <script src="{{ url_for('static', filename='js/literature_scholar.js') }}?v=1.5"></script>
-<script src="{{ url_for('static', filename='js/literature_origins.js') }}?v=1.3"></script>
+<script src="{{ url_for('static', filename='js/literature_origins.js') }}?v=1.4"></script>
 <script src="{{ url_for('static', filename='js/literature_chat.js') }}?v=0.2"></script>
 </body>
 </html>

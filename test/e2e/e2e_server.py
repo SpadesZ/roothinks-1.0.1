@@ -207,6 +207,12 @@ with app.app_context():
                     {"type": "text", "content": COMMON_SENTENCE},
                     {"type": "text", "content": f"Annealing at {150 + 10 * n} C improved efficiency by {2 + n}% in sample {'AB'[n]}."}]}],
             }, ensure_ascii=False), encoding="utf-8")
+            # 上傳清單的檔名來自 00_origins/metadata.json；第二篇放一個惡意檔名，測前端有沒有 escape。
+            origins = paper_dir / "00_origins"
+            origins.mkdir(parents=True, exist_ok=True)
+            (origins / "metadata.json").write_text(json.dumps({
+                "original_filename": ("synthetic-paper-0.pdf" if n == 0 else "<img src=x onerror=window.__xss=3>.pdf"),
+                "upload_time": 0, "source_type": "pdf"}), encoding="utf-8")
             lib.update_entry(PID, eid, {"paper_id": f"synthetic{n}", "screening_status": "included"},
                              actor="researcher@example.invalid", base_rev=0)
             db.session.add(EvidenceSegment(
