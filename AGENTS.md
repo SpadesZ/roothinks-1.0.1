@@ -7,6 +7,8 @@
 3. Verify the branch and SHA against `PROJECT_STATE.md`; report and reconcile any difference with evidence.
 4. Do only the next authorized task. Never merge, push to `main`, activate a proposed spec, or lower acceptance criteria.
 
+If the CodeGraph or Rickie Second Brain tools below are not available in your environment (for example a fresh cloud agent), do not stop: use `rg` and direct file reads instead, and say in your report that those tools were not available.
+
 ## CodeGraph-first code exploration
 
 - Before non-trivial code analysis, debugging, refactoring, or editing, check the CodeGraph index and use `codegraph_context` for the first structural lookup.

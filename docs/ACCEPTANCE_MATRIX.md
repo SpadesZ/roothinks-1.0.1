@@ -293,8 +293,8 @@ I05 歷史完整回歸：**1,254 通過、0 失敗、0 略過**，pytest 摘要 
 | COC-07 | P1 | T07、T13 | 正式引用只用合格來源，片段／指紋／正文／書目可核對 | E09 | 未執行 |
 | COC-08 | P1 | T08 | 可辨別遺漏、AI 新增主張與條件變更，由作者確認 | E07、E08 | 未執行 |
 | RES-01 | P1 | T03 | 研究簡報可修訂，允許探索與不適用，不強迫三軸完成 | E04、E05、E13 | 未執行 |
-| RES-02 | P1 | T04 | 基準與維度可選，論文後段答案可找回且定位 | E06 | 未執行 |
-| RES-03 | P1 | T04、T15 | 不相容條件與未知資料明示，不合併數字或憑空排名 | E06 | 未執行 |
+| RES-02 | P1 | T04 | 基準與維度可選，論文後段答案可找回且定位 | E06 | 部分已測（R7 多篇比較矩陣，2026-12-12 Fix 5 更新本列）：研究者維度保留、依章節選段到方法／結果／限制並記錄覆蓋、引文給頁與段落位置（測試函式見下節）。研究者可用性、真模型比較品質未驗（SAI.md §4） |
+| RES-03 | P1 | T04、T15 | 不相容條件與未知資料明示，不合併數字或憑空排名 | E06 | 部分已測（R7；2026-12-12 Fix 5 更新本列）：缺資料的格子不補、不排名；找不到引文的回報變「不確定」；全部比較失敗不算成功（測試函式見下節）。「不可比較」由模型判斷，研究者要自己確認；真模型品質 NOT MEASURED |
 | RES-04 | P2 | T03、T15 | 領域查詢可重做，來源故障不當空結果，書目驗證不當主張驗證 | E13 | 未執行 |
 | RES-05 | P1 | T05、T08 | 多輪前提延續；研讀結論可確認；真實結果與示意素材分開 | E06、E15 | 未執行 |
 | COL-01 | P0 | T09、A02–A05 | 頁面／API／Socket／匯出／模型請求一致守住角色與章節 | E07、E14 | I01／I04／I05 指定通道回歸保留；I06 補署名升權、啟動補權、教授跨專案隱私、限定作者來源、雙方邀請與撤權、最後 owner。教授／團隊真 session 與真瀏覽器已驗。全站滲透、所有舊 API CSRF 及多主機仍開放 |
@@ -311,6 +311,34 @@ I05 歷史完整回歸：**1,254 通過、0 失敗、0 略過**，pytest 摘要 
 | REL-06 | P1 | T15、SCI-BASE | 固定代表性樣本與基線，分開量測文字、條件、定位與主張支持 | E17、E18 | I06 兩份合成來源／六案例有實測及評分器對抗控制。5/5 定位與作者限制到達 prompt，來源條件詞 18/19；2/2 未支持敘述及 1/1 缺條件敘述仍輸出。真模型／真文獻科學品質未量測，不宣稱改善 |
 | GOV-01 | P0 | T09 | 一般／限定編輯管理 API 403，授權管理者可操作且留正確身分 | E14 | 已實作並測試：設定頁＋全部全站 LLM 管理 API；session 與明確授權 Bearer。見 I01 |
 | GOV-02 | P1 | T12 | 能力檢查、用量、未知價格、重試、取消及預算一致可查 | E13、E16 | 未執行 |
+
+## v1.1.x 已實作需求對照到測試函式（2026-12-12；SAI 審查 r2 RT-SAI2-04）
+
+上表的「現況依據」只到證據編號（E02、I04…）。本節替**已標已實作／已驗**的 v1.1.x 需求補上 `檔案::函式`，讓核對者能直接跑。
+測試在 `test/unit/`；每個函式 2026-12-12 在 Fix 5 的工作樹上存在並通過（`pytest <下列 node id>`，全數通過，數量不手抄）[verified]。
+一列只列最直接的幾個函式，不是全部；「未執行」的需求沒有列。這些測試證明流程與權限，**不證明科學品質**（SAI.md §4）。
+
+| 需求 | 測試函式 |
+|---|---|
+| UX-02 PDF 與搜尋同篇整合、ID／版本保留 | `test_upload_preservation.py::test_pdf_first_creates_candidate_and_hash`；`test_literature_decision_revision.py::test_pdf_identity_is_explicit_and_versions_require_new_confirmation`、`::test_pdf_cannot_be_attached_to_two_identities_or_skip_version_review` |
+| UX-03 理由與筆記、作者可查、到達下游 | `test_literature_decision_revision.py::test_stale_decision_preserves_confirmed_author_and_reason`、`::test_note_edit_requires_reconfirmation_and_fingerprint_changes_same_second`；`test_coc_provider_request.py::test_confirmed_upload_reason_reaches_actual_task8_request` |
+| COC-01（部分）伺服器確認操作者 | `test_llm_admin_acl.py::test_literature_decision_uses_authenticated_actor` |
+| COC-02（垂直）確認決策交棒到實際請求 | `test_coc_provider_request.py::test_confirmed_upload_reason_reaches_actual_task8_request` |
+| COC-03 段落目的、主張、證據、條件可追溯 | `test_sai_review_workflow.py::test_confirmation_keeps_full_conditions_and_server_provenance`、`::test_invalid_or_contradictory_confirmation_is_explicit` |
+| COC-04（指定路徑）低預算不靜默刪限制 | `test_sai_review_workflow.py::test_confirmed_contract_reaches_provider_and_low_budget_or_changed_source_blocks`、`::test_whole_coc_block_drops_manifest_and_reports_budget` |
+| COC-05 來源改變標示受影響成果需重核 | `test_sai_change_impact.py::test_changed_source_propagates_to_claim_paper_and_professor_review`、`::test_stale_impact_snapshot_is_not_silently_reconfirmed`、`::test_paper_and_original_professor_reconfirm_separately_then_become_stale_again`、`::test_original_pdf_change_invalidates_context_even_if_index_text_is_unchanged` |
+| RES-02（部分） | `test_study_matrix_r7.py::test_dimension_ids_are_deterministic_and_researcher_dimensions_are_kept`、`::test_section_aware_selection_reaches_methods_results_limitations_and_records_coverage` |
+| RES-03（部分） | `test_study_matrix_r7.py::test_cell_statuses_never_fill_or_rank_missing_data`、`::test_reported_without_found_quote_becomes_uncertain`；`test_study_failure_states.py::test_all_comparisons_failed_is_not_success` |
+| COL-01 頁面／API／Socket／匯出一致守住角色與章節 | `test_sai_channel_acl.py::test_citation_list_filters_private_chapters`、`::test_socket_registry_filters_chapter_and_legacy_assets`、`::test_docx_export_denies_before_conversion`；`test_acl_cross_module.py::test_route_matrix_conclusions_are_locked`；`test_sai_autonomy.py::test_project_professor_cannot_enumerate_other_projects_or_personal_sessions` |
+| COL-02 教授意見→作者回覆→原教授確認，綁版本 | `test_sai_review_workflow.py::test_versioned_professor_author_closed_loop_and_cas`、`::test_resource_author_download_and_revocation`、`::test_changed_evidence_cannot_be_silently_closed_by_professor` |
+| P0-AUT 三種流程；身分／專案權限／系統管理分離 | `test_sai_autonomy.py::test_independent_project_needs_no_professor_or_pi`、`::test_editor_cannot_escalate_via_academic_metadata`；`test_sai_invitations.py::test_professor_profile_is_not_project_or_admin_permission`、`::test_team_invitation_only_grants_selected_chapter_and_can_be_removed`、`::test_revocation_cannot_remove_last_owner_after_member_role_changes` |
+| REL-01 原件、歷史、ID 不被移除 | `test_upload_preservation.py::test_partial_stream_failure_never_publishes_source`、`::test_registration_failure_can_recover_same_identity_without_rewriting`、`::test_link_failure_preserves_candidate_and_recovery_never_reactivates_old_pdf` |
+| REL-03 舊分頁無聲覆蓋被擋 | `test_edit_conflict.py::test_stale_base_rev_conflicts_and_preserves_file`；`test_draft_revision_integrity.py::test_stale_tab_keeps_first_writer`、`::test_simultaneous_same_user_tabs_have_one_winner` |
+| REL-04 全失敗不是成功、部分成果保留 | `test_study_failure_states.py::test_provider_failure_stays_degraded_without_invented_dimensions`、`::test_all_comparisons_failed_is_not_success`、`::test_partial_comparison_reports_both_counts` |
+| REL-05 一致備份還原 | `test_research_backup.py::test_backup_restore_covers_both_databases_original_files_and_decisions`、`::test_hard_process_exit_during_backup_never_creates_a_trusted_snapshot` |
+| REL-06／SCI-BASE 固定樣本與基線、分開量測 | `test_research_integrity_benchmark.py::test_measured_pipeline_and_unresolved_scientific_controls`、`::test_scorer_detects_adversarial_control_mutations` |
+| GOV-01 管理 API 只給授權管理者 | `test_llm_admin_acl.py::test_project_role_cannot_administer_global_models`、`::test_admin_positive_control_and_anonymous_denial`、`::test_bearer_requires_explicit_system_permission` |
+| SCI-ADV 科學比較只作建議、不替作者改字 | `test_scientific_advisory.py::test_missing_evidence_and_unknown_semantics_are_explicit_not_a_false_rejection`、`::test_prompt_injection_cannot_assign_a_verdict_or_change_author_words`、`::test_separate_sources_do_not_merge_incompatible_applicability_conditions` |
 
 ## 執行案例
 
