@@ -15,6 +15,7 @@
 // 版本: v1.3（20261211，Round 3 U5）：比較進行中顯示進度面板（篇數、維度、已經過時間）與「停止比較」按鈕；
 //   停止或失敗時把原本的比較表放回畫面（不留下轉圈圈）。
 // 版本: v1.4（20261211，Round 3）：每格描述後接 [n] 來源編號，對應下方同號的原文引文，點了開閱讀器到該段。
+// 版本: v1.5（20261212，Round 3 U4）：結果回來後畫面顯示失敗，不再誤報成「連不上伺服器」，並記到 console。
 (function () {
     'use strict';
 
@@ -591,6 +592,8 @@
                 },
             }) : null;
             const finish = () => { if (panel) panel.close(); };
+            // v1.5：網路／伺服器失敗與「結果回來了但畫面顯示失敗」分開說；舊版兩者都說「連不上伺服器」。
+            let received = false;
             fetch('/api/study/compare', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -599,6 +602,7 @@
             })
                 .then(r => r.json())
                 .then(res => {
+                    received = true;
                     window.removeEventListener('pagehide', cancelOnLeave);
                     finish();
                     core.setLoading(false);
@@ -623,10 +627,15 @@
                         RtUI.notify('比較沒有完成：' + (res.error || '伺服器沒有回傳結果') + '。原本的比較表保留，可以再試一次。', 'danger');
                     }
                 })
-                .catch(() => {
+                .catch((err) => {
                     window.removeEventListener('pagehide', cancelOnLeave);
                     finish();
                     core.setLoading(false);
+                    if (received) {
+                        console.error('[matrix] render failed', err);
+                        RtUI.notify('比較已完成並保存，但畫面顯示時出錯。請重新整理頁面，從「比較紀錄」打開這次的結果。', 'danger');
+                        return;
+                    }
                     restore();
                     RtUI.notify('連不上伺服器，比較沒有完成。請確認網路後再試一次。', 'danger');
                 });

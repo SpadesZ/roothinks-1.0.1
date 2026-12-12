@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_flows.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.0（Round 3 U1/U5/U6、F1/F5）
+# 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 U1/U5/U6、F1/F5；v1.1 Study 停止走真的後端）
 # 目的: 在真的瀏覽器裡走使用者的主要動作（對 e2e_server 的合成站，假 LLM）：
 #   確認框可用鍵盤操作並把焦點還回去、文獻篩選可用單鍵＋復原＋批次、文獻解析可按停止、
 #   PAQ 全新生成先預覽（採用／捨棄／再試一次＋復原）、Study 比較進行中可停止且保留原表、投稿頁誠實指路。
@@ -86,7 +86,7 @@ def test_literature_fast_screening_with_keys_undo_and_batch(logged_in, site):
     B.wait_for(drv, lambda d: all(dict(_rows(d)).get(e) == "excluded" for e in cands), 15)
     drv.execute_script("Array.from(document.querySelectorAll('[data-rt-notice] button')).find(b => b.textContent.includes('復原')).click()")
     B.wait_for(drv, lambda d: all(dict(_rows(d)).get(e) == "candidate" for e in cands), 15)
-    assert not B.js_errors(drv)
+    B.assert_no_js_errors(drv)
 
 
 def test_literature_processing_can_be_stopped(logged_in, site):
@@ -102,7 +102,7 @@ def test_literature_processing_can_be_stopped(logged_in, site):
     _dialog(drv)
     _click(drv, drv.find_element(By.CSS_SELECTOR, "[data-rt-dialog=confirm]"))
     B.wait_for(drv, lambda d: "停止" in _notice_text(d), 15)
-    assert not B.js_errors(drv)
+    B.assert_no_js_errors(drv)
 
 
 def test_paq_fresh_generation_previews_before_replacing(logged_in, site):
@@ -124,7 +124,7 @@ def test_paq_fresh_generation_previews_before_replacing(logged_in, site):
     B.wait_for(drv, lambda d: "退火方法" in d.find_element(By.ID, "label-x").get_attribute("value"), 15)
     drv.execute_script("Array.from(document.querySelectorAll('[data-rt-notice] button')).find(b => b.textContent.includes('復原')).click()")
     B.wait_for(drv, lambda d: d.find_element(By.ID, "label-x").get_attribute("value") == "我自己的軸", 15)
-    assert not B.js_errors(drv)
+    B.assert_no_js_errors(drv)
 
 
 def test_study_compare_shows_progress_and_stop_keeps_old_table(logged_in, site):
@@ -159,6 +159,91 @@ def test_study_compare_shows_progress_and_stop_keeps_old_table(logged_in, site):
     B.wait_for(drv, lambda d: d.find_elements(By.ID, "e2e-old-matrix"), 10)
     assert not drv.find_elements(By.CSS_SELECTOR, "[data-rt-progress]")
     assert "已停止比較" in _notice_text(drv)
+    B.assert_no_js_errors(drv)
+
+
+def _fake_llm_log(drv, site):
+    return drv.execute_async_script(
+        "var done = arguments[arguments.length-1];"
+        "fetch(arguments[0]).then(r => r.json()).then(done).catch(e => done(String(e)));",
+        site["url"] + "/__e2e/fake_llm_log")
+
+
+def test_study_compare_stop_reaches_the_real_backend(slow_site, driver):
+    """不攔 fetch：真的 /api/study/compare 在假 LLM 裡等 8 秒；按「停止比較」後，伺服器把進行中的模型呼叫取消，
+    畫面回到原本的比較表並說明已停止，沒有存下半份結果。"""
+    drv = driver
+    B.login(drv, slow_site)
+    _open(drv, slow_site, "/study?pid={pid}")
+    B.wait_for(drv, lambda d: d.execute_script("return !!(window.studyCore && window.studyMatrixView)"), 30)
+    drv.execute_script("""
+        const c = document.getElementById('matrixContainer');
+        c.style.display = 'block'; c.closest('[hidden]') && c.closest('[hidden]').removeAttribute('hidden');
+        c.innerHTML = '<p id="e2e-old-matrix">原本的比較表</p>';
+        window.studyMatrixView.runCompare(window.studyCore, ['synthetic0', 'synthetic1'], 'synthetic0');
+    """)
+    stop = B.wait_for(drv, lambda d: d.find_element(By.CSS_SELECTOR, "[data-rt-progress-cancel]"), 10)
+    B.wait_for(drv, lambda d: any(e.get("result") == "running" for e in _fake_llm_log(d, slow_site)), 15)
+    _click(drv, stop)
+    B.wait_for(drv, lambda d: d.find_elements(By.ID, "e2e-old-matrix"), 20)
+    assert "已停止比較" in _notice_text(drv)
+    log = _fake_llm_log(drv, slow_site)
+    assert log and all(e["had_cancel_event"] for e in log), f"比較的模型呼叫沒有帶 cancel_event：{log}"
+    assert any(e["result"] == "cancelled" for e in log), f"按了停止，後端的模型呼叫沒有被取消：{log}"
+    assert not any(e["result"] == "running" for e in _fake_llm_log(drv, slow_site))
+    B.assert_no_js_errors(drv)
+
+
+def test_study_compare_from_the_sidebar_on_the_real_backend(logged_in, site):
+    """真的點：側欄「文獻選取」→ 勾兩篇已解析的合成文獻 → 生成比較矩陣。後端真的跑（假模型、0 秒），
+    矩陣顯示兩篇、每格有 [n] 來源編號、系統檢查說明引文都在原文中找到。"""
+    drv = logged_in
+    _open(drv, site, "/study?pid={pid}")
+    B.wait_for(drv, lambda d: d.execute_script("return !!(window.studyCore && window.studyMatrixView)"), 30)
+    gap = B.local_cdn_gap(drv)
+    if gap:  # 側欄分頁靠 Bootstrap JS；CI 一定會跑到下面
+        import pytest
+        pytest.skip(gap)
+    _click(drv, drv.find_element(By.CSS_SELECTOR, "button[title='文獻選取']"))
+    boxes = B.wait_for(drv, lambda d: [c for c in d.find_elements(By.CSS_SELECTOR, ".paper-checkbox") if c.is_displayed()], 15)
+    assert len(boxes) >= 2, "文獻選取沒有列出已解析的兩篇合成文獻"
+    for cb in boxes[:2]:
+        if not cb.is_selected():
+            _click(drv, cb)
+    _click(drv, drv.find_element(By.XPATH, "//button[contains(., '生成比較矩陣')]"))
+    B.wait_for(drv, lambda d: "研究矩陣" in d.find_element(By.ID, "matrixContainer").text, 30)
+    text = drv.find_element(By.ID, "matrixContainer").text
+    assert "2 篇論文" in text and "原文中找到的引文" in text, text[:400]
+    assert "[1]" in text, "矩陣格子沒有 [n] 來源編號"
+    assert not drv.find_elements(By.CSS_SELECTOR, "[data-rt-progress]"), "完成後進度面板沒有關掉"
+    B.assert_no_js_errors(drv)
+
+
+def test_study_compare_render_failure_is_not_called_a_network_error(logged_in, site):
+    """結果已從伺服器回來、只是畫面顯示失敗時，不可以告訴使用者「連不上伺服器」（舊版兩種失敗同一句話）。"""
+    drv = logged_in
+    _open(drv, site, "/study?pid={pid}")
+    B.wait_for(drv, lambda d: d.execute_script("return !!(window.studyCore && window.studyMatrixView)"), 30)
+    drv.execute_script("""
+        window.studyMatrixView.render = () => { throw new Error('e2e: forced render failure'); };
+        window.studyMatrixView.runCompare(window.studyCore, ['synthetic0', 'synthetic1'], 'synthetic0');
+    """)
+    B.wait_for(drv, lambda d: _notice_text(d), 30)
+    text = _notice_text(drv)
+    assert "連不上伺服器" not in text, f"結果已回來卻說連不上伺服器：{text!r}"
+    assert "顯示" in text and "比較紀錄" in text, f"沒有說明結果已保存、去哪裡打開：{text!r}"
+    assert any("render failed" in e for e in B.js_errors(drv)), "顯示失敗沒有記到 console，開發者查不到原因"
+
+
+def test_study_toast_close_button_has_a_name(logged_in, site):
+    """Study 的提示（toast）關閉鈕要有可讀的名稱（axe button-name；螢幕閱讀器只會念「按鈕」）。"""
+    drv = logged_in
+    _open(drv, site, "/study?pid={pid}")
+    B.wait_for(drv, lambda d: d.execute_script("return !!window.studyCore"), 30)
+    drv.execute_script("try { window.studyCore.showToast('e2e 提示', 'info'); } catch (e) { /* 本機沒有 Bootstrap 時 Toast 不存在 */ }")
+    names = drv.execute_script(
+        "return Array.from(document.querySelectorAll('.toast .btn-close')).map(b => b.getAttribute('aria-label') || '')")
+    assert names and all(n.strip() for n in names), f"提示的關閉鈕沒有名稱：{names}"
 
 
 def test_submit_page_points_to_the_real_export(logged_in, site):
@@ -169,3 +254,4 @@ def test_submit_page_points_to_the_real_export(logged_in, site):
     body = drv.find_element(By.TAG_NAME, "body").text
     assert "Word" in body and "待接線" not in body
     assert not drv.find_elements(By.CSS_SELECTOR, "button:disabled.btn-primary"), "投稿頁仍有按了沒反應的主要按鈕"
+    B.assert_no_js_errors(drv)
