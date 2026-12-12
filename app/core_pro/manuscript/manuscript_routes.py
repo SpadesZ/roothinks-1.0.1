@@ -384,7 +384,7 @@ def _ensure_socket_project_access(pid: str, forbidden_event: str = "", forbidden
     """
     def _deny():
         if emit_forbidden_msg:
-            emit('sys_msg', {'msg': 'Forbidden project access.'})
+            emit('sys_msg', {'msg': '你沒有這個研究的權限。'})
         if forbidden_event:
             emit(forbidden_event, forbidden_payload or {})
         return False
@@ -524,7 +524,7 @@ def _process_chat_job(app_obj, sid, job_id, payload):
             if not _sid_connected(sid):
                 _set_job_state(job_id, cancelled=True)
                 return
-            _emit_job_progress(sid, job_id, 'processing', 'Drafter is processing request.', 25)
+            _emit_job_progress(sid, job_id, 'processing', 'AI 正在閱讀資料並起草', 25)
             if _is_cancelled(job_id):
                 # cmd_cancel_job 已同步通知原 Socket；worker 只需停止，避免 UI 顯示兩次。
                 return
@@ -584,7 +584,7 @@ def _process_chat_job(app_obj, sid, job_id, payload):
                 ai_response.setdefault('meta',{})['scientific_advisory']=advisory
             if not still_authorized():
                 deny_revoked();return
-            _emit_job_progress(sid, job_id, 'finalizing', 'Persisting response.', 85)
+            _emit_job_progress(sid, job_id, 'finalizing', '正在儲存 AI 的回覆', 85)
 
             msg_type = ai_response.get('type', 'text') if isinstance(ai_response, dict) else 'text'
             msg_content = ai_response.get('content', '') if isinstance(ai_response, dict) else str(ai_response)
@@ -617,7 +617,7 @@ def _process_chat_job(app_obj, sid, job_id, payload):
                 'stage': 'error',
                 'message': "Internal server error",
             }, to=sid, namespace='/manu_ws')
-            socketio.emit('sys_msg', {'msg': 'System Error.'}, to=sid, namespace='/manu_ws')
+            socketio.emit('sys_msg', {'msg': 'AI 起草發生錯誤，你的訊息已保留，請再送一次。'}, to=sid, namespace='/manu_ws')
     finally:
         _delete_job_state(job_id)
 
@@ -1373,7 +1373,7 @@ def handle_connect(auth=None):
                            getattr(current_user, 'username', None),auth_ref=auth_session_ref())
             _broadcast_presence(pid_hint)
 
-        emit('sys_msg', {'msg': 'Connected to Roothinks-Manuscript Core (Drafter V1.4).'})
+        emit('sys_msg', {'msg': '已連上 AI 起草服務。'})
         return True
 
     # AUTH_MODE=none / token 模式
@@ -1383,7 +1383,7 @@ def handle_connect(auth=None):
             _set_sid_token(request.sid, token)
     except Exception:
         raise ConnectionRefusedError("Unauthorized")
-    emit('sys_msg', {'msg': 'Connected to Roothinks-Manuscript Core (Drafter V1.4).'})
+    emit('sys_msg', {'msg': '已連上 AI 起草服務。'})
 
 @socketio.on('cmd_load_chat', namespace='/manu_ws')
 def handle_load_chat(data):
@@ -1729,10 +1729,10 @@ def handle_chat(data):
     user_msg = str(data.get('msg', '') or '').strip()
     context_text = str(data.get('context', '') or '')
     if not user_msg:
-        emit('sys_msg', {'msg': 'Message is empty.'})
+        emit('sys_msg', {'msg': '訊息是空的，請輸入你想寫的內容。'})
         return
     if len(user_msg) > _MAX_CHAT_USER_MSG_CHARS:
-        emit('sys_msg', {'msg': f'Message too long. Max {_MAX_CHAT_USER_MSG_CHARS} chars.'})
+        emit('sys_msg', {'msg': f'訊息太長，最多 {_MAX_CHAT_USER_MSG_CHARS} 個字。'})
         return
     # 這裡的截斷是 chars 層面，為的是避免超大 payload 炸記憶體，不是 token 預算控制。
     # **但它必須留下紀錄**：被砍掉的是作者剛寫、還沒存檔的尾端內容，
@@ -1764,7 +1764,7 @@ def handle_chat(data):
             return
     except Exception:
         logger.error("[manu_chat] 專案解析／權限檢查失敗", exc_info=True)
-        emit('sys_msg', {'msg': 'Server error while resolving project. Please retry.'})
+        emit('sys_msg', {'msg': '伺服器暫時找不到這個研究，請重新整理後再試。'})
         return
     title = data.get('title', 'Untitled Paper')
     section = data.get('section', 'general')
@@ -1790,7 +1790,7 @@ def handle_chat(data):
         # ACL 判定本身失敗一律當作不通過。這裡 fail-open 的代價是把別人的章節
         # 內容送進 LLM，比讓使用者重試一次嚴重得多。
         logger.error("[manu_chat] 章節權限檢查失敗（已拒絕） pid=%s section=%s", pid, section, exc_info=True)
-        emit('sys_msg', {'msg': 'Server error while checking section permission. Please retry.'})
+        emit('sys_msg', {'msg': '伺服器暫時無法確認章節權限，請重新整理後再試。'})
         return
 
     # NOTE(NOTE-012): 版本真相由伺服器解析，不採用請求體帶來的 s_ver。
@@ -1982,14 +1982,14 @@ def handle_chat(data):
 def handle_cancel_job(data):
     job_id = (data or {}).get('job_id', '')
     if not job_id:
-        emit('sys_msg', {'msg': 'Cancel failed: missing job_id'})
+        emit('sys_msg', {'msg': '無法中止：找不到這個工作。'})
         return
     result = _cancel_job_for_sid(job_id, request.sid)
     if result == 'missing':
-        emit('job_cancelled', {'job_id': job_id, 'note': 'Job already completed or missing.'})
+        emit('job_cancelled', {'job_id': job_id, 'note': '這個工作已經完成或不存在。'})
         return
     if result == 'forbidden':
-        emit('sys_msg', {'msg': 'Cancel failed: job belongs to another connection.'})
+        emit('sys_msg', {'msg': '無法中止：這個工作是在另一個視窗送出的。'})
         return
     emit('job_cancelled', {'job_id': job_id})
 
@@ -2101,10 +2101,10 @@ def handle_save_block(data):
         )
     except Exception as e:
         logger.error("[cmd_save_block] %s", e, exc_info=True)
-        emit('sys_msg', {'msg': 'Save Error.'})
+        emit('sys_msg', {'msg': '存檔失敗，請再按一次存檔。'})
         # 已回 save_ack 代表版本已落盤（之後只是紀錄／廣播失敗），不能再告訴按鈕「存檔失敗」。
         if not acked:
-            emit('save_error', dict(failure, msg='Save Error.'))
+            emit('save_error', dict(failure, msg='存檔失敗，請再按一次存檔。'))
 
 
 @bp.route('/api/draft/flush', methods=['POST'])
@@ -2368,7 +2368,7 @@ def handle_save_paper(data):
         )
     except Exception as e:
         logger.error("[cmd_save_paper] %s", e, exc_info=True)
-        emit('sys_msg', {'msg': 'Save Error.'})
+        emit('sys_msg', {'msg': '存檔失敗，請再按一次存檔。'})
 
 @socketio.on('cmd_list_papers', namespace='/manu_ws')
 def handle_list_papers(data):

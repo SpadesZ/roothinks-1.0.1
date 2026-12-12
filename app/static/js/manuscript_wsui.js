@@ -395,7 +395,7 @@ class ManuUI {
 
                 if (this.app.soed && this.app.soed.addSystemMessage) {
                     const label = this.app.sections.find((s) => s.id === sectionId)?.label || sectionId;
-                    this.app.soed.addSystemMessage(`Switched current section to: ${label}`);
+                    this.app.soed.addSystemMessage(`目前章節：${label}`);
                 }
             });
         }
@@ -518,7 +518,7 @@ class ManuUI {
 
             this.showNotice(`Word 匯出完成：${safeName}`, 'success');
             if (this.app.soed && this.app.soed.addSystemMessage) {
-                this.app.soed.addSystemMessage(`Word export completed: ${safeName}`);
+                this.app.soed.addSystemMessage(`已匯出 Word：${safeName}`);
             }
         } catch (e) {
             this.showNotice(`匯出失敗：${e.message || '無法連線到伺服器'}`, 'danger');
@@ -656,7 +656,7 @@ class ManuUI {
             this.renderSectionDropdown();
             bootstrap.Modal.getOrCreateInstance(this.app.sectionManagerModal).hide();
             if (this.app.soed && this.app.soed.addSystemMessage) {
-                this.app.soed.addSystemMessage('Section config synced to server.');
+                this.app.soed.addSystemMessage('章節設定已存到伺服器。');
             }
         } catch (e) {
             this.showNotice(`章節設定儲存失敗：${e.message}`, 'danger');
@@ -725,7 +725,7 @@ class ManuUI {
             this.clearFile();
             this.showNotice('目前 Manuscript 僅支援匯入 .docx（不支援舊版 .doc）。請先另存成 .docx 後再上傳。', 'warning');
             if (this.app.soed && this.app.soed.addSystemMessage) {
-                this.app.soed.addSystemMessage('Word import blocked: legacy .doc is not supported. Please convert to .docx.');
+                this.app.soed.addSystemMessage('不能匯入舊版 .doc 檔，請先在 Word 另存成 .docx 再匯入。');
             }
             return;
         }
@@ -777,7 +777,7 @@ class ManuUI {
                 if (this._isLegacyDocExt(selectedName) || this._isLegacyDocMime(selectedMime)) {
                     this.showNotice('Google Drive 匯入目前僅支援 .docx；請先將舊版 .doc 轉檔。', 'warning');
                     if (this.app.soed && this.app.soed.addSystemMessage) {
-                        this.app.soed.addSystemMessage('Google Drive Word import blocked: legacy .doc is not supported.');
+                        this.app.soed.addSystemMessage('不能從 Google Drive 匯入舊版 .doc 檔，請先另存成 .docx。');
                     }
                     return;
                 }
@@ -840,7 +840,7 @@ class ManuUI {
             const importedBlock = `
                 <div class="fusion-block mb-4 border-start border-4 border-primary ps-3 animate__animated animate__fadeInLeft">
                     <h5 class="text-primary fw-bold"><i class="bi bi-file-earmark-word me-1"></i>Word 匯入原文</h5>
-                    <div class="fusion-body">${html}</div>
+                    <div class="fusion-body">${window.RtSafeHtml.sanitize(html)}</div>
                 </div>
             `;
             this.app.fusionCanvas.innerHTML += importedBlock;
@@ -864,7 +864,7 @@ class ManuUI {
             if (this.app.soed && this.app.soed.insertEditorCard) {
                 this.app.soed.insertEditorCard(html, sectionId);
             } else {
-                this.app.editorCanvas.innerHTML = html;
+                this.app.editorCanvas.innerHTML = window.RtSafeHtml.sanitize(html);
             }
         }
 
@@ -1103,10 +1103,10 @@ class ManuUI {
         
         // 4. 呼叫瀏覽器原生富文本 API 進行精準插入
         if (document.queryCommandSupported('insertHTML')) {
-            document.execCommand('insertHTML', false, htmlContent);
+            document.execCommand('insertHTML', false, window.RtSafeHtml.sanitize(htmlContent));
         } else {
             // 針對極舊版瀏覽器的備用方案 (Fallback)
-            targetCanvas.innerHTML += htmlContent;
+            targetCanvas.innerHTML += window.RtSafeHtml.sanitize(htmlContent);
         }
         
         // 5. 更新 2B/2C 的即時字數統計
