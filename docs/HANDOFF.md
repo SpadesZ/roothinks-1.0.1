@@ -1,5 +1,7 @@
 # HANDOFF — roothinks 正式站（給接手的 AI 讀）
 
+> 文件權威：**歷史**（2026-08 正式站操作紀錄；VM 搬遷以 docs/commercial-grade/HANDOFF.md §5 為準），不再更新。現行規格看 `docs/SAI.md`，目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 > **2026-12-11 更正（commercial-grade Round 2，R2-4）**：`docker-compose.override.yml` 已改名為
 > `docker-compose.dev.yml`，不再被 `docker compose up` 自動載入；單獨 `docker compose up` 現在是正式設定
 > （production、AUTH_MODE=session 寫死、SECRET_KEY／FERNET_KEY 必填）。本檔下方提到正式站用

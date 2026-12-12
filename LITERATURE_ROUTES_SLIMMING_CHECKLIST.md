@@ -1,5 +1,7 @@
 # Literature Routes 1500-Line Refactor Plan (roothinks-R)
 
+> 文件權威：**歷史**（2026-04 的重構計畫），不再更新。現行規格看 `docs/SAI.md`，目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 Date: 2026-04-28
 Target: shrink `app/core_pro/literature/literature_routes.py` to `<= 1500` lines  
 Baseline: `3729` lines  

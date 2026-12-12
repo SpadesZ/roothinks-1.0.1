@@ -1,5 +1,7 @@
 # LOCAL-FIRST Python 3.12 整合進度
 
+> 文件權威：**歷史**（2026-10 的整合進度），不再更新。現行規格看 `docs/SAI.md`，目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 Owner 於 2026-10-25 核准本機主導、單一隔離整合分支完成後 push personal。禁止 main merge、部署、LAVA-Cowork、科學規則變更與 sealed holdout。不得自行啟動 cloud handoff。
 
 - 基準：本機 `433eec4`，雲端 `e64c4e7`，兩者已讀；原分支及證據保留。

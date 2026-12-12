@@ -1,5 +1,7 @@
 # Roothinks 現狀轉上線規劃書 V3（完整版）
 
+> 文件權威：**歷史**（2026-04 的上線規劃），不再更新。現行規格看 `docs/SAI.md`，目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 版本: v3  
 更新日期: 2026-04-09  
 適用範圍: `roothinks`（Docker Compose 部署）

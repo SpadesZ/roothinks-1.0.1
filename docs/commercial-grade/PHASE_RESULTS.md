@@ -1,5 +1,7 @@
 # Phase 結果與自審紀錄
 
+> 文件權威：**歷史**（Round 1 自審紀錄；Roothinks Phase 0 的「自審通過」已由 REPORT.md 更正），不再更新。現行規格看 `docs/SAI.md`，目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 ## Phase 0（安全漏洞）— 自審通過 2026-12-11 ~08:40Z
 | Repo | Commits | 本機測試 | GitHub CI |
 |---|---|---|---|

@@ -1,5 +1,7 @@
 # 資料庫遷移演練（R7，2026-11-02）
 
+> 文件權威：**輔助**（遷移程序與 R7 時點的演練紀錄）。與規格衝突時以 `docs/SAI.md` 為準；目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 在一次性的代表性資料上，從 `main`（`9655546`）的 schema 升級到 R 堆疊。**沒有碰任何正式資料。**
 
 - 腳本：`scripts/repro/migration_rehearsal.py --main-tree <main checkout> --out <報告.json>`
