@@ -204,7 +204,7 @@ def test_only_job_owner_socket_can_cancel(bundle):
         other.emit("cmd_cancel_job", {"job_id": job_id}, namespace="/manu_ws")
         denied = other.get_received("/manu_ws")
         assert any(
-            event["name"] == "sys_msg" and "another connection" in event["args"][0]["msg"]
+            event["name"] == "sys_msg" and "另一個視窗" in event["args"][0]["msg"]
             for event in denied
         )
         assert bundle["routes"]._is_cancelled(job_id) is False

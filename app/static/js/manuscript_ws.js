@@ -208,7 +208,7 @@ class ManuscriptWorkspace {
             this.soed.setupUIEvents();
 
             if (this.chatContainer) this.chatContainer.innerHTML = '';
-            this.soed.addSystemMessage(`Fusor-Drafter Connected. Workspace ID: ${this.manuId}`);
+            this.soed.addSystemMessage('寫作工作區已開啟。');
 
             // [collab] 取得逐章可寫狀態，把沒有撰寫權的章節鎖成唯讀。
             this.collab.loadPermissions();
@@ -264,7 +264,7 @@ class ManuscriptWorkspace {
                 }
                 if (boot && boot.sync_status && this.soed && this.soed.addSystemMessage) {
                     const s = boot.sync_status;
-                    this.soed.addSystemMessage(`Sync Status | PAQ:${s.has_paq ? 'Y' : 'N'} Literature:${s.has_literature ? 'Y' : 'N'} Study:${s.has_study ? 'Y' : 'N'}`);
+                    this.soed.addSystemMessage(`可用的寫作材料：定題目 ${s.has_paq ? '有' : '沒有'}、找文獻 ${s.has_literature ? '有' : '沒有'}、讀文獻筆記 ${s.has_study ? '有' : '沒有'}。`);
                 }
             }).catch(() => {
                 startup();

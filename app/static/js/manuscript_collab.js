@@ -168,10 +168,10 @@ class ManuCollab {
             const body = card.querySelector('.card-content');
             if (body) body.setAttribute('contenteditable', writable ? 'true' : 'false');
 
-            const saveBtn = card.querySelector('button[title="Save Block"]');
+            const saveBtn = card.querySelector('[data-card-action="save"]');
             if (saveBtn) {
                 saveBtn.disabled = !writable;
-                saveBtn.title = writable ? 'Save Block' : '你沒有此章節的撰寫權限';
+                saveBtn.title = writable ? '儲存這段（建立新版本）' : '你沒有此章節的撰寫權限';
             }
 
             let hint = card.querySelector('.collab-readonly-hint');

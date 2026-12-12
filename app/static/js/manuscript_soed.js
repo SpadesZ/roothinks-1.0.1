@@ -6,9 +6,11 @@
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/manuscript_soed.js
 //路徑(./app/static/js/manuscript_soed.js)
-//版本 v1.3 (Drafter multiline input + visible cancellation lifecycle)
-//更版時間 20260806-0130
+//版本 v1.4 (Round 3 r3a H1: chat/draft/system text rendered as text; stored editor HTML sanitized)
+//更版時間 20261212
 // inner comment: 保留 v1.0 全量代碼與防呆邏輯。本版變更：
+//   [v1.4] 審查 r3a H1：addBubble／addDraftCard／addCard／addSystemMessage／typing 指示一律用文字節點，
+//     對話紀錄重播（chat_history）同一條路；章節（2B）與全文（2C）的 HTML 放進畫布前經 RtSafeHtml.sanitize。
 //   [R6] 2B 存檔按鈕不再用 800ms 計時器假裝成功：成功只認伺服器 save_ack（同章節、同 req_token），
 //     save_error 顯示失敗；15 秒沒有回應顯示「尚未確認保存」。見 cardActionSave / _settleBlockSave。
 //   [v1.1] 修掉「送出後永久轉圈」：新增 _armAckTimeout / _failPendingRequest。
@@ -130,7 +132,7 @@ class ManuSoed {
             bar.remove();
             // 以 current_rev 為 base_rev 強制重送（明示覆蓋）
             this._setCardRev(card, curRev);
-            this.cardActionSave(card.querySelector('button[title="Save Block"]'));
+            this.cardActionSave(card.querySelector('[data-card-action="save"]'));
         };
 
         bar.appendChild(msg);
@@ -252,14 +254,17 @@ class ManuSoed {
     }
 
     insertEditorCard(content, sectionId = 'general') {
-        const sectionLabel = this.app.sections.find(s => s.id === sectionId)?.label || sectionId;
+        // [v1.4] 審查 r3a H1：章節內容是同一研究成員共用、存在伺服器的 HTML；放進畫布前一律過濾（RtSafeHtml.sanitize），
+        //   章節代號與名稱也要 escape（瀏覽器的 insertHTML 指令會讓 <img onerror> 立即執行）。
+        content = window.RtSafeHtml.sanitize(content);
+        const sectionLabel = this._esc(this._sectionLabel(sectionId));
         const cardHtml = `
-            <div class="editor-card animate__animated animate__fadeInUp" data-section="${sectionId}" contenteditable="false">
+            <div class="editor-card animate__animated animate__fadeInUp" data-section="${this._esc(sectionId)}" contenteditable="false">
                 <div class="badge bg-secondary mb-2">${sectionLabel}</div>
                 <div class="card-actions">
-                    <button onclick="wsApp.cardActionPushToFusion(this)" title="推送到全文" aria-label="推送到全文"><i class="bi bi-arrow-left-circle-fill text-primary" aria-hidden="true"></i></button>
-                    <button onclick="wsApp.cardActionSave(this)" title="Save Block" aria-label="儲存這段"><i class="bi bi-floppy" aria-hidden="true"></i></button>
-                    <button onclick="wsApp.cardActionContext(this)" title="引用到 AI 對話" aria-label="引用到 AI 對話"><i class="bi bi-chat-quote" aria-hidden="true"></i></button>
+                    <button type="button" data-card-action="push" title="推送到全文" aria-label="推送到全文"><i class="bi bi-arrow-left-circle-fill text-primary" aria-hidden="true"></i></button>
+                    <button type="button" data-card-action="save" title="儲存這段（建立新版本）" aria-label="儲存這段"><i class="bi bi-floppy" aria-hidden="true"></i></button>
+                    <button type="button" data-card-action="context" title="引用到 AI 對話" aria-label="引用到 AI 對話"><i class="bi bi-chat-quote" aria-hidden="true"></i></button>
                 </div>
                 <div class="card-content" contenteditable="true">${content}</div>
             </div><p><br></p>
@@ -271,10 +276,15 @@ class ManuSoed {
         // 自己 focus 過。這個前提屬於本函式，補在這裡才不必每個呼叫端各自記得。
         this._placeCaretInEditor();
 
-        if (document.queryCommandSupported('insertHTML')) {
-            document.execCommand('insertHTML', false, cardHtml);
-        } else {
-            this.app.editorCanvas.innerHTML += cardHtml;
+        // [v1.4] 檢視者的畫布不可編輯（collab 鎖定），execCommand 在不可編輯的區域什麼都不做並回 false，
+        //   結果檢視者看到「已載入第 0.1 版」卻是空白畫布。插不進去就直接接在畫布尾端（內容已過濾）。
+        const canvas = this.app.editorCanvas;
+        let inserted = false;
+        if (canvas.isContentEditable && document.queryCommandSupported && document.queryCommandSupported('insertHTML')) {
+            inserted = document.execCommand('insertHTML', false, cardHtml);
+        }
+        if (!inserted || !canvas.querySelector('.editor-card')) {
+            canvas.insertAdjacentHTML('beforeend', cardHtml);
         }
         this.updateWordCount();
         // [collab] 卡片是每次重建的，插入後必須重新套用唯讀鎖定，
@@ -348,7 +358,7 @@ class ManuSoed {
         } catch (err) {
             console.warn('[ManuscriptWS] formatText failed:', err);
             if (this.app.saveStatus) {
-                this.app.saveStatus.innerText = `Formatting failed: ${command}`;
+                this.app.saveStatus.innerText = `格式套用失敗（${command}），請先在編輯區點一下再試。`;
             }
         }
 
@@ -366,7 +376,7 @@ class ManuSoed {
             // 「切章前強制備份」會替沒寫過半個字的章節生出一個空版本。
             const body = card.querySelector('.card-content');
             if (!body || String(body.innerText || '').trim().length === 0) return;
-            const btn = card.querySelector('button[title="Save Block"]');
+            const btn = card.querySelector('[data-card-action="save"]');
             if (btn) this.cardActionSave(btn);
         });
         // 版號由伺服器指派，前端事先不知道會是幾號，所以這裡不再預告版號；
@@ -423,7 +433,7 @@ class ManuSoed {
             req_token: reqToken,
         });
 
-        if(this.app.saveStatus) this.app.saveStatus.innerText = `Saving [${section}] ...`;
+        if(this.app.saveStatus) this.app.saveStatus.innerText = `正在存「${this._sectionLabel(section)}」…`;
 
         // [R6] 原本 800ms 後無條件顯示綠色勾勾——伺服器拒絕（viewer、未指派章節）或存檔失敗時
         // 也照樣「成功」。現在成功只由 save_ack 觸發（_settleBlockSave）；15 秒內沒有任何回應
@@ -828,13 +838,13 @@ class ManuSoed {
             // 語意的），v0.6 為了保住圖片改成 innerHTML 卻沒把補償一起拿掉，於是
             // HTML 原始碼的排版換行全被當成使用者的分行。素材插入樣板都是多行
             // template literal，所以只要該章有圖，推進 2C 就固定多出 4～5 個空行。
-            if (body) body.innerHTML = content;
+            if (body) body.innerHTML = window.RtSafeHtml.sanitize(content);
 
             // 標記這一章對應 2B 的哪一版，讓「2C 這段是從哪來的」可追。
             const srcVer = this._currentSectionVer(section) || '';
             block.setAttribute('data-src-ver', srcVer);
             const verTag = block.querySelector('.fusion-src-ver');
-            if (verTag) verTag.textContent = srcVer ? `S.Ver ${srcVer}` : '未存檔';
+            if (verTag) verTag.textContent = srcVer ? `章節第 ${srcVer} 版` : '未存檔';
         }
 
         const icon = btn.querySelector('i');
@@ -1218,7 +1228,7 @@ class ManuSoed {
     }
 
     _sectionLabel(sectionId) {
-        return this.app.sections.find(s => s.id === sectionId)?.label || sectionId;
+        return (this.app.sections || []).find(s => s.id === sectionId)?.label || sectionId;
     }
 
     /** 切章進行中的過渡畫面：非 contenteditable，避免使用者對著暫時內容打字。 */
@@ -1305,9 +1315,9 @@ class ManuSoed {
             const activeId = this._currentSectionId() || 'abstract';
             const label = this._sectionLabel(activeId);
             this.app.editorCanvas.innerHTML = `
-                <div class="section-block mb-4" data-section="${activeId}">
-                    <h2 class="text-primary border-bottom pb-2 h4">${label}</h2>
-                    <div class="section-content"><p class="text-muted fst-italic">Awaiting content draft for ${label} section...</p></div>
+                <div class="section-block mb-4" data-section="${this._esc(activeId)}">
+                    <h2 class="text-primary border-bottom pb-2 h4">${this._esc(label)}</h2>
+                    <div class="section-content"><p class="text-muted fst-italic">「${this._esc(label)}」還沒有內容。</p></div>
                 </div>`;
         }
         this.updateWordCount();
@@ -1351,14 +1361,14 @@ class ManuSoed {
             : [];
         const text = Array.from(bodies).map(el => el.innerText || '').join('\n');
         const count = text.trim().length === 0 ? 0 : text.trim().split(/\s+/).length;
-        if(this.app.wordCountDisplay) this.app.wordCountDisplay.innerText = `Current Draft Words: ${count}`;
+        if(this.app.wordCountDisplay) this.app.wordCountDisplay.innerText = `目前字數：${count}`;
     }
 
     switchChatSection(sectionId) {
         if(!sectionId) return;
         this.rememberChatSection(sectionId);
         this.app.chatContainer.innerHTML = ''; 
-        this.addSystemMessage(`Synchronizing context for section: [${sectionId}]...`);
+        this.addSystemMessage(`正在載入「${this._sectionLabel(sectionId)}」的對話紀錄…`);
         this.app.socket.emit('cmd_load_chat', { pid: this.app.pid, section: sectionId });
         // 同一個切章入口一併要求版本與自己的 autosave 草稿；舊版只載聊天，
         // 因而後端雖有 _draft__<user>.json，重新進頁仍永遠看不到。
@@ -1410,9 +1420,9 @@ class ManuSoed {
         const el = document.getElementById('socketStatusBadge');
         if (!el) return;
         const map = {
-            online: ['bg-success', 'Online', '已連線'],
-            offline: ['bg-danger', 'Offline', '連線中斷'],
-            connecting: ['bg-secondary', 'Connecting…', '尚未建立連線'],
+            online: ['bg-success', '已連線', '已連上 AI 起草服務'],
+            offline: ['bg-danger', '連線中斷', '連線中斷'],
+            connecting: ['bg-secondary', '連線中…', '尚未建立連線'],
         };
         const [cls, text, defaultTitle] = map[state] || map.connecting;
         el.className = `badge ${cls} border border-light me-1`;
@@ -1468,7 +1478,7 @@ class ManuSoed {
         this.app.socket.on('connect', () => {
             console.log("[Socket] Connection established successfully.");
             this._setConnectionBadge('online');
-            this.addSystemMessage("Drafter Server Connection: Active.");
+            this.addSystemMessage("已連上 AI 起草服務。");
             this._resyncAfterReconnect();
         });
 
@@ -1482,7 +1492,7 @@ class ManuSoed {
 
         this.app.socket.on('disconnect', (reason) => {
             this._setConnectionBadge('offline', reason || '');
-            this.addSystemMessage("Drafter Server disconnected. Reconnecting...");
+            this.addSystemMessage("和 AI 起草服務的連線中斷，正在重新連線…");
             // 連線斷掉後 sid 就換人了，伺服器 _sid_connected(sid) 會判定失聯而
             // 靜默結束該 job（manuscript_routes.py:426/467）——沒有任何事件會回來。
             // 這裡不收掉轉圈的話，重連後就是一個永遠不會結束的指示器。
@@ -1517,14 +1527,15 @@ class ManuSoed {
             this.requestPending = false;
             this.activeJobId = data.job_id;
             this._setJobControls(true, true);
-            this.updateTypingIndicator(`Job queued (${data.job_id}). Waiting worker...`);
+            this.updateTypingIndicator('已收到你的指令，排隊等候 AI…');
             this._armTypingTimeout();
         });
         this.app.socket.on('job_progress', (data) => {
             if (this.activeJobId && data.job_id !== this.activeJobId) return;
-            const msg = data.message || data.stage || 'processing';
-            const pct = typeof data.progress === 'number' ? ` ${data.progress}%` : '';
-            this.updateTypingIndicator(`AI ${msg}${pct}`);
+            const STAGES = {processing: 'AI 正在閱讀資料並起草', finalizing: '正在儲存 AI 的回覆', queued: '排隊等候 AI'};
+            const msg = STAGES[data.stage] || 'AI 正在處理';
+            const pct = typeof data.progress === 'number' ? `（${data.progress}%）` : '';
+            this.updateTypingIndicator(`${msg}${pct}…`);
         });
         this.app.socket.on('job_done', (data) => {
             if (this.activeJobId && data.job_id !== this.activeJobId) return;
@@ -1535,7 +1546,7 @@ class ManuSoed {
             this._setJobControls(false);
             this.removeTypingIndicator();
             if (data && typeof data.latency_ms === 'number') {
-                this.addSystemMessage(`Job completed in ${(data.latency_ms / 1000).toFixed(1)}s`);
+                this.addSystemMessage(`AI 已回覆（${(data.latency_ms / 1000).toFixed(1)} 秒）。`);
             }
         });
         this.app.socket.on('job_error', (data) => {
@@ -1546,7 +1557,7 @@ class ManuSoed {
             this.activeJobId = null;
             this._setJobControls(false);
             this.removeTypingIndicator();
-            this.addSystemMessage(`Job error: ${data.message || 'unknown error'}`);
+            this.addSystemMessage(`AI 這次沒有完成：${data.message || '原因不明'}。你的訊息已保留，可以再送一次。`);
         });
         this.app.socket.on('job_cancelled', (data) => {
             if (this.activeJobId && data.job_id !== this.activeJobId) return;
@@ -1556,7 +1567,7 @@ class ManuSoed {
             this.activeJobId = null;
             this._setJobControls(false);
             this.removeTypingIndicator();
-            this.addSystemMessage(`Job cancelled: ${data.job_id}`);
+            this.addSystemMessage('已停止這次 AI 起草。');
         });
         
         this.app.socket.on('save_ack', (data) => {
@@ -1620,7 +1631,7 @@ class ManuSoed {
                 this.addSystemMessage((data && data.msg) || '還原失敗。');
                 return;
             }
-            if (this.app.fusionCanvas) this.app.fusionCanvas.innerHTML = data.content || '';
+            if (this.app.fusionCanvas) this.app.fusionCanvas.innerHTML = window.RtSafeHtml.sanitize(data.content || '');
             const count = Object.keys(data.sections || {}).length;
             let msg = `已還原主論文 ${data.g_ver}，含 ${count} 個章節版本。`;
             if (data.missing && data.missing.length) {
@@ -1634,7 +1645,7 @@ class ManuSoed {
             if (this.app.drafterTargetSection
                 && data.section !== this.app.drafterTargetSection.value) return;
             this.app.chatContainer.innerHTML = '';
-            this.addSystemMessage(`Syncing history for section: ${data.section}`);
+            this.addSystemMessage(`「${this._sectionLabel(data.section)}」的對話紀錄：`);
             if(data.history && data.history.length > 0) {
                 data.history.forEach(msg => {
                     if(msg.type === 'draft') {
@@ -1644,7 +1655,7 @@ class ManuSoed {
                     else this.addBubble(msg.role, msg.content);
                 });
             } else {
-                this.addSystemMessage("No previous chat threads found here.");
+                this.addSystemMessage("這一章還沒有和 AI 的對話。在下方輸入你想寫的內容，例如「幫我寫一段引言」。");
             }
             this.scrollToBottom();
         });
@@ -1673,8 +1684,8 @@ class ManuSoed {
                     const a = document.createElement('a');
                     a.className = "list-group-item list-group-item-action d-flex justify-content-between align-items-center";
                     a.href = "#";
-                    a.innerHTML = `<span class="fw-bold">${file}</span> `
-                                + `<span class="badge bg-primary rounded-pill">V${this._verFromFilename(file)}</span>`;
+                    a.innerHTML = `<span class="fw-bold">${this._esc(file)}</span> `
+                                + `<span class="badge bg-primary rounded-pill">V${this._esc(this._verFromFilename(file))}</span>`;
                     a.onclick = (e) => {
                         e.preventDefault();
                         this.app.socket.emit('cmd_load_paper', { pid: this.app.pid, filename: file });
@@ -1697,7 +1708,7 @@ class ManuSoed {
 
         this.app.socket.on('paper_loaded', (data) => {
             if(data.ok && this.app.fusionCanvas) {
-                this.app.fusionCanvas.innerHTML = data.content.content || '';
+                this.app.fusionCanvas.innerHTML = window.RtSafeHtml.sanitize(data.content.content || '');
                 // [v1.8] g_ver 現在是 'V2' 這種整數版；選單是 select，直接設值即可。
                 if (this.app.globalVersion && data.content.g_ver) {
                     this.app.globalVersion.value = data.content.g_ver;
@@ -1748,7 +1759,7 @@ class ManuSoed {
                     const a = document.createElement('a');
                     a.className = "list-group-item list-group-item-action d-flex justify-content-between align-items-center";
                     a.href = "#";
-                    a.innerHTML = `<span class="fw-bold">${file}</span> <span class="badge bg-info rounded-pill">v${vTag}</span>`;
+                    a.innerHTML = `<span class="fw-bold">${this._esc(file)}</span> <span class="badge bg-info rounded-pill">v${this._esc(vTag)}</span>`;
                     a.onclick = (e) => {
                         e.preventDefault();
                         this.app.socket.emit('cmd_load_block', { pid: this.app.pid, section: data.section, filename: file });
@@ -1760,11 +1771,13 @@ class ManuSoed {
                 container.innerHTML = `
                     <div class="text-center text-muted p-4">
                         <i class="bi bi-folder-x fs-1 text-secondary mb-2"></i><br>
-                        查無舊檔案。<br>
-                        <button class="btn btn-sm btn-outline-primary mt-3" onclick="wsApp.createNewSection('${data.section}')">
+                        這一章還沒有存過的版本。<br>
+                        <button type="button" class="btn btn-sm btn-outline-primary mt-3" data-rt-new-section>
                             <i class="bi bi-file-earmark-plus me-1"></i>建立空白新草稿
                         </button>
                     </div>`;
+                const newBtn = container.querySelector('[data-rt-new-section]');
+                if (newBtn) newBtn.addEventListener('click', () => this.app.createNewSection(data.section));
             }
         });
 
@@ -1947,6 +1960,21 @@ class ManuSoed {
 
     // =========================================================================
     setupUIEvents() {
+        // [v1.4] 卡片上的三顆按鈕改用事件委派（data-card-action），不再在 HTML 字串裡寫 onclick：
+        //   WebKit 的 execCommand('insertHTML') 會把插入片段裡的 on* 屬性拿掉（實測 Safari／WebKitGTK 三顆按鈕按了沒反應），
+        //   而且 inline handler 是 CSP 必須保留 'unsafe-inline' 的原因之一。
+        if (this.app.editorCanvas && !this._cardActionsBound) {
+            this._cardActionsBound = true;
+            this.app.editorCanvas.addEventListener('click', (e) => {
+                const btn = e.target.closest && e.target.closest('.editor-card .card-actions [data-card-action]');
+                if (!btn || !this.app.editorCanvas.contains(btn)) return;
+                e.preventDefault();
+                const act = btn.getAttribute('data-card-action');
+                if (act === 'push') this.app.cardActionPushToFusion(btn);
+                else if (act === 'save') this.app.cardActionSave(btn);
+                else if (act === 'context') this.app.cardActionContext(btn);
+            });
+        }
         this.app.btnSend.onclick = () => this.sendUserMessage();
         if (this.app.btnCancelJob) {
             this.app.btnCancelJob.onclick = () => this.cancelActiveJob();
@@ -2046,7 +2074,7 @@ class ManuSoed {
         const txt = this.app.chatInput.value.trim();
         if(!txt && !this.app.currentAttachment) return;
         if (this.activeJobId || this.requestPending) {
-            this.addSystemMessage('A job is still running. Please wait or cancel it first.');
+            this.addSystemMessage('上一個指令還在處理中，請等它完成或按「中止」。');
             return;
         }
         let targetLang = this.app.targetLangSelect ? this.app.targetLangSelect.value : "English";
@@ -2069,7 +2097,7 @@ class ManuSoed {
 
     triggerAutoDraft() {
         if (this.activeJobId || this.requestPending) {
-            this.addSystemMessage('A job is still running. Please wait or cancel it first.');
+            this.addSystemMessage('上一個指令還在處理中，請等它完成或按「中止」。');
             return;
         }
         const targetSection = this.app.drafterTargetSection.value;
@@ -2077,7 +2105,7 @@ class ManuSoed {
         let targetLang = this.app.targetLangSelect ? this.app.targetLangSelect.value : "English";
         const currentTitle = this.app.paperTitleInput.value.trim() || 'Untitled';
         const refineMsg = `請撰寫草稿：一篇論文 ${targetLabel}，title是『${currentTitle}』，${targetLabel}字數300字`;
-        this.addBubble('user', `[Auto Draft Command] <br><span class="text-info">${refineMsg}</span>`);
+        this.addBubble('user', `[自動起草指令]\n${refineMsg}`);
         this.app.socket.emit('chat_message', { msg: refineMsg, context: this._draftTextForPrompt(), target_lang: targetLang, pid: this.app.pid, title: currentTitle, section: targetSection, paragraph_decision_id:window.paragraphReview?.decisionFor(targetSection) });
         this.requestPending = true;
         this._setJobControls(true, false);
@@ -2104,7 +2132,7 @@ class ManuSoed {
             } else if(d.type === 'sheet') {
                 this.addCard(d.type, d.content, `Generated ${d.type}`);
             } else if(d.type==='error') {
-                this.addSystemMessage(`Process Aborted: ${d.content}`);
+                this.addSystemMessage(`AI 這次沒有完成：${d.content}`);
             } else {
                 this.addBubble('ai', typeof d.content === 'object' ? JSON.stringify(d.content) : d.content);
             }
@@ -2123,58 +2151,119 @@ class ManuSoed {
 
     cancelActiveJob() {
         if (!this.activeJobId) {
-            this.addSystemMessage('No active job to cancel.');
+            this.addSystemMessage('目前沒有進行中的 AI 工作。');
             return;
         }
         this.app.socket.emit('cmd_cancel_job', { job_id: this.activeJobId });
         this._setJobControls(true, false);
-        this.updateTypingIndicator('正在中止 Drafter 工作…');
+        this.updateTypingIndicator('正在中止 AI 起草…');
     }
     
+    // [v1.4] 審查 r3a H1（儲存型 XSS）：對話泡泡、草稿卡、系統訊息、進度文字一律當「純文字」放進畫面。
+    //   舊版把 text／content 直接塞進 innerHTML：使用者在訊息裡打 <img onerror=…>，送出當下就執行，
+    //   而且訊息存進 chat_<章節>.json，同一研究的其他成員載入對話紀錄時也會執行；模型輸出走同一條路，
+    //   被提示注入的文獻也能插標籤。模型回的草稿是 Markdown 純文字，不需要當 HTML。
+    //   換行 → <br>，其餘一律是文字節點（RtSafeHtml.appendText）。按鈕改用 addEventListener，不再組 onclick 字串。
+    _textEl(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        window.RtSafeHtml.appendText(el, text);
+        return el;
+    }
+
     addBubble(role, text) {
-        const div = document.createElement('div'); 
-        div.className = `message-bubble ${role}`;
-        div.innerHTML = `<div class="bubble-content shadow-sm"><div class="chat-conversational-body">${text.replace(/\n/g, '<br>')}</div></div>`;
+        const div = document.createElement('div');
+        div.className = `message-bubble ${role === 'user' ? 'user' : 'ai'}`;
+        const content = document.createElement('div');
+        content.className = 'bubble-content shadow-sm';
+        content.appendChild(this._textEl('div', 'chat-conversational-body', typeof text === 'string' ? text : JSON.stringify(text)));
+        div.appendChild(content);
         this.app.chatContainer.appendChild(div);
         this.scrollToBottom();
+        return div;
     }
 
     addDraftCard(content) {
-        const div = document.createElement('div'); 
-        div.className = `message-bubble ai animate__animated animate__fadeIn`;
-        const targetBodyId = 'academic_body_' + Math.random().toString(36).substr(2, 6);
-        div.innerHTML = `<div class="bubble-content draft-card-wrapper shadow"><button class="btn btn-primary draft-card-btn" title="把這段放進章節編輯" aria-label="把這段放進章節編輯" onclick="wsApp.importToEditor(document.getElementById('${targetBodyId}').innerHTML)"><i class="bi bi-arrow-left-circle-fill fs-5"></i></button><div class="draft-card-text academic-content" id="${targetBodyId}">${content.replace(/\n/g, '<br>')}</div></div>`;
+        const div = document.createElement('div');
+        div.className = 'message-bubble ai animate__animated animate__fadeIn';
+        const wrap = document.createElement('div');
+        wrap.className = 'bubble-content draft-card-wrapper shadow';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-primary draft-card-btn';
+        btn.title = '把這段放進章節編輯';
+        btn.setAttribute('aria-label', '把這段草稿放進章節編輯');
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-arrow-left-circle-fill fs-5';
+        icon.setAttribute('aria-hidden', 'true');
+        btn.appendChild(icon);
+        const body = this._textEl('div', 'draft-card-text academic-content',
+            typeof content === 'string' ? content : JSON.stringify(content));
+        btn.addEventListener('click', () => this.importToEditor(body.innerHTML));
+        wrap.appendChild(btn);
+        wrap.appendChild(body);
+        div.appendChild(wrap);
         this.app.chatContainer.appendChild(div);
         this.scrollToBottom();
+        return div;
     }
-    
-    addCard(type, data, label) { 
-        // [保留行數防呆] 就算 image_mermaid 已經被上面的 imgEngine 接管，此處仍保留原結構確保程式碼行數不減
-        let displayHtml = `<strong class="text-primary">${label}</strong><br>`;
-        if (type === 'image_mermaid') { displayHtml += `<pre class="bg-dark text-light p-2 rounded mt-2" style="font-size: 0.8em;">${data}</pre>`; } 
-        else if (type === 'sheet') { displayHtml += `<pre class="bg-light border p-2 rounded mt-2" style="font-size: 0.8em; overflow-x:auto;">${JSON.stringify(data, null, 2)}</pre>`; } 
-        else { displayHtml += data; }
-        this.addBubble('ai', displayHtml); 
+
+    addCard(type, data, label) {
+        const div = this.addBubble('ai', '');
+        const body = div.querySelector('.chat-conversational-body');
+        const strong = document.createElement('strong');
+        strong.className = 'text-primary';
+        strong.textContent = label;
+        body.appendChild(strong);
+        const pre = document.createElement('pre');
+        if (type === 'sheet') {
+            pre.className = 'bg-light border p-2 rounded mt-2';
+            pre.style.cssText = 'font-size:0.8em;overflow-x:auto;';
+            pre.textContent = JSON.stringify(data, null, 2);
+        } else {
+            pre.className = 'bg-light border p-2 rounded mt-2';
+            pre.style.cssText = 'font-size:0.8em;white-space:pre-wrap;';
+            pre.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+        }
+        body.appendChild(pre);
+        return div;
     }
 
     scrollToBottom() { this.app.chatContainer.scrollTop = this.app.chatContainer.scrollHeight; }
 
-    addSystemMessage(t) { 
+    addSystemMessage(t) {
         const d = document.createElement('div');
-        d.className = "text-center text-muted small my-3 font-monospace animate__animated animate__fadeIn";
-        d.innerHTML = `<i class="bi bi-cpu me-1"></i> ${t}`; 
-        this.app.chatContainer.appendChild(d); 
-        this.scrollToBottom(); 
+        d.className = "text-center text-muted small my-3 animate__animated animate__fadeIn";
+        d.setAttribute('role', 'status');
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-info-circle me-1';
+        icon.setAttribute('aria-hidden', 'true');
+        d.appendChild(icon);
+        d.appendChild(document.createTextNode(String(t == null ? '' : t)));
+        this.app.chatContainer.appendChild(d);
+        this.scrollToBottom();
     }
 
-    showTypingIndicator() { 
+    _typingContent(msg) {
+        const box = document.createElement('div');
+        box.className = 'bubble-content text-muted';
+        const spin = document.createElement('span');
+        spin.className = 'spinner-grow spinner-grow-sm me-1';
+        spin.setAttribute('aria-hidden', 'true');
+        box.appendChild(spin);
+        box.appendChild(document.createTextNode(String(msg == null ? '' : msg)));
+        return box;
+    }
+
+    showTypingIndicator() {
         if(document.getElementById('typingIndicator')) return;
         const d = document.createElement('div');
         d.id = 'typingIndicator';
         d.className = 'message-bubble ai';
-        d.innerHTML = `<div class="bubble-content text-muted"><span class="spinner-grow spinner-grow-sm me-1"></span> AI is analyzing and generating...</div>`;
-        this.app.chatContainer.appendChild(d); 
-        this.scrollToBottom(); 
+        d.setAttribute('role', 'status');
+        d.appendChild(this._typingContent('AI 正在閱讀資料並起草…'));
+        this.app.chatContainer.appendChild(d);
+        this.scrollToBottom();
     }
 
     updateTypingIndicator(msg) {
@@ -2183,7 +2272,7 @@ class ManuSoed {
             this.showTypingIndicator();
             return;
         }
-        el.innerHTML = `<div class="bubble-content text-muted"><span class="spinner-grow spinner-grow-sm me-1"></span> ${msg}</div>`;
+        el.replaceChildren(this._typingContent(msg));
     }
 
     removeTypingIndicator() { 
@@ -2203,7 +2292,7 @@ class ManuSoed {
                 this._failPendingRequest('Server did not acknowledge the request. Please retry.');
                 return;
             }
-            this.addSystemMessage('Request is taking too long. You can wait or cancel and retry.');
+            this.addSystemMessage('這次花的時間比平常久。你可以繼續等，或按「中止」後再送一次。');
         }, this.typingWarnMs);
     }
 
