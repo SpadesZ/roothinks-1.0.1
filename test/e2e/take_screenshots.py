@@ -61,7 +61,8 @@ def _open(drv, site, path, settle=1.5):
 
 
 def _click(drv, el):
-    drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", el)
+    # behavior instant：Bootstrap 開了平滑捲動，捲動動畫還沒停就點會點到別的元素。
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", el)
     time.sleep(0.2)
     el.click()
 
@@ -137,11 +138,11 @@ def _literature(S, drv, site, w):
     B.wait_for(drv, lambda d: len(_rows(d)) >= 7, 30)
     S.shot(drv, 3, "literature", "default", w, "文獻頁頂端")
     lib = drv.find_element(By.ID, "libraryTableBody")
-    drv.execute_script("arguments[0].scrollIntoView({block: 'start'})", lib)
+    drv.execute_script("arguments[0].scrollIntoView({block: 'start', behavior: 'instant'})", lib)
     S.shot(drv, 3, "literature", "library", w, "文獻庫：候選文獻（含一筆惡意標題，照原樣顯示）")
     first = next(e for e, s in _rows(drv) if s == "candidate")
     row = drv.find_element(By.CSS_SELECTOR, f'tr.lib-row[data-entry="{first}"]')
-    drv.execute_script("arguments[0].focus(); arguments[0].scrollIntoView({block: 'center'})", row)
+    drv.execute_script("arguments[0].focus(); arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", row)
     drv.switch_to.active_element.send_keys("i")
     B.wait_for(drv, lambda d: dict(_rows(d)).get(first) == "included", 15)
     S.shot(drv, 3, "literature", "screened-undo", w, "按 I 納入後：焦點移到下一篇，提示條可復原")
@@ -157,7 +158,7 @@ def _literature(S, drv, site, w):
     drv.execute_script("literatureApp.paperStatusMap = {synthetic0: 'processing_A'}; literatureApp.updateStopButton();"
                        "clearInterval(literatureApp.refreshInterval);")
     stop = B.wait_for(drv, lambda d: d.find_element(By.ID, "btnStopProcessing") if d.find_element(By.ID, "btnStopProcessing").is_displayed() else None, 5)
-    drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", stop)
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", stop)
     S.shot(drv, 3, "literature", "processing", w, "解析中：顯示件數與「停止處理」（合成狀態）")
     _click(drv, stop)
     B.wait_for(drv, lambda d: d.find_element(By.CSS_SELECTOR, "[role=alertdialog]"), 10)
@@ -188,7 +189,7 @@ def slow_shots(S, site, w, h):
         time.sleep(1)
         S.shot(drv, 2, "paq", "generating", w, "AI 全新生成進行中")
         B.wait_for(drv, lambda d: d.find_element(By.ID, "btn-tax-preview-accept").is_displayed(), 30)
-        drv.execute_script("document.getElementById('taxonomy-preview').scrollIntoView({block: 'start'})")
+        drv.execute_script("document.getElementById('taxonomy-preview').scrollIntoView({block: 'start', behavior: 'instant'})")
         S.shot(drv, 2, "paq", "preview", w, "AI 新版先預覽：目前 vs AI 新版，採用／捨棄／再試一次")
         _click(drv, drv.find_element(By.ID, "btn-tax-preview-accept"))
         B.wait_for(drv, lambda d: "退火方法" in d.find_element(By.ID, "label-x").get_attribute("value"), 15)

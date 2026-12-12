@@ -20,7 +20,8 @@ def _open(drv, site, path):
 
 def _click(drv, el):
     """先捲到畫面中央再點（WebKitDriver 不會自己捲動到畫面外的元素）。"""
-    drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", el)
+    # behavior instant：Bootstrap 開了平滑捲動，捲動動畫還沒停就點會點到別的元素。
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", el)
     time.sleep(0.2)
     el.click()
 
@@ -98,6 +99,18 @@ def test_literature_processing_can_be_stopped(logged_in, site):
     drv.execute_script("literatureApp.paperStatusMap = {synthetic0: 'processing_A'}; literatureApp.updateStopButton();")
     B.wait_for(drv, lambda d: d.find_element(By.ID, "btnStopProcessing").is_displayed(), 5)
     drv.execute_script("clearInterval(literatureApp.refreshInterval)")  # 合成站沒有真的在跑，避免輪詢把按鈕藏掉
+    # WCAG 2.4.11：用鍵盤把焦點移到「停止處理」時，右下角固定的「AI 找文獻」鈕不可以蓋住它。
+    covered = drv.execute_script("""
+        window.scrollTo({top: 0, behavior: 'instant'});
+        const b = document.getElementById('btnStopProcessing');
+        // 瀏覽器用鍵盤移動焦點時，以 nearest 對齊把元素捲進畫面（尊重 scroll-padding）；這裡照做一次。
+        b.focus({preventScroll: true});
+        b.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return (hit === b || b.contains(hit)) ? null : (hit ? hit.outerHTML.slice(0, 120) : 'outside viewport');
+    """)
+    assert covered is None, f"鍵盤焦點移到「停止處理」時被蓋住：{covered}"
     _click(drv, drv.find_element(By.ID, "btnStopProcessing"))
     _dialog(drv)
     _click(drv, drv.find_element(By.CSS_SELECTOR, "[data-rt-dialog=confirm]"))
