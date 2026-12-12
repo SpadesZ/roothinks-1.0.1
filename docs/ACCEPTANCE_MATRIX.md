@@ -4,6 +4,92 @@
 
 此表為優化實作的驗收依據。Batch A/B 及段落主張 → 證據條件 → 版本師生審閱工程切片已實作；各列標明實際範圍。未執行的案例保留未驗證，不以完整回歸數量推定全需求通過。更新證據時記錄實作 SHA、環境、命令／操作、結果與限制。
 
+## 商用等級條件逐條對照到測試函式（2026-12-12；SAI 審查 r1 RT-SAI-03）
+
+條件原文在 [ACCEPTANCE_CRITERIA.md](commercial-grade/ACCEPTANCE_CRITERIA.md)；條件在 SAI 的狀態見 [v1.2.0 提議稿](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) §0.1、§16（**提議納入，在商用等級循環中依 Owner 決策運作**）。
+本節只登記「哪個測試證明哪一條」，不重抄條件、不重抄測試數量（數量看 CI run 的 log，見 [PROJECT_STATE.md](../PROJECT_STATE.md) §7）。
+
+- **測試**寫成 `檔案::函式`（unit 測試在 `test/unit/`，瀏覽器在 `test/e2e/`，JS 在 `test/js/`）。每個函式在 `ff2a0bf` 之後的分支上都存在
+  （核對方式：`grep -n "def <函式>" <檔案>`；2026-12-12 SAI 修正代理逐一核對）。
+- **CI job**：`unit`＝`pytest tests test/unit`；`sec`＝security-regressions（只跑 `test_env_flags.py`、`test_input_safety.py`）；`e2e`＝Chrome 瀏覽器（`ROOTHINKS_REQUIRE_E2E=1`）；`js`＝frontend-js（`test/js/` 全部）。
+  `test/integration_e2e/` **不在 CI**。
+- **先紅證據**：寫出加入該測試的 commit；那個 commit 的訊息記錄了在舊程式上失敗的訊息 [reported：commit 訊息]。標 [verified] 的是 2026-12-12 本次重跑過。
+- **「無測試」**照實寫；那一條的達成只靠審查者看畫面或讀程式。
+
+### 共通 G1–G11
+
+| 條件 | 測試（檔案::函式） | CI job | 先紅證據 | 限制 |
+|---|---|---|---|---|
+| G1 只改工作分支 | 無測試（流程） | — | — | 證據是 git：`git merge-base --is-ancestor origin/claude/commercial-grade-20261211 origin/main` 為否；`main` 仍是 `9655546` |
+| G2 每個修正有回歸測試、先紅 | 無單一測試；逐條看下列各表的「先紅證據」欄 | — | 各 commit | 先紅只記在 commit 訊息，CI 不重跑舊版本 |
+| G3 原有測試照樣通過、不變少 | `test_ci_workflow.py::test_unit_job_collects_whole_test_directories_without_exclusions` | unit | `9da7af3` | 「不變少」靠 CI log 的數字比對，沒有自動斷言 |
+| G4 有 CI 且分支綠燈 | `test_ci_workflow.py::test_ci_has_a_required_browser_e2e_job`、`::test_ci_runs_every_js_unit_test` | unit | — | 綠燈本身是 GitHub 紀錄，不是測試 |
+| G5 累積重審 | 同 G3（每次 CI 都跑全部 `tests`、`test/unit`、`test/e2e`、`test/js`） | 全部 | — | 同上 |
+| G6 審查發現都修 | 無單一測試；各發現對到下列 R2-x | — | — | — |
+| G7 先紅在凍結版本 `b0e68bc` 上 | 無單一測試 | — | R2 各 commit 訊息 | r3a 審查者在 `a0f0c32` 重跑 3 個：`test_provider_503_ledger`、`test_csrf_redirect`、`test_paq_fresh_preview` 都是行為失敗 [reported：reviews/roothinks-r3a.md] |
+| G8 部署入口安全 | `test_deploy_entries_safe.py::test_every_deploy_entry_is_classified`、`::test_plain_compose_up_loads_no_override_file`、`::test_plain_compose_up_is_production_with_login`、`::test_compose_combo_binds_loopback_or_enforces_login_under_hostile_env`、`::test_dev_overlay_is_loopback_only_whatever_host_bind_addr_says`、`::test_shell_launchers_bind_loopback`、`::test_python_fixture_entries_bind_loopback`、`::test_deploy_preflight_fails_on_auto_loaded_override` | unit | `b613055` | `::test_real_compose_config_matches_model` 需要 docker，CI 上沒有 docker 時略過 |
+| G9 文件和程式一致 | 無測試（審查者核對） | — | — | — |
+| G10 CI 跑所有新測試＋pip-audit 報告 | `test_ci_workflow.py::test_unit_job_collects_whole_test_directories_without_exclusions`、`::test_ci_has_a_report_only_pip_audit_step_on_the_runtime_lock`、`::test_ci_runs_every_js_unit_test`、`::test_ci_has_a_required_browser_e2e_job`、`::test_e2e_job_keeps_evidence_and_does_not_reroute_the_cdn` | unit | `9da7af3` | pip-audit 只產報告，job 永遠綠；報告要人看（見 v1.2.0 提議稿 §11） |
+| G11 範圍外清單 | 無測試（REPORT 明列） | — | — | — |
+
+### Phase 0：R0-1、R0-2
+
+| 條件 | 測試（檔案::函式） | CI job | 先紅證據 | 限制 |
+|---|---|---|---|---|
+| R0-1 網址 token 預設關，只能用環境變數打開 | `test_env_flags.py::test_query_token_disallowed_unless_explicitly_enabled`、`::test_query_token_opt_in_via_env`、`::test_create_app_and_request_guard_default_to_reject`；`test_url_credentials.py::test_query_token_is_rejected_by_default_and_only_opt_in_accepts`、`::test_query_token_switch_is_read_from_environment_and_covers_socket` | sec、unit | `3a61dfa` | — |
+| R0-2 寫死的秘密 | `test_input_safety.py::test_placeholder_secrets_are_detected`、`::test_create_app_rejects_placeholder_secret_in_every_mode`、`::test_gcp_compose_has_no_secret_fallback`；`test_security_r0_flask.py::test_placeholder_secret_key_rejected_outside_development` | sec、unit | `5daf44e` | — |
+| R0-2 正式環境 debug | `test_dev_mode_protections.py::test_main_entry_binds_loopback_by_default`、`::test_dev_mode_keeps_login_and_url_token_protections`；`test_deploy_entries_safe.py::test_images_do_not_default_to_dev_mode_or_open_auth` | unit | `b613055` | 正式 debug 模式在 R2-4 才完全關掉 [reported：roothinks-r2] |
+| R0-2 上傳路徑拼接 | `test_manuscript_image_upload.py::TestMagicBytes::test_path_traversal_in_filename_cannot_escape`；`test_batch_c.py::TestSafePathEnforcement::test_section_traversal_cleaned`、`::test_routes_safe_component_traversal`、`::test_safe_join_under_blocks_traversal` | unit | 這些測試早於商用等級（R0-2 掃描時已存在） | R0-2 掃描另修了 open redirect、`shell=True`、docx zip bomb：`test_input_safety.py::test_safe_next_rejects_offsite_and_obfuscated_targets`、`::test_no_shell_true_in_app_package`、`::test_read_zip_member_limited_rejects_bomb`；`test_security_r0_flask.py::test_login_next_cannot_redirect_offsite` |
+
+### Phase 1：R1-1～R1-7
+
+| 條件 | 測試（檔案::函式） | CI job | 先紅證據 | 限制 |
+|---|---|---|---|---|
+| R1-1 每次 provider 呼叫都記帳（成功／失敗／逾時／取消，含回傳後取消；usage_unknown） | `test_llm_attempt_ledger.py::test_success_row_carries_outcome_latency_attempt_and_experiment_ids`、`::test_provider_error_without_usage_still_writes_usage_unknown_row`、`::test_exception_outcomes_are_recorded`、`::test_cancel_after_provider_returned_is_billed_as_cancelled_and_not_cached`、`::test_adapter_internal_retries_are_each_recorded`、`::test_summaries_do_not_count_usage_unknown_rows_as_free_successes`、`::test_v10_table_is_upgraded_additively` | unit | `4cc6365` | 隱藏重試的部分由 R2-1 補 |
+| R1-2 `LlmBus.dispatch_task` 與 `dispatch_task` 把 cancel_event 傳到 adapter；取消後不重試、不寫 cache | `test_llm_attempt_ledger.py::test_legacy_bus_dispatch_task_threads_cancel_event_to_adapter`、`::test_legacy_bus_dispatch_task_stops_on_cancel_without_retry_or_cache`、`::test_cancel_after_provider_returned_is_billed_as_cancelled_and_not_cached`（直接走 `llm_dispatcher.dispatch_task`，2026-12-12 加斷言：adapter 收到同一個 cancel_event）、`::test_tutor_engine_passes_cancel_event_to_bus` | unit | `4cc6365` | 端對端（Study 停止傳到 provider）見 R2-5 |
+| R1-3 只有一層重試（provider 被呼叫 ≤ adapter max_retries+1） | `test_llm_attempt_ledger.py::test_openrouter_transient_error_calls_provider_at_most_adapter_retries_plus_one`、`::test_openai_timeout_calls_provider_at_most_adapter_retries_plus_one`、`::test_google_grounding_shares_transient_budget_across_tool_variants`、`::test_openrouter_fatal_status_is_not_retried`、`::test_pre_provider_failures_still_use_caller_retries` | unit | `4cc6365` | — |
+| R1-4 檢索文字包成不可信資料（Study 解讀／問答、Manuscript 寫作） | `test_untrusted_prompt_wrapping.py::test_wrap_untrusted_neutralizes_closing_and_opening_delimiters`、`::test_study_qa_prompt_wraps_paper_matrix_notes_and_chain_context`、`::test_study_anchored_explain_prompt_wraps_evidence_selection_and_translation`、`::test_study_comparison_prompt_wraps_both_papers`、`::test_manuscript_drafter_wraps_retrieved_context`、`::test_manuscript_figure_and_table_tasks_wrap_context_and_uploads` | unit | `55461be` | 全部建構點的清單由 R2-3 補 |
+| R1-5 `app/orchestration/` Track 1 控制層 | `test_orchestration_track1.py::test_checkpoint_versions_are_monotonic_and_ids_unique`、`::test_signal_for_old_state_version_is_dropped_and_logged`、`::test_signals_only_produce_advisory_interventions`、`::test_high_confidence_early_abort_is_still_only_a_proposal`、`::test_default_max_one_intervention_per_segment`、`::test_cooldown_segments_blocks_restart_oscillation`、`::test_token_budget_hard_stop_is_sticky`、`::test_ledger_counts_cancelled_billed_restart_and_prefill_tokens`、`::test_orchestration_package_imports_no_web_or_network_modules` | unit | `8f607a7`（新模組，先紅是「模組不存在」，R1 時允許） | 控制層沒有接到產品流程（v1.2.0 §3） |
+| R1-6 EXP-PTSC-T1-001 框架（五組、配對、固定 seed、假 provider、prereg） | `test_ptsc_t1_harness.py::test_all_five_groups_run_end_to_end_with_complete_records`、`::test_trials_are_paired_across_groups`、`::test_same_seed_is_reproducible_and_jsonl_is_byte_identical`、`::test_groups_see_identical_model_inputs_for_identical_requests`、`::test_pluggable_provider_interface_and_unknown_cost_is_not_zero`、`::test_kill_conditions_follow_preregistered_rules`、`::test_prereg_file_carries_hypotheses_metrics_and_kill_conditions` | unit | `7bed9f3`（新框架） | 只有假 provider；沒有真實結果（PROJECT_STATE §9） |
+| R1-7 G1～G5 含 Phase 0 重跑 | 同 G3、G5；`sec` job 單獨重跑 Phase 0 的兩個檔 | sec、unit | — | — |
+
+### Round 2：R2-1～R2-7
+
+| 條件 | 測試（檔案::函式） | CI job | 先紅證據 | 限制 |
+|---|---|---|---|---|
+| R2-1 各 provider 路徑關 SDK 重試；503 時帳本筆數＝實際送出次數 | `test_provider_503_ledger.py::test_openai_503_sends_equal_ledger_rows`、`::test_openrouter_503_sends_equal_ledger_rows`、`::test_gemini_sdk_main_path_503_sends_equal_ledger_rows`、`::test_gemini_sdk_main_path_disables_sdk_retry_and_bounds_timeout`、`::test_gemini_cancellable_rest_503_sends_equal_ledger_rows`、`::test_gemini_grounding_503_sends_equal_ledger_rows`、`::test_other_adapter_without_attempt_reports_gets_one_row_per_client_call`、`::test_every_network_adapter_is_in_the_503_matrix` | unit | `f78809f`；r3a 在 `a0f0c32` 重跑為行為失敗（「provider sent 8 times, ledger 0 rows」）[reported：roothinks-r3a] | 只用假 SDK／假 HTTP；真 SDK 的重試行為沒有線上實測 |
+| R2-2 翻譯器不疊加重試、fan-out 每次記帳；`/llm` 連線測試記帳 | `test_translator_single_request_chain.py::test_cloud_translation_503_is_one_request_chain_and_fully_ledgered`、`::test_translation_timeout_cancels_inflight_request_without_fallback`、`::test_segment_pipeline_sends_each_segment_to_cloud_at_most_once`、`::test_page_batch_cloud_failure_does_not_fan_out_per_block`；`test_llm_direct_calls_ledger.py::test_connection_test_route_ledgers_every_provider_send`、`::test_connection_test_route_ledgers_success_usage`、`::test_openrouter_generate_content_is_ledgered`、`::test_ledger_direct_call_inside_dispatcher_collector_does_not_double_count` | unit | `41a275a`、`c0d09ee` | — |
+| R2-3 所有外部文字 prompt 建構點包裝；同形字中和；列舉測試 | `test_untrusted_prompt_inventory.py::test_every_prompt_construction_site_is_classified`、`::test_indirect_references_to_the_send_functions_are_registered`、`::test_classified_sites_have_their_guard`、`::test_scan_is_call_site_level_not_file_level`、`::test_litchat_prompts_wrap_search_results_and_history`、`::test_search_reasoning_prompt_wraps_search_results`、`::test_task_4cv_prompts_wrap_ocr_text_and_guide`、`::test_translator_prompts_wrap_paper_text`、`::test_flowb_reflow_and_repair_prompts_wrap_paper_content`、`::test_homoglyph_delimiters_cannot_close_the_block`；`test_untrusted_homoglyph_property.py::test_property_any_latinlike_substitution_cannot_close_the_block`、`::test_review_r2_l1_invisible_fillers_cannot_hide_the_closer` | unit | `5646d8a`、`ad07ace` | 沒有斜線的開頭標記只靠同形字表（PROJECT_STATE §10 Hypothesis） |
+| R2-4 dev 模式不跳過正式保護；override 改名 | `test_dev_mode_protections.py::test_dev_mode_without_secret_key_refuses_to_start`、`::test_dev_mode_with_placeholder_secret_key_refuses_to_start`、`::test_dev_mode_without_fernet_key_refuses_to_start`、`::test_dev_mode_keeps_login_and_url_token_protections`、`::test_testing_flag_from_environment_does_not_exempt_keys`；`test_deploy_entries_safe.py::test_plain_compose_up_loads_no_override_file` | unit | `b613055` | — |
+| R2-5 Study 取消傳到 provider，有端對端測試 | `test_study_cancel_e2e.py::test_tutor_chat_cancel_aborts_the_provider_request`、`::test_anchored_query_cancel_aborts_the_provider_request`、`::test_matrix_cancel_event_reaches_every_comparison_request`、`::test_matrix_total_timeout_cancels_in_flight_requests`、`::test_compare_route_cancel_returns_409_and_saves_nothing`、`::test_cancel_cannot_reach_another_users_or_projects_request`；瀏覽器：`test_e2e_flows.py::test_study_compare_stop_reaches_the_real_backend` | unit、e2e | `e39f0ed` | threading 模式；eventlet worker、多 worker 沒有實測（PROJECT_STATE §6） |
+| R2-6 PTSC 每次呼叫入帳、真 provider 模式、兩個新指標、超限訊號延後 | `test_ptsc_ledger_and_deferral.py::test_cli_fake_run_ledgers_every_provider_call_with_experiment_columns`、`::test_dispatcher_provider_rows_equal_dispatches_without_double_counting`、`::test_provider_exception_is_ledgered_and_marks_trial_failed`、`::test_cli_real_provider_mode_requires_confirmation_and_is_ledgered`、`::test_records_carry_contamination_and_specialization_retention`、`::test_prereg_defines_the_two_metrics_and_real_provider_mode`、`::test_second_valid_signal_in_segment_is_deferred_not_dropped`、`::test_harness_resubmits_carried_signal_after_cooldown` | unit | `a4c2e7a` | 真 provider 模式不在 CI 跑（Owner Gate） |
+| R2-7 CSRF 失敗不導外站 | `test_csrf_redirect.py::test_csrf_failure_never_redirects_offsite`、`::test_csrf_failure_returns_to_same_site_page`、`::test_csrf_failure_without_referer_goes_home` | unit | `cd01162`；r3a 在 `a0f0c32` 重跑：7 個導向 evil.example [reported：roothinks-r3a] | 同條的「51 個跳過測試的說明」「F9 寫進 REPORT」是文件，無測試 |
+
+### Round 3：U1–U7（UX）
+
+| 條件 | 測試（檔案::函式） | CI job | 先紅證據 | 限制 |
+|---|---|---|---|---|
+| U1 主要任務清單 | 無測試（文件 [UX_TASKS.md](commercial-grade/UX_TASKS.md) T1–T9） | — | — | — |
+| U2 同類產品研究 | 無測試（文件 [UX_BENCHMARK.md](commercial-grade/UX_BENCHMARK.md)） | — | — | 要採用的 20 項做法 8 項未做、8 項部分 [reported：UX_BENCHMARK §2] |
+| U3 真 app 截圖 | 無斷言；`test/e2e/take_screenshots.py` 在 e2e job 產生 artifact `roothinks-ux-screenshots` | e2e | — | artifact 保存 30 天；長期存放待 Owner（C-03） |
+| U4 清楚的文字、不顯示 stack trace／內部代碼／raw JSON | `test_e2e_pages.py::test_page_is_usable_at_both_widths`（固定 29 字清單＋`task_`／`ptsc_t1`）；`test_setup_task_labels.py::test_every_bound_task_has_a_user_facing_label`；`test_paq_cube_errors.py::test_cube_failure_is_explained_by_cause`；`test_own_project_fallback.py::test_unknown_project_is_not_found_and_claims_no_role`、`::test_existing_project_non_member_is_told_not_member`；`test_e2e_flows.py::test_study_compare_render_failure_is_not_called_a_network_error`；`test_e2e_manuscript.py::test_writing_task_draft_import_save_and_cite`（草稿卡不是 raw JSON、狀態列中文）；`test_project_name_server_validation.py::test_create_rejects_blank_name_like_the_form_does`（後端錯誤訊息中文） | e2e、unit | `3365486`、`ac9aa41`、`45a022c`；`test_own_project_fallback` 在 `f55fc73` 上 5 failed [verified：2026-12-12 在 f55fc73 的 worktree 重跑] | 只抓清單上的字；隱藏對話框、AI 回覆內容、管理頁不在檢查範圍（UX_TASKS 已寫明） |
+| U5 loading／empty／error 狀態；長任務有進度與取消 | 空狀態：`test_e2e_pages.py::test_empty_dashboard_offers_next_step`、`test_submit_page_honest.py::test_submit_without_project_shows_an_empty_state_with_next_step`；進度與取消：`test_e2e_flows.py::test_study_compare_shows_progress_and_stop_keeps_old_table`、`::test_study_compare_stop_reaches_the_real_backend`、`::test_literature_processing_can_be_stopped`；錯誤：`test_paq_cube_errors.py::test_cube_failure_is_explained_by_cause`、`test_e2e_paq.py::test_cube_generation_and_model_format_error_message` | e2e、unit | `be86275` 起的 Round 3 commit；`ac9aa41` | **PAQ AI 生成（10–30 秒）沒有取消**（r3a L8，未修）；翻譯只在篇與篇之間停；Literature 解析狀態在 e2e 是合成的；沒有「每個畫面」逐一檢查 loading 的測試 |
+| U6 刪除／覆蓋／送出有確認或可復原 | `test_e2e_flows.py::test_paq_fresh_generation_previews_before_replacing`、`::test_confirm_dialog_is_keyboard_operable`、`::test_literature_fast_screening_with_keys_undo_and_batch`；`test_e2e_paq.py::test_promote_opens_the_formal_project_with_next_step`（含確認框）；`test_frontend_no_blocking_dialogs.py::test_no_native_blocking_dialogs_in_static_js` | e2e、unit | `78162f8`；r3a 在 `a0f0c32` 重跑 `test_paq_fresh_preview` 為行為失敗 [reported：roothinks-r3a] | 轉正時在確認框按「取消」沒有 e2e（UX_TASKS T3） |
+| U7 不用開終端機 | 無測試（文件 UX_TASKS「U7」） | — | — | — |
+
+### Round 3：F1–F8（前端）
+
+| 條件 | 測試（檔案::函式） | CI job | 先紅證據 | 限制 |
+|---|---|---|---|---|
+| F1 接真後端跑完主要任務 | `test_e2e_flows.py::test_paq_fresh_generation_previews_before_replacing`、`::test_literature_fast_screening_with_keys_undo_and_batch`、`::test_study_compare_from_the_sidebar_on_the_real_backend`、`::test_submit_page_points_to_the_real_export`；`test_e2e_paq.py::test_cube_generation_and_model_format_error_message`、`::test_promote_opens_the_formal_project_with_next_step`；`test_e2e_manuscript.py::test_writing_task_draft_import_save_and_cite` | e2e | `70c5fe5`、`ac9aa41` | 假 LLM；沒有 e2e：AI 找文獻、真 PDF 上傳解析、真 Word 下載內容、`/setup` 新增連線流程（UX_TASKS） |
+| F2 主要流程有瀏覽器 e2e＋JS 單元測試，CI 跑 | `test_ci_workflow.py::test_ci_has_a_required_browser_e2e_job`、`::test_ci_runs_every_js_unit_test`；`test/e2e/` 與 `test/js/` 全部 | unit、e2e、js | — | 同 F1 的缺口 |
+| F3 前端與後端都驗證；錯誤在欄位旁 | 前端：`test_e2e_flows.py::test_create_form_error_is_next_to_the_field_and_focused`；後端：`test_project_name_server_validation.py::test_create_rejects_blank_name_like_the_form_does`、`::test_update_rejects_blank_name_and_keeps_the_old_one`、`::test_create_keeps_the_trimmed_name` | e2e、unit | 前端 `1b6bfb5`；後端 `a8eba27`（2026-12-12，在 `ff2a0bf` 上 7 failed：「   」建立成功 201、編輯成空白 200）[verified] | 只測「建立研究構想」這張表單；登入、註冊、成員、設定頁的表單沒有欄位旁錯誤的 e2e |
+| F4 1280／390 不破版、不橫向捲動 | `test_e2e_pages.py::test_page_is_usable_at_both_widths`（8 頁 × 2 寬）、`::test_key_controls_are_reachable_at_phone_width`（8 頁，在畫面內、沒被裁、沒被蓋住）；`test_e2e_flows.py::test_study_compare_at_phone_width` | e2e | `90a6b20`（在 `f55fc73` 上紅 [reported：commit 訊息]） | 本機 WebKitGTK 最窄 447 px，用 CSS 模擬 390；CI Chrome 是真的 390×844 |
+| F5 鍵盤、label、焦點可見、對比；axe 無 critical／serious | axe（含 label、對比規則）：`test_e2e_pages.py::test_page_is_usable_at_both_widths`；鍵盤：`test_e2e_flows.py::test_confirm_dialog_is_keyboard_operable`、`::test_literature_fast_screening_with_keys_undo_and_batch`、`test_e2e_pages.py::test_skip_link_is_the_first_tab_stop`；名稱：`test_e2e_flows.py::test_study_toast_close_button_has_a_name` | e2e | `1b6bfb5`、`ff2a0bf` | **「焦點可見」無測試**（axe 不檢查焦點樣式）；沒有「只用鍵盤走完整個主要任務」的 e2e |
+| F6 主要流程無 console error | `test_e2e_pages.py::test_page_is_usable_at_both_widths`（`B.js_errors` 收集 window.onerror／console.error／unhandledrejection） | e2e | `be86275` | 只檢查頁面載入後；流程中的錯誤只在有收集的 e2e 裡（各 e2e 結尾未逐一斷言） |
+| F7 無 XSS、無密鑰、token 不在 JS 可讀處、有 CSP | XSS：`test_e2e_manuscript.py::test_drafter_chat_is_text_live_after_reload_and_for_another_member`、`::test_stored_section_and_paper_html_is_not_executed`、`test_manuscript_chat_escaping.cjs`、`test_e2e_pages.py::test_literature_titles_are_not_executed`、`::test_study_page_does_not_execute_file_names`；cookie：`test_e2e_pages.py::test_session_cookie_is_not_readable_from_js`；CSP：`test_csp_connect_src.py::test_connect_src_is_not_any_https_host`、`::test_odd_host_header_is_not_copied_into_the_policy` | e2e、js、unit | `8944da9`（`test_manuscript_chat_escaping.cjs` 在 `f55fc73` 的程式上紅：「使用者訊息泡泡：不可信文字被寫進 innerHTML」[verified：2026-12-12，舊 worktree 只補上新的 `safe_html.js` 輔助檔]）、`70c5fe5`、`7a840c1` | **CSP 的 `script-src` 仍有 `'unsafe-inline'`，模板還有約 99 個 inline `onclick`**（`grep -rn 'onclick=' app/templates \| wc -l`）；沒有測試擋 `'unsafe-inline'`；「HTML 與 bundle 沒有密鑰」無專門測試 |
+| F8 視覺一致 | `test_e2e_pages.py::test_navbar_is_one_line_at_desktop_width` | e2e | `1b6bfb5` | 其餘只靠審查者看截圖 |
+
 ## Study 共研 R1／R2（2026-10-26）：證據錨點、研究者接受的筆記、審閱範圍、證據語意、所有權
 
 R1 分支 `codex/study-coresearch-20261026`（`1e06c9f`）；R2 分支 `codex/study-coresearch-r2-20261026`（從 `1e06c9f` 開出，最終 SHA 見 [R2 交付](engineering/STUDY_R2_DELIVERY_2026-10-26.md)）。
