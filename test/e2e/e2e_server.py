@@ -1,16 +1,18 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/e2e_server.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.0（Round 3 F1/F2/U3）
+# 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 F1/F2/U3；v1.1 拿掉 CDN 改道、加假 LLM 呼叫紀錄）
 # 模組定位: 瀏覽器 e2e 測試與截圖用的離線合成站。真的 create_app、真的路由與 session 登入、CSRF 開著；
 #   只有 LLM 在 dispatcher 這一層換成假的（不連任何供應商）。資料全部在新的暫存目錄，不碰 repo 的 data/。
 # 主要責任:
 #   1. 合成資料：管理者 researcher（可進 /setup）、一般使用者 member（沒有任何研究）、一個待擬研究、一個正式研究（含文獻庫候選、
-#      已納入文獻、證據段落、稿件章節）。
+#      已納入文獻、證據段落、稿件章節；v1.1 起兩篇已納入文獻有合成的已解析全文，Study 比較可以真的跑）。
 #   2. 假的 LLM：LlmDispatcher.execute 依 task_id 回固定格式的 JSON；E2E_FAKE_LLM_DELAY 秒（預設 0）
 #      之內每 0.05 秒看一次 cancel_event，讓「停止／取消」可以被測到。
 #   3. 第一行輸出 JSON（url、pid、root），之後以 socketio.run 服務到行程結束。
-#   4. E2E_VENDOR_DIR（選用）：沒有外網的機器上，把頁面裡的 CDN 網址改指到本機 npm 安裝的同版本套件
-#      （npm 發佈的檔案和 CDN 逐位元相同，SRI integrity 照樣驗證）。CI 不設，直接用 CDN。
+#   4. GET /__e2e/fake_llm_log：假 LLM 被呼叫的紀錄（task_id、結果 done／cancelled），讓測試確認「停止」真的
+#      傳到後端的模型呼叫。只有這支測試站有，正式 app 沒有這條路由。
+#      （v1.0 有一個環境變數會把 CDN 網址改指到本機套件，等於繞過被擋的 CDN；v1.1 拿掉。CDN 載不到的
+#      本機環境，頁面版面／axe／JS 錯誤由 CI 判定，見 browser.py 的 cdn_blocked。）
 #   5. 每個 HTML 回應的 <head> 最前面插入 JS 錯誤收集器（window.onerror、unhandledrejection、
 #      console.error、資源載入失敗），結果放在 window.__rtErrors，讓測試收集載入期間的錯誤。
 # 維護邊界: 只綁 127.0.0.1；SECRET_KEY／FERNET_KEY 每次隨機產生；不得作正式服務使用。
@@ -19,6 +21,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import secrets
 import sys
 import tempfile
@@ -76,8 +79,27 @@ FAKE_DELAY = float(os.environ.get("E2E_FAKE_LLM_DELAY", "0") or 0)
 FAKE_LOG = []
 
 
+COMMON_SENTENCE = "Films were annealed on a hot plate in a nitrogen glove box for ten minutes."
+
+
+def _fake_comparison(prompt):
+    """task_6_comparison 的假回覆：照 prompt 裡 DIMENSIONS_JSON 的維度逐一回答，引文是兩篇合成全文都有的原句。"""
+    import re as _re
+
+    m = _re.search(r"DIMENSIONS_JSON:\s*(\[.*?\])\s*$", prompt or "", _re.M)
+    dims = json.loads(m.group(1)) if m else []
+    side = lambda who: {"status": "reported", "text": f"合成資料：{who}在氮氣中退火十分鐘。",  # noqa: E731
+                        "quotes": [{"ref": "p1-b1", "quote": COMMON_SENTENCE}]}
+    return json.dumps({"dimensions": [{"dimension_id": d.get("id"), "baseline": side("基準論文"), "target": side("對照論文"),
+                                       "comparability": {"status": "comparable", "reason": ""},
+                                       "relation": "合成資料：兩篇的退火條件相同。"} for d in dims],
+                       "overall_summary": "合成資料：兩篇作法相同（e2e 假模型）。"}, ensure_ascii=False)
+
+
 def _fake_text(task_id, prompt):
     t = (task_id or "").lower()
+    if "6_comparison" in t:
+        return _fake_comparison(prompt)
     if "1paq" in t:
         return json.dumps({
             "axis_labels": {"x": "退火方法", "y": "材料體系", "z": "評估指標"},
@@ -88,58 +110,60 @@ def _fake_text(task_id, prompt):
 
 def fake_execute(self, task_id, text, images=None, max_retries=1, cancel_event=None, grounding=False,
                  use_cache=True):
-    FAKE_LOG.append(task_id)
+    entry = {"task_id": task_id, "result": "running", "had_cancel_event": cancel_event is not None}
+    FAKE_LOG.append(entry)
     end = time.monotonic() + FAKE_DELAY
     while time.monotonic() < end:
         if cancel_event is not None and cancel_event.is_set():
+            entry["result"] = "cancelled"
             return False, {"cancelled": True, "provider_called": True}, "LLM request cancelled"
         time.sleep(0.05)
+    entry["result"] = "done"
     return True, {"text": _fake_text(task_id, text)}, "Success"
 
 
 llm_dispatcher.LlmDispatcher.execute = fake_execute
 
-# --- 測試站專用：JS 錯誤收集器與 CDN → 本機套件 ---------------------------------------------
+# --- 測試站專用：JS 錯誤收集器 ---------------------------------------------------------------
 ERROR_HOOK = """<script>(function(){var E=window.__rtErrors=[];function s(x){try{return x&&x.stack?String(x.stack):String(x)}catch(e){return'?'}}
 window.addEventListener('error',function(ev){var t=ev.target;if(t&&t!==window&&(t.src||t.href)){E.push('resource: '+(t.src||t.href));return;}
 E.push('error: '+(ev.message||'')+' @'+(ev.filename||'')+':'+(ev.lineno||''));},true);
 window.addEventListener('unhandledrejection',function(ev){E.push('unhandledrejection: '+s(ev.reason));});
 var ce=console.error;console.error=function(){E.push('console.error: '+Array.prototype.map.call(arguments,s).join(' '));return ce.apply(console,arguments);};})();</script>"""
-VENDOR_DIR = os.environ.get("E2E_VENDOR_DIR", "").strip()
-_CDN = [("https://cdn.jsdelivr.net/npm/", "/__e2e_vendor/"),
-        ("https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/", "/__e2e_vendor/socket.io-client@4.7.2/dist/"),
-        ("https://cdnjs.cloudflare.com/ajax/libs/split.js/1.6.0/", "/__e2e_vendor/split.js@1.6.0/dist/"),
-        ("https://cdn.plot.ly/plotly-2.27.0.min.js", "/__e2e_vendor/plotly.js-dist-min@2.27.0/plotly.min.js")]
+
+
+_HEAD_TAG = re.compile(r"<head\b[^>]*>", re.I)
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+
+
+def inject_error_hook(body):
+    """把收集器插在第一個「真的」<head> 標籤後面。註解裡寫到的 <head>（_header.html 的檔頭說明就有）不算：
+    v1.0 用 str.replace 插進了註解，Dashboard／PAQ／投稿／設定頁的 JS 錯誤檢查因此一直是空的。"""
+    comments = [m.span() for m in _COMMENT.finditer(body)]
+    for m in _HEAD_TAG.finditer(body):
+        if not any(a <= m.start() < b for a, b in comments):
+            return body[:m.end()] + ERROR_HOOK + body[m.end():]
+    return body
 
 
 @app.after_request
 def _e2e_rewrite(resp):
-    if resp.mimetype in ("text/html", "application/javascript", "text/javascript") and not resp.direct_passthrough:
-        body = resp.get_data(as_text=True)
-        if resp.mimetype == "text/html" and "<head>" in body:
-            body = body.replace("<head>", "<head>" + ERROR_HOOK, 1)
-        if VENDOR_DIR:
-            for a, b in _CDN:
-                body = body.replace(a, b)
-        resp.set_data(body)
+    if resp.mimetype == "text/html" and not resp.direct_passthrough:
+        resp.set_data(inject_error_hook(resp.get_data(as_text=True)))
     return resp
 
 
-if VENDOR_DIR:
-    from flask import abort, request, send_from_directory
+def _e2e_fake_llm_log():
+    from flask import jsonify, request
 
-    def _e2e_vendor():
-        # 放在所有 before_request 最前面：登入頁本身也要載入 bootstrap，不能被登入守衛擋下。
-        if not request.path.startswith("/__e2e_vendor/"):
-            return None
-        head, _, rest = request.path[len("/__e2e_vendor/"):].partition("/")
-        pkg = head.rsplit("@", 1)[0]
-        base = Path(VENDOR_DIR) / "node_modules" / pkg
-        if not base.is_dir():
-            abort(404)
-        return send_from_directory(base, rest)
+    if request.path != "/__e2e/fake_llm_log":
+        return None
+    return jsonify(list(FAKE_LOG))
 
-    app.before_request_funcs.setdefault(None, []).insert(0, _e2e_vendor)
+
+# 放在所有 before_request 最前面（登入守衛之前）；只回假 LLM 的呼叫紀錄，沒有任何使用者資料。
+app.before_request_funcs.setdefault(None, []).insert(0, _e2e_fake_llm_log)
+
 
 PID = "E2EFORMAL1-p"
 TEMP_PID = "E2ETEMP001"
@@ -170,7 +194,19 @@ with app.app_context():
                       "abstract": "<script>window.__xss=2</script> abstract"})
         lib.merge_candidates(PID, cands)
         entries = list(lib.load(PID)["entries"].items())
+        from app.core_pro.storage_layout import resolve_literature_paper_dir
+
         for n, (eid, _e) in enumerate(entries[:2]):
+            # 已解析的合成全文（Study 閱讀器與比較矩陣讀這份）；不跑 OCR／模型。
+            paper_dir = Path(resolve_literature_paper_dir(str(tmp), PID, f"synthetic{n}", for_write=True))
+            fusion = paper_dir / "05_interprets" / "fusion"
+            fusion.mkdir(parents=True, exist_ok=True)
+            (fusion / "full_text.json").write_text(json.dumps({
+                "title": f"Synthetic included paper {n}: annealing temperature study",
+                "content": [{"page": 1, "blocks": [
+                    {"type": "text", "content": COMMON_SENTENCE},
+                    {"type": "text", "content": f"Annealing at {150 + 10 * n} C improved efficiency by {2 + n}% in sample {'AB'[n]}."}]}],
+            }, ensure_ascii=False), encoding="utf-8")
             lib.update_entry(PID, eid, {"paper_id": f"synthetic{n}", "screening_status": "included"},
                              actor="researcher@example.invalid", base_rev=0)
             db.session.add(EvidenceSegment(

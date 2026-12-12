@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/browser.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.0（Round 3 F2/F5/F6）
+# 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 F2/F5/F6；v1.1 收集器缺席即失敗、CDN 被擋的本機模式）
 # 模組定位: e2e 測試與截圖腳本共用的瀏覽器工具（不含測試本身）。
 # 主要責任:
 #   1. make_driver：依環境選瀏覽器。ROOTHINKS_E2E_BROWSER=webkitgtk|chrome；沒設時 CI 用 chrome，
@@ -8,6 +8,9 @@
 #   2. start_server：以子行程啟動 test/e2e/e2e_server.py（真的 app、假的 LLM、暫存資料），回傳資訊與行程。
 #   3. js_errors：讀 e2e_server 插在 <head> 最前面的錯誤收集器（window.__rtErrors）。
 #   4. run_axe：注入 axe-core（npm 官方 registry 安裝；ROOTHINKS_AXE_JS 指向 axe.min.js），回傳 critical/serious。
+#   5. cdn_blocked：本頁從 CDN（jsdelivr／cdnjs／plot.ly）載入失敗的資源。開發機若擋了 CDN，Bootstrap 的 CSS／JS 都不在，
+#      版面、axe 與 JS 錯誤都不代表真實畫面；這時（而且只有不是必跑模式時）測試會明講跳過那幾項，交給 CI 判定。
+#      必跑模式（ROOTHINKS_REQUIRE_E2E=1，CI）下 CDN 載不到就是失敗。
 # 維護邊界: 不連外部服務；axe-core 不進 repo（CI 以 npm 安裝到暫存目錄）。
 import json
 import os
@@ -152,11 +155,43 @@ def wait_for(drv, cond, timeout=20, poll=0.2):
 
 
 IGNORED_ERRORS = ("favicon.ico",)
+REQUIRED = os.environ.get("ROOTHINKS_REQUIRE_E2E", "").strip() == "1"
+CDN_HOSTS = ("https://cdn.jsdelivr.net/", "https://cdnjs.cloudflare.com/", "https://cdn.plot.ly/")
 
 
 def js_errors(drv):
-    errs = drv.execute_script("return (window.__rtErrors || []).slice()") or []
+    errs = drv.execute_script("return Array.isArray(window.__rtErrors) ? window.__rtErrors.slice() : null")
+    if errs is None:  # 收集器沒裝上時「沒有錯誤」是假的；直接讓測試失敗
+        raise AssertionError("JS 錯誤收集器（window.__rtErrors）不在頁面上：e2e_server 沒有把它插進 <head>")
     return [e for e in errs if not any(i in e for i in IGNORED_ERRORS)]
+
+
+def cdn_blocked(drv):
+    """本頁載入失敗的 CDN 資源（只看收集器記到的 resource 錯誤）。"""
+    errs = drv.execute_script("return Array.isArray(window.__rtErrors) ? window.__rtErrors.slice() : []") or []
+    return [e for e in errs if e.startswith("resource: ") and e[len("resource: "):].startswith(CDN_HOSTS)]
+
+
+def local_cdn_gap(drv):
+    """不是必跑模式、而且 CDN 資源載不到時，回傳說明文字（呼叫端據此跳過依賴 CDN 的檢查）；否則 None。"""
+    if REQUIRED:
+        return None
+    blocked = cdn_blocked(drv)
+    if not blocked:
+        return None
+    return (f"這台機器載不到 CDN（{len(blocked)} 個資源，例如 {blocked[0][len('resource: '):]}），"
+            "Bootstrap 不在時版面、axe、JS 錯誤都不代表真實畫面；CI（ROOTHINKS_REQUIRE_E2E=1）判定這幾項")
+
+
+def assert_no_js_errors(drv, where=""):
+    """流程測試結尾用：沒有 JS 錯誤。本機 CDN 被擋（非必跑模式）時改發警告，不把 CDN 造成的錯誤算進來。"""
+    errs = js_errors(drv)
+    gap = local_cdn_gap(drv)
+    if gap:
+        import warnings
+        warnings.warn(f"{where} JS 錯誤檢查未判定：{gap}", stacklevel=2)
+        return
+    assert not errs, f"{where} 有 JS 錯誤：{errs[:5]}"
 
 
 def axe_source():

@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_pages.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.0（Round 3 F4/F5/F6/F7/U4/U5）
+# 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 F4/F5/F6/F7/U4/U5；v1.1 本機 CDN 被擋時明講跳過哪幾項）
 # 目的: 每個主要頁面在 1280×800 與 390×844 兩種寬度下：沒有左右捲動、沒有 JS 錯誤、axe-core 沒有 critical/serious；
 #   導覽列在兩種寬度都看得到文字標籤與研究進度；空狀態有下一步按鈕；非管理者開 /setup 看到的是說明頁不是 JSON。
 import time
@@ -42,6 +42,12 @@ def test_page_is_usable_at_both_widths(wide_driver, site, name, path):
     drv = wide_driver
     _open(drv, site, path)
     assert "/auth/login" not in drv.current_url, f"{name} 被導回登入頁"
+    body = drv.execute_script("return document.body.innerText")
+    for leaked in ("Traceback", "Exporter 待接線", "Flow A", "Flow B", "F12"):
+        assert leaked not in body, f"{name} 畫面上出現內部用語／錯誤堆疊「{leaked}」"
+    gap = B.local_cdn_gap(drv)
+    if gap:  # 只有非必跑模式會走到這裡；CI 不會
+        pytest.skip(f"{name}：{gap}")
     errors = B.js_errors(drv)
     assert not errors, f"{name} 載入時有 JS 錯誤：{errors[:5]}"
     width = drv.execute_script("return window.innerWidth")
@@ -51,9 +57,8 @@ def test_page_is_usable_at_both_widths(wide_driver, site, name, path):
     axe = B.run_axe(drv)
     if axe is not None:
         assert not axe, f"{name} @ {width}: axe critical/serious：{axe}"
-    body = drv.execute_script("return document.body.innerText")
-    for leaked in ("Traceback", "Exporter 待接線", "Flow A", "Flow B", "F12"):
-        assert leaked not in body, f"{name} 畫面上出現內部用語／錯誤堆疊「{leaked}」"
+    elif B.REQUIRED:
+        pytest.fail("必跑模式卻沒有 axe-core")
 
 
 def test_navbar_shows_labelled_steps_and_progress(wide_driver, site):
@@ -102,7 +107,7 @@ def test_empty_dashboard_offers_next_step(empty_site, driver):
     assert "建立" in box or "新增" in box, f"空狀態沒有說下一步要做什麼：{box!r}"
     assert driver.execute_script(
         "var e = Array.from(document.querySelectorAll('[data-rt-empty]')).find(x => x.offsetParent !== null); return !!(e && e.querySelector('button, a[href]'))"), "空狀態沒有下一步按鈕"
-    assert not B.js_errors(driver)
+    B.assert_no_js_errors(driver)
 
 
 def test_non_admin_setup_is_a_readable_page(site, driver):
