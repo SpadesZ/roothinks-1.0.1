@@ -298,6 +298,7 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
   這份報告沒有另外的「Roothinks Round 3」一節；Round 3 之後的狀態、Round 3 審查 a 的修正（Fix 4）、測試數字與 CI 紀錄，一律以 `PROJECT_STATE.md` 為準。
 - （2026-12-12，Fix 5）Round 3 審查 b（79 分）與 SAI 審查 r2（83 分）[reported：專案外報告第 1 行] 之後，Fix 5 修了審查 b 的六個 Medium（轉正後沒有立方體是死路、解析卡住與上傳不查內容、匯入引用的原始錯誤、`progress_summary` 對沒有專案的帳號列出全站研究代碼、載入後畫面的無障礙問題、手機寬度文獻庫）與大部分 Low，CI 的 axe 改成也掃載入後的畫面並含 WCAG 2.2 AA；SAI 文件把「啟用後對齊有效 SAI」登錄為提議 PA-06、記入 Owner 決策 OD-15、寫明 v1.1.1／v1.1.2 核准的實際依據。最後 HEAD 與 CI：最後一個改程式或 SAI 的 commit `388badf`，CI run 48984877688 五個 job 都是 success。逐項對照、沒做的項目與理由在 `PROJECT_STATE.md` §7、§10。
 - （2026-12-12，Fix 6）Round 3 審查 c（86 分）與 SAI 審查 r3（90 分）[reported：專案外報告第 1 行] 之後，Fix 6 修了審查 c 的兩個 Medium（Study「文獻選取」側欄的無障礙問題、剛上傳未解析的 PDF 被說成「全文／處理中」）與 L2～L8（L1「PAQ 生成不能取消」留在待辦），SAI 審查 r3 的 M1（規格 §16 不再抄動態狀態）與 L1～L5；依 Owner 決策 OD-16（「改成95分」）把通過門檻提高到 >95，寫成提議 PA-07（只加嚴）。最後 HEAD 與 CI：最後一個改程式或 SAI 的 commit `2b9832a`，CI run 48995337119 五個 job 都是 success。逐項對照與沒做的項目在 `PROJECT_STATE.md` §7、§10。
+- （2026-12-12，Fix 7）Round 3 審查 d（80 分，0/1/3/12）與 SAI 審查 r4（96 分，0/0/0/6）[reported：專案外報告的分數表] 之後，Fix 7 修了審查 d 的 High（寫論文卡片按鈕鍵盤到不了、匯出 Word 默默用舊全文：按鈕一直顯示、加「放進全文」、全文較舊時匯出前提醒、只用鍵盤寫→存→放進全文→匯出並檢查 docx 內容的 e2e）、三個 Medium（匯入 AI 草稿會清掉沒存的章節文字；沒設定模型時顯示內部代碼 `LLM_NOT_BOUND`；文獻步驟 4 在 390 px 要左右捲動）與 L1～L6、L11、L12（L4 只做 SRI、L6 只做測試），SAI 審查 r4 的 L1～L6。L7～L10、`'unsafe-inline'` 與 `llm_match.db` 留在待辦，理由在 `PROJECT_STATE.md` §6、§10。H1 的修正在 Chrome 上先造成往回的鍵盤陷阱，CI 抓到後修好。最後一個改程式或 SAI 的 commit `ae4b6a6`，CI run 49010248870 五個 job 都是 success。逐項對照在 `PROJECT_STATE.md` §7。
 ## 7. 沒做到或沒驗證的
 
 - **Roothinks**：

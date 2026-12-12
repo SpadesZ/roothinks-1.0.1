@@ -13,7 +13,7 @@
 - 擁有者 rickiekuo 要先 audit。**不要合併、不要推到 main 或預設分支。**
 - 沒有開 PR。要不要開 PR，或要不要合併，由擁有者決定。
 - Roothinks：目前的輪次、最後一個改程式或 SAI 的 commit、CI 與下一步都只看 `PROJECT_STATE.md`（§2、§5、§7）；本檔不再寫會過時的輪次。通過門檻依 Owner 決策 OD-16 是連續兩位不同的全新審查者各自 >95 且無 Critical／High（程式審查與 SAI 稽核都一樣）。
-  Fix 6（2026-12-12）處理了 Round 3 審查 c 與 SAI 審查 r3 的發現（逐項見 `PROJECT_STATE.md` §7）；最後一個改程式或 SAI 的 commit `2b9832a`，CI run 48995337119 五個 job 都是 success。本機跑瀏覽器測試的方法（WebKitGTK＋xvfb、CDN 被擋時的說明）見下面第 3 節與 `PROJECT_STATE.md` §13。
+  Fix 7（2026-12-12）處理了 Round 3 審查 d 與 SAI 審查 r4 的發現（逐項見 `PROJECT_STATE.md` §7）；最後一個改程式或 SAI 的 commit `ae4b6a6`，CI run 49010248870 五個 job 都是 success（Fix 6 是 `2b9832a`、run 48995337119）。本機沒有 Chrome，Chrome 只在 CI 的 e2e job 跑。本機跑瀏覽器測試的方法（WebKitGTK＋xvfb、CDN 被擋時的說明）見下面第 3 節與 `PROJECT_STATE.md` §13。
 
 | 系統 | Repo | 比較的起點 | 分支最新 |
 |---|---|---|---|
