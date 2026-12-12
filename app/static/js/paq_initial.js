@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_initial.js
-/* 路徑(./app/static/js/paq_initial.js) #版本 v0.3 #更版時間 20260226-0610 */
+/* 路徑(./app/static/js/paq_initial.js) #版本 v0.4（r3a M4：唯讀快照提供「開啟正式研究」） #更版時間 20261212 */
 /**
  * ==================================================================================
  * Roothinks-PAQ Initial Setup & Layout Controller (v0.3)
@@ -238,7 +238,7 @@ async function enforceReadOnlyMode() {
             const chatInput = document.getElementById('chat-input');
             if(chatInput) {
                 chatInput.disabled = true;
-                chatInput.placeholder = "唯讀模式 (Read-Only Mode)";
+                chatInput.placeholder = "唯讀快照：不能送出訊息";
             }
             const chatBtn = document.querySelector('button[onclick="sendChat()"]');
             if (chatBtn) chatBtn.disabled = true;
@@ -254,7 +254,13 @@ async function enforceReadOnlyMode() {
                 banner.className = 'alert alert-secondary border-secondary text-center m-0 py-2 fw-bold d-flex justify-content-center align-items-center flex-shrink-0';
                 banner.style.borderBottomLeftRadius = '0';
                 banner.style.borderBottomRightRadius = '0';
-                banner.innerHTML = '<i class="bi bi-lock-fill text-danger"></i> <span>此專案已轉為正式研究，當前為「唯讀快照模式」，無法編輯或執行 AI 任務。</span>';
+                banner.innerHTML = '<i class="bi bi-lock-fill text-danger" aria-hidden="true"></i> <span>這是轉正前的唯讀快照，不能編輯或執行 AI。</span>';
+                // Round 3 review a M4：給出正式研究的去處（pid 只放進 href／textContent，不拼進 innerHTML）。
+                const formalLink = document.createElement('a');
+                formalLink.className = 'btn btn-success btn-sm ms-3';
+                formalLink.href = `/paq/${encodeURIComponent(currentPid)}-p`;
+                formalLink.textContent = '開啟正式研究 →';
+                banner.appendChild(formalLink);
                 workspace.parentNode.insertBefore(banner, workspace);
             }
         }

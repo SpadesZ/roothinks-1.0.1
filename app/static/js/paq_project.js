@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_project.js
-/* 路徑(./app/static/js/paq_project.js) #版本 v0.6 #更版時間 20261211 */
+/* 路徑(./app/static/js/paq_project.js) #版本 v0.7（r3a M4：轉正後開啟正式研究、正式研究顯示「下一步：找文獻」） #更版時間 20261212 */
 /**
  * ==================================================================================
  * Roothinks-PAQ Project Manager (v0.5)從paq_interact.js v3.4 拆分 (1045 行 → 3 檔案)
@@ -416,9 +416,35 @@ function lockInterfaceForFormal() {
     if (headerName && !headerName.querySelector('.badge')) {
         const badge = document.createElement('span');
         badge.className = 'badge bg-success ms-2';
-        badge.innerText = 'Formal (Locked)';
+        badge.innerText = '正式研究（分類已固定）';
         headerName.appendChild(badge);
     }
+
+    // 6. Round 3 review a M4：正式研究的下一步是找文獻；給明確的去處，不讓使用者停在這頁。
+    showFormalNextStep();
+}
+
+/** 正式研究頂部的「下一步：找文獻」提示（只建立一次；剛轉正時多一句說明）。 */
+function showFormalNextStep() {
+    if (!currentPid || document.getElementById('paq-next-step')) return;
+    const workspace = document.getElementById('workspace-container');
+    if (!workspace || !workspace.parentNode) return;
+    const justPromoted = new URLSearchParams(window.location.search).get('promoted') === '1';
+    const box = document.createElement('div');
+    box.id = 'paq-next-step';
+    box.className = 'alert alert-success d-flex flex-wrap align-items-center gap-2 py-2 px-3 mb-2 small';
+    box.setAttribute('role', 'status');
+    const text = document.createElement('span');
+    text.textContent = justPromoted
+        ? '已轉成正式研究，三個分類軸已固定。下一步：用這些分類去找文獻。'
+        : '這是正式研究，三個分類軸已固定。下一步：找文獻。';
+    const link = document.createElement('a');
+    link.className = 'btn btn-success btn-sm ms-auto';
+    link.href = `/literature?pid=${encodeURIComponent(currentPid)}`;
+    link.textContent = '前往找文獻 →';
+    box.appendChild(text);
+    box.appendChild(link);
+    workspace.parentNode.insertBefore(box, workspace);
 }
 
 /**
@@ -469,13 +495,15 @@ async function submitPromote() {
         const result = await res.json();
         
         if (result.success) {
-            RtUI.notify('專案已成功轉正！');
-            window.location.reload();
+            // Round 3 review a M4：轉正後直接帶到新的正式研究（原本重新整理後停在唯讀快照，找不到新研究）。
+            const formalPid = result.formal_pid || `${currentPid}-p`;
+            RtUI.notify('已轉成正式研究，正在開啟…');
+            window.location.assign(`/paq/${encodeURIComponent(formalPid)}?promoted=1`);
         } else {
-            RtUI.notify('轉正失敗: ' + result.message);
+            RtUI.notify('沒有轉成正式研究：' + (result.message || '請稍後再試。'));
         }
     } catch (e) {
-        RtUI.notify('Error: ' + e.message);
+        RtUI.notify('連不上伺服器，沒有轉成正式研究。請確認網路後再試。');
     }
 }
 

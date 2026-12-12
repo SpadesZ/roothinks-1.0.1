@@ -5,7 +5,7 @@
 # 上下游: Dashboard/PAQ 頁面 -> PAQ routes/core -> Project 與 data/<pid>/literature/paq_records。
 # 維護邊界: 設定與共享狀態只能在既定初始化邊界改動；錯誤不得以表面成功掩蓋資料或授權不完整。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/core_pro/paq/paq_routes.py) #版本 v2.7 #更版時間 20261211
+#路徑(./app/core_pro/paq/paq_routes.py) #版本 v2.8（r3a M4：立方體失敗依原因回白話訊息、轉正回傳 formal_pid）#更版時間 20261212
 # v2.7（Round 3 U6）：task_1paqswot 支援 input_data.preview=true —— 只回傳 AI 結果，不寫 PaqSurvey、
 #   不寫 taxonomy_v1.json。前端「全新生成」先顯示新舊對照，使用者按「採用」才經 /save_taxonomy 存檔；
 #   「捨棄」時使用者原本的修改完全沒被動過。
@@ -292,7 +292,10 @@ def run_paq_task():
                 
                 return jsonify({'success': True, 'data': {'view_data': view_data}})
             else:
-                return jsonify({'success': False, 'message': result}), 500
+                # Round 3 review a M4：依原因給白話訊息；原始訊息（含模型輸出片段）只進伺服器紀錄。
+                code, status, message = _cube_failure(result)
+                logger.warning("[PAQ cube] pid=%s failed (%s): %s", pid, code, str(result)[:300])
+                return jsonify({'success': False, 'error': code, 'message': message}), status
 
         elif task_id == 'task_2a_chat':
             user_msg = input_data.get('user_input')
@@ -357,6 +360,25 @@ def run_paq_task():
             return jsonify({'success': False, 'message': 'Unauthorized'}), 401
         logger.error("[Run Task Error] %s", e, exc_info=True)
         return jsonify({'success': False, 'message': "Internal server error"}), 500
+
+def _cube_failure(raw):
+    """把 task_2cubegen 的失敗字串分類成（代碼, HTTP 狀態, 給使用者的白話訊息）。
+
+    Round 3 review a M4：原本一律 500，前端再說「可能是 AI 運算逾時」——模型回了壞格式時
+    這句話是錯的，使用者會一直重試同一件不會成功的事。
+    """
+    text = str(raw or '')
+    if text.startswith('Missing taxonomy'):
+        return ('incomplete', 400,
+                '三個軸都要至少有一個分類標籤，才能生成研究立方體。請先完成「步驟 1：研究分類軸」。')
+    if text.startswith('LLM Error'):
+        return ('provider', 502,
+                'AI 服務這次沒有回應或連不上。請稍後再按一次「生成研究立方體」；一直發生的話，請管理者檢查 AI 連線設定。')
+    if text.startswith('Invalid JSON') or text.startswith('JSON Parse Failed'):
+        return ('model_format', 502,
+                'AI 這次回傳的內容格式不對，沒辦法畫成立方體。請再按一次「生成研究立方體」；一直發生的話，請管理者換一個 AI 模型。')
+    return ('internal', 500, '生成研究立方體時發生問題，我們已記錄。請稍後再試。')
+
 
 @bp.route('/promote', methods=['POST'])
 def promote_project():
@@ -467,7 +489,8 @@ def promote_project():
             logger.warning("[Promote] copy memberships failed for pid=%s -> %s", pid, new_pid, exc_info=True)
 
         db.session.commit()
-        return jsonify({'success': True})
+        # Round 3 review a M4：回傳正式研究的 pid，前端才能帶使用者過去（原本轉正後停在唯讀快照）。
+        return jsonify({'success': True, 'formal_pid': new_pid})
         
     except Exception as e:
         if isinstance(e, BadRequest):
