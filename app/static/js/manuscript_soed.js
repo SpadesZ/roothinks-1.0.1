@@ -342,15 +342,17 @@ class ManuSoed {
         //   章節代號與名稱也要 escape（瀏覽器的 insertHTML 指令會讓 <img onerror> 立即執行）。
         content = window.RtSafeHtml.sanitize(content);
         const sectionLabel = this._esc(this._sectionLabel(sectionId));
+        // Fix 7：動作列放在內文之後（畫面位置由 CSS 絕對定位決定，不變），Tab 順序在各瀏覽器都是
+        // 內文 → 推送／儲存／引用 → 離開卡片；Chrome 把內文當成自己的編輯根，動作列放在前面會被跳過或繞圈。
         const cardHtml = `
             <div class="editor-card animate__animated animate__fadeInUp" data-section="${this._esc(sectionId)}" contenteditable="false">
                 <div class="badge bg-secondary mb-2 card-section-badge">${sectionLabel}</div>
+                <div class="card-content" contenteditable="true">${content}</div>
                 <div class="card-actions">
                     <button type="button" data-card-action="push" title="推送到全文" aria-label="推送到全文"><i class="bi bi-arrow-left-circle-fill text-primary" aria-hidden="true"></i></button>
                     <button type="button" data-card-action="save" title="儲存這段（建立新版本）" aria-label="儲存這段"><i class="bi bi-floppy" aria-hidden="true"></i></button>
                     <button type="button" data-card-action="context" title="引用到 AI 對話" aria-label="引用到 AI 對話"><i class="bi bi-chat-quote" aria-hidden="true"></i></button>
                 </div>
-                <div class="card-content" contenteditable="true">${content}</div>
             </div><p><br></p>
         `;
         // 載入舊版（block_loaded）與復原自動儲存草稿都是「先清空畫布再呼叫這裡」，
@@ -2146,6 +2148,9 @@ class ManuSoed {
                 const target = ev.target;
                 const onBody = !!(target && target.matches && target.matches('.editor-card .card-content'));
                 if (target !== canvas && !onBody) return;
+                // 從畫布裡面（卡片按鈕、卡片內文）用 Shift+Tab 退回畫布時不搬插入點：Chrome 會把焦點跟著插入點
+                // 移回卡片內文，Shift+Tab 就在卡片內文與卡片按鈕之間繞圈（往回的鍵盤陷阱，CI run 49008684806）。
+                if (target === canvas && ev.relatedTarget && canvas.contains(ev.relatedTarget)) return;
                 const body = onBody ? target : canvas.querySelector('.editor-card .card-content');
                 if (!body || body.getAttribute('contenteditable') === 'false') return;
                 const selection = window.getSelection();
