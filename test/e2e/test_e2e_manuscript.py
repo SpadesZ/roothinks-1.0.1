@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_manuscript.py
-# 建立時間: 2026-12-12 +08:00；版本: v1.1（Round 3 審查 r3a H1、M6；v1.1 存檔訊息與面板標題用中文）
+# 建立時間: 2026-12-12 +08:00；版本: v1.2（Round 3 審查 r3a H1、M6；v1.2 過濾後的圖片都有網址與 alt；v1.1 存檔訊息與面板標題用中文）
 # 目的: 寫論文（Manuscript）的主要任務在真的瀏覽器裡走一遍（真 app、假模型、合成資料）：
 #   1. 儲存型 XSS（H1）：使用者在 AI 起草對話打的 HTML、模型回覆夾帶的 HTML、別人存進章節／全文的 HTML，
 #      送出當下、重新整理後、以及「另一位成員（reader，檢視者）」開啟時都只能顯示成文字，不能執行。
@@ -78,6 +78,10 @@ def test_stored_section_and_paper_html_is_not_executed(site, driver):
     B.wait_for(driver, lambda d: "合成摘要" in d.execute_script(
         "return (document.getElementById('editorCanvas') || {}).innerText || ''"), 20)
     _no_live_markup(driver, "章節編輯載入")
+    bad_imgs = driver.execute_script(
+        "return Array.from(document.querySelectorAll('#fusionCanvas img, #editorCanvas img'))"
+        ".filter(i => !i.getAttribute('src') || !i.hasAttribute('alt')).map(i => i.outerHTML)")
+    assert not bad_imgs, f"過濾後留下沒有網址或沒有 alt 的圖片（axe image-alt）：{bad_imgs}"
     B.assert_no_js_errors(driver, "manuscript 檢視者")
 
 

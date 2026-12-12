@@ -1,7 +1,7 @@
 {#
   檔案路徑: app/templates/_header.html
   產生時間: 2026-07-26 06:30 +08:00
-  版本: v1.2
+  版本: v1.3（r3a：載入 safe_html.js v1.1、rt_ui.js v1.2、paq.css v2.8）
   模組定位:
     全站共用的 <head> 與導覽列。多數頁面 include 本檔即取得整個頁首。
   主要責任:
@@ -30,7 +30,7 @@
     <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
     {# Round 3：共用提示列／確認框／進度條（取代 alert/confirm/prompt）。 #}
     <script src="{{ url_for('static', filename='js/rt_ui.js') }}?v=1.2"></script>
-    <script src="{{ url_for('static', filename='js/safe_html.js') }}?v=1.0"></script>
+    <script src="{{ url_for('static', filename='js/safe_html.js') }}?v=1.1"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>roothinks</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
