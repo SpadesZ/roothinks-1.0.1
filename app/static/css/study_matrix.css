@@ -28,10 +28,11 @@
 .rt-role { display: inline-block; font-size: 0.72rem; font-weight: 700; color: #fff; background: #0d6efd; border-radius: 4px; padding: 0 6px; margin-right: 4px; }
 .rt-role--compared { background: #6c757d; }
 .rt-paper-title { display: block; font-weight: 700; margin-top: 4px; overflow-wrap: anywhere; }
-.rt-paper-id { display: block; font-size: 0.7rem; color: #6c757d; }
+/* #495057：在基準欄的 #e7f0ff 上也有 7:1（原本 #6c757d 只有 4.08:1，R3b M5）。 */
+.rt-paper-id { display: block; font-size: 0.7rem; color: #495057; }
 .rt-coverage { font-size: 0.74rem; font-weight: 400; color: #495057; margin-top: 4px; line-height: 1.4; }
 .rt-coverage-warn { color: #8a5a00; }
-.rt-coverage--none { color: #6c757d; font-style: italic; }
+.rt-coverage--none { color: #495057; font-style: italic; }
 .rt-col-failed { font-size: 0.74rem; color: #b02a37; margin-top: 4px; }
 
 /* 儲存格：不是整格可點（裡面有按鈕），取消 study.css 的整格 hover 效果 */
@@ -105,3 +106,8 @@ button.rt-quote:hover { background: #e3f3e8; }
 .rt-cite:hover, .rt-cite:focus-visible { text-decoration: underline; }
 .rt-cite--static { color: #495057; cursor: default; }
 .rt-cite-n { font-weight: 700; color: #0b5ed7; }
+
+/* 只給螢幕閱讀器的補充字（不依賴 Bootstrap 的 visually-hidden，CSS 沒載入時也不會露出來）。 */
+.rt-sr-only { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important;
+              margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important;
+              white-space: nowrap !important; border: 0 !important; }

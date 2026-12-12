@@ -136,7 +136,7 @@
                     {# [v1.8] 版本改為選單：版本號由伺服器指派，不再讓使用者手打。
                          舊的自由輸入框可以打回既有版號，會靜默覆蓋該版內容。 #}
                     <div class="input-group input-group-sm" style="width: 165px;">
-                        <span class="input-group-text small" title="全文版本">全文版本</span>
+                        <label class="input-group-text small" for="globalVersion" title="全文版本">全文版本</label>
                         <select class="form-select form-select-sm" id="globalVersion"
                                 title="主論文版本（投稿候選稿）。選取可還原該版全文與當時的章節組合。">
                             <option value="">尚無版本</option>
@@ -217,7 +217,7 @@
                     {# [v1.8] 章節版本選單。選取舊版可載入該版內容；
                          之後按存檔會建立新版（max+0.1），被選的舊版原檔保留不動。 #}
                     <div class="input-group input-group-sm" style="width: 180px;">
-                        <span class="input-group-text small px-1" title="章節版本">章節版本</span>
+                        <label class="input-group-text small px-1" for="sectionVersion" title="章節版本">章節版本</label>
                         <select class="form-select form-select-sm px-1" id="sectionVersion"
                                 title="章節版本。選取舊版即載入該版內容；存檔一律建立新版，舊版永久保留。">
                             <option value="">尚無版本</option>
@@ -416,11 +416,11 @@
     </div>
     </div>
 
-    <div class="modal fade" id="sectionManagerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="sectionManagerModal" tabindex="-1" aria-hidden="true" aria-labelledby="sectionManagerModalLabel">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-list-columns-reverse me-2"></i>管理章節</h5>
+                    <h5 class="modal-title fw-bold" id="sectionManagerModalLabel"><i class="bi bi-list-columns-reverse me-2"></i>管理章節</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -443,11 +443,11 @@
         </div>
     </div>
 
-    <div class="modal fade" id="oldPaperModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="oldPaperModal" tabindex="-1" aria-hidden="true" aria-labelledby="oldPaperModalLabel">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-folder2-open me-2"></i>開啟舊版全文</h5>
+                    <h5 class="modal-title fw-bold" id="oldPaperModalLabel"><i class="bi bi-folder2-open me-2"></i>開啟舊版全文</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -457,11 +457,11 @@
         </div>
     </div>
 
-    <div class="modal fade" id="oldBlockModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="oldBlockModal" tabindex="-1" aria-hidden="true" aria-labelledby="oldBlockModalLabel">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-folder2-open me-2"></i>開啟舊版章節或切換章節</h5>
+                    <h5 class="modal-title fw-bold" id="oldBlockModalLabel"><i class="bi bi-folder2-open me-2"></i>開啟舊版章節或切換章節</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -477,11 +477,11 @@
 
     {# [collab] 章節撰寫指派。只有 editor 以上看得到開啟按鈕；
          伺服器端另有 can_assign_sections 把關，前端隱藏僅為體驗。 #}
-    <div class="modal fade" id="chapterAssignModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="chapterAssignModal" tabindex="-1" aria-hidden="true" aria-labelledby="chapterAssignModalLabel">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title fw-bold">
+                    <h5 class="modal-title fw-bold" id="chapterAssignModalLabel">
                         <i class="bi bi-person-check me-2"></i>章節撰寫指派
                     </h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
@@ -572,11 +572,11 @@
         </div>
     </div>
 
-    <div class="modal fade" id="assetGalleryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="assetGalleryModal" tabindex="-1" aria-hidden="true" aria-labelledby="assetGalleryModalLabel">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-images me-2"></i>論文素材庫</h5>
+                    <h5 class="modal-title fw-bold" id="assetGalleryModalLabel"><i class="bi bi-images me-2"></i>論文素材庫</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body bg-light">

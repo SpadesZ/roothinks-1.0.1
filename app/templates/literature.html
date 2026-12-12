@@ -265,6 +265,18 @@
             border-radius: 5px;
             font-size: 0.85rem;
         }
+
+        /* R3b M6：手機寬度（< 576 px）文獻庫改成一篇一張卡：標題佔一整行，決策按鈕與全文狀態放在下面。
+           原本四欄表格的「篩選決策」12rem＋「全文」7rem 把標題欄擠到約 25 px，標題一個字一行。 */
+        @media (max-width: 575.98px) {
+            .rt-lib-table thead { display: none; }
+            .rt-lib-table tbody tr { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); column-gap: 0.25rem;
+                                     border-bottom: 1px solid #dee2e6; padding: 0.35rem 0; }
+            .rt-lib-table tbody td { display: block; border: 0; padding: 0.15rem 0.25rem; width: auto !important; }
+            .rt-lib-table tbody td[colspan] { grid-column: 1 / -1; }
+            .rt-lib-table tbody tr.lib-row > td:nth-child(1) { grid-row: 1 / span 3; }
+            .rt-lib-table tbody tr.lib-row > td:nth-child(n+2) { grid-column: 2; }
+        }
     </style>
 </head>
 <body class="bg-light">
@@ -398,7 +410,7 @@
                         <button type="button" class="btn btn-sm btn-secondary" data-lib-batch="excluded" disabled>勾選的全部排除</button>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-sm table-hover align-middle mb-2">
+                        <table class="table table-sm table-hover align-middle mb-2 rt-lib-table">
                             <caption class="visually-hidden">文獻庫：每一列是一篇文獻，可直接按納入或排除</caption>
                             <thead class="table-light sticky-top">
                                 {# [ui] Reading 欄已移除：讀了沒讀是閱讀進度，歸 Study 模組管，
@@ -411,9 +423,11 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="row g-2">
+                    <div class="row g-2 align-items-start">
                         <div class="col-md-9">
-                            <textarea id="libImportText" class="form-control form-control-sm" rows="2" aria-label="匯入引用資料（CSL JSON）" placeholder='匯入引用資料：貼上 CSL JSON 陣列（Zotero 可匯出），例如 [{"title":"...","DOI":"..."}]'></textarea>
+                            <textarea id="libImportText" class="form-control form-control-sm" rows="2" aria-label="匯入引用資料（CSL JSON）" aria-describedby="libImportError" placeholder='匯入引用資料：貼上 CSL JSON 陣列（Zotero 可匯出），例如 [{"title":"...","DOI":"..."}]'></textarea>
+                            {# R3b M3：錯誤寫在欄位正下方（不是右上角的 toast），白話、不顯示瀏覽器的例外字串。 #}
+                            <div id="libImportError" class="invalid-feedback d-block small" role="alert" hidden></div>
                         </div>
                         <div class="col-md-3 d-grid">
                             <button class="btn btn-sm btn-outline-success" onclick="window.literatureLibrary.importItems()"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> 匯入引用資料</button>
@@ -559,11 +573,11 @@
     </div>
 </div>
 
-<div class="modal fade" id="previewModal" tabindex="-1">
+<div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header bg-light">
-                <h5 class="modal-title fw-bold text-primary">
+                <h5 class="modal-title fw-bold text-primary" id="previewModalLabel">
                     <i class="bi bi-file-earmark-medical-fill me-2"></i>論文解析結果：<span id="previewTitle"></span>
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
@@ -612,11 +626,11 @@
     </div>
 </div>
 
-<div class="modal fade" id="correctionModal" tabindex="-1" data-bs-backdrop="static">
+<div class="modal fade" id="correctionModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="correctionModalLabel">
     <div class="modal-dialog modal-fullscreen">
         <div class="modal-content">
             <div class="modal-header bg-dark text-white">
-                <h5 class="modal-title">
+                <h5 class="modal-title" id="correctionModalLabel">
                     <i class="bi bi-layout-split me-2" aria-hidden="true"></i>核對與修正解析結果（左右對照）
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>

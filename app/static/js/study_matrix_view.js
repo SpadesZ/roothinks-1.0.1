@@ -258,8 +258,7 @@
                 const n = i + 1;
                 const where = ev.page ? `p.${ev.page}` : '無頁碼';
                 return ev.ref
-                    ? `<button type="button" class="rt-cite" data-cite-n="${n}" data-evidence-anchor="${esc(ev.ref)}" data-evidence-index="${i}"
-                        aria-label="來源 ${n}：在閱讀器開啟 ${esc(where)} 的原文">[${n}]</button>`
+                    ? `<button type="button" class="rt-cite" data-cite-n="${n}" data-evidence-anchor="${esc(ev.ref)}" data-evidence-index="${i}">[${n}]<span class="rt-sr-only">來源 ${n}：在閱讀器開啟 ${esc(where)} 的原文</span></button>`
                     : `<span class="rt-cite rt-cite--static" data-cite-n="${n}" title="來源 ${n}：${esc(where)}">[${n}]</span>`;
             });
             return `<div class="rt-cites" data-cites aria-label="這格描述的原文來源（是否支持由你判斷）">來源 ${marks.join('')}</div>`;
@@ -271,7 +270,8 @@
             let html = `<td class="matrix-cell rt-cell rt-cell--${status}" data-status="${status}" data-paper-id="${esc(col.paperId)}"
                 data-dim-id="${esc(dim.id)}"><div class="rt-cell-top"><span class="rt-badge rt-badge--${status}" title="${esc(meta.hint)}"
                 data-status-badge="${status}">${esc(meta.label)}</span>`;
-            html += `<button type="button" class="rt-ask" data-ask aria-label="把「${esc(col.title)}／${esc(dim.label)}」帶入 AI 家教">帶入家教</button></div>`;
+            // 名稱以看得到的字開頭（WCAG 2.5.3 label-in-name；R3b M5），後面再補是哪一格。
+            html += `<button type="button" class="rt-ask" data-ask aria-label="帶入家教：「${esc(col.title)}／${esc(dim.label)}」">帶入家教</button></div>`;
             if (cell.reason && status !== 'reported') {
                 let reason = String(cell.reason);
                 if (status === 'not_reported' && col.coverage && !col.coverage.complete) reason += '（未讀到的段落可能有）';
@@ -294,8 +294,8 @@
                     if (ev.status === 'ambiguous_in_block') notes.push('同一段出現多次，只能定位到段落');
                     const quote = `<span class="rt-cite-n" data-cite-label="${i + 1}">[${i + 1}]</span> <span class="rt-quote-where">${esc(where)}</span>「${esc(ev.quote)}」`;
                     html += ev.ref
-                        ? `<li><button type="button" class="rt-quote" data-evidence-anchor="${esc(ev.ref)}" data-evidence-index="${i}"
-                            aria-label="在閱讀器開啟 ${esc(where)} 的原文">${quote}</button>`
+                        // 不用 aria-label 蓋掉看得到的引文（label-in-name）；用隱藏字補上按下去會做什麼。
+                        ? `<li><button type="button" class="rt-quote" data-evidence-anchor="${esc(ev.ref)}" data-evidence-index="${i}">${quote}<span class="rt-sr-only">（在閱讀器開啟這段原文）</span></button>`
                         : `<li><span class="rt-quote rt-quote--static">${quote}</span>`;
                     html += `${notes.length ? `<span class="rt-quote-note">${esc(notes.join('；'))}</span>` : ''}</li>`;
                 });
@@ -626,7 +626,7 @@
                         core.currentLoadedMatrixId = res.matrix_id || null;
                         core.currentLoadedMatrixName = (res.display_name || '').trim() || core.currentLoadedMatrixId || '';
                         core.loadMatrixHistory();
-                        if (res.matrix_id && res.saved) core.showToast(`矩陣已保存 (${res.matrix_id})`, 'success');
+                        if (res.matrix_id && res.saved) core.showToast('比較表已保存，之後可在「比較紀錄」再打開。', 'success');
                     } else {
                         restore();
                         RtUI.notify('比較沒有完成：' + (res.error || '伺服器沒有回傳結果') + '。原本的比較表保留，可以再試一次。', 'danger');
