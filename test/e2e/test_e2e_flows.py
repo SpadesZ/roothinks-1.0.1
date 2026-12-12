@@ -1,9 +1,10 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_flows.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 U1/U5/U6、F1/F5；v1.1 Study 停止走真的後端）
+# 建立時間: 2026-12-11 +08:00；版本: v1.2（Round 3 U1/U5/U6、F1/F5；v1.2 r3a H2／L1／L3：手機寬度比較、表單錯誤在欄位旁、復原提示不蓋按鈕；v1.1 Study 停止走真的後端）
 # 目的: 在真的瀏覽器裡走使用者的主要動作（對 e2e_server 的合成站，假 LLM）：
 #   確認框可用鍵盤操作並把焦點還回去、文獻篩選可用單鍵＋復原＋批次、文獻解析可按停止、
 #   PAQ 全新生成先預覽（採用／捨棄／再試一次＋復原）、Study 比較進行中可停止且保留原表、投稿頁誠實指路。
+import re
 import time
 
 from selenium.webdriver.common.by import By
@@ -337,6 +338,10 @@ def test_create_form_error_is_next_to_the_field_and_focused(logged_in, site):
     time.sleep(0.5)
     assert drv.execute_script("return document.activeElement && document.activeElement.id") == "c_name", \
         f"開啟表單時焦點不在專案名稱：{drv.execute_script('return document.activeElement && (document.activeElement.id || document.activeElement.className)')}"
+    labels = drv.execute_script(
+        "return Array.from(document.querySelectorAll('#createModal label')).map(l => l.innerText.trim())")
+    mixed = [t for t in labels if re.search(r"\([A-Za-z][^)]*\)", t)]
+    assert not mixed, f"建立表單的欄位名稱仍是中英並列（r3a M3／L1）：{mixed}"
     _click(drv, drv.find_element(By.ID, "btn-submit-project"))
     time.sleep(0.5)
     state = drv.execute_script("""

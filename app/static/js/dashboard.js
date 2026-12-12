@@ -2,7 +2,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 檔案路徑: roothinks/app/static/js/dashboard.js
 // 產生時間: 2026-07-19 11:40 +08:00
-// 版本: v2.3（r3a L1：表單錯誤放在欄位旁、焦點移到欄位、aria-invalid；開啟時焦點在專案名稱；v2.2 r3a M3／L7：沒有負責人時顯示「未填寫負責人」，不顯示 Unknown）
+// 版本: v2.4（r3a M3：卡片、提示、退出按鈕不再中英並列；v2.3 r3a L1：表單錯誤放在欄位旁、焦點移到欄位、aria-invalid；開啟時焦點在專案名稱；v2.2 r3a M3／L7：沒有負責人時顯示「未填寫負責人」，不顯示 Unknown）
 // 模組定位:
 //   Dashboard 專案管理中心前端:專案列表、建立/編輯 modal、刪除流程。
 // 主要責任: 初始化 Dashboard 專案清單、workflow status、成員選單與導頁狀態，依 server 授權結果顯示操作。
@@ -290,7 +290,7 @@ function renderTempCards(projects) {
                ${MEMBERS_MENU_ITEM(safePidJs)}`;
             
         const enterBtn = isReadonly
-            ? `<a href="/paq?pid=${projectIdUrl}" class="btn btn-outline-secondary w-100 fw-bold"><i class="bi bi-lock-fill me-1"></i> 唯讀工作檯 (Read-Only)</a>`
+            ? `<a href="/paq?pid=${projectIdUrl}" class="btn btn-outline-secondary w-100 fw-bold"><i class="bi bi-lock-fill me-1"></i> 唯讀工作檯</a>`
             : `<a href="/paq?pid=${projectIdUrl}" class="btn btn-outline-primary w-100 fw-bold"><i class="bi bi-box-arrow-in-right me-1"></i> 進入 PAQ 工作檯</a>`;
 
         const col = document.createElement('div');
@@ -907,7 +907,7 @@ async function submitCreate() {
             const modalEl = document.getElementById('createModal');
             if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).hide();
             fetchProjects(currentStatus);
-            showToast(isEdit ? '專案更新成功 (Updated)' : '專案建立成功 (Created)');
+            showToast(isEdit ? '專案已更新' : '專案已建立');
         } else {
             showCreateFormError((isEdit ? '更新失敗: ' : '建立失敗: ') + (result.message || '未知錯誤'));
         }
@@ -1294,7 +1294,7 @@ async function membersSelfExit() {
         btn.classList.replace('btn-outline-danger', 'btn-danger');
         setTimeout(() => {
             btn.dataset.confirm = '';
-            btn.textContent = '退出專案 (Leave Project)';
+            btn.textContent = '退出專案';
             btn.classList.replace('btn-danger', 'btn-outline-danger');
         }, 3000);
         return;
