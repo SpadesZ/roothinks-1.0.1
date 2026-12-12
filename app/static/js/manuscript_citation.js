@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/manuscript_citation.js
-//路徑(./app/static/js/manuscript_citation.js) #版本 v0.2 #更版時間 20261211
+//路徑(./app/static/js/manuscript_citation.js) #版本 v0.3 #更版時間 20261212（r3a M3：面板標題只用中文）
 // Manuscript 引用建議面板：選段落 → 取得 evidence-based 建議 → 人確認採用/拒絕。
 // 設計原則：系統只建議與記錄，永不自動把 citation 寫入正文。
 // 依賴 window.wsApp（pid / drafterTargetSection / selectedSections / editorCanvas）。
@@ -73,7 +73,7 @@
         const html = `
         <div class="offcanvas offcanvas-end" tabindex="-1" id="citationOffcanvas" style="width: 420px;" aria-labelledby="citationOffcanvasLabel">
           <div class="offcanvas-header bg-success-subtle border-bottom">
-            <h6 class="offcanvas-title fw-bold mb-0" id="citationOffcanvasLabel"><i class="bi bi-quote me-2"></i>引用建議 (Citation)</h6>
+            <h6 class="offcanvas-title fw-bold mb-0" id="citationOffcanvasLabel"><i class="bi bi-quote me-2"></i>引用建議</h6>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
           </div>
           <div class="offcanvas-body p-3">

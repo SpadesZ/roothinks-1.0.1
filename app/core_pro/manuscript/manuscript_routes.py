@@ -1,6 +1,6 @@
 # 檔案路徑: app/core_pro/manuscript/manuscript_routes.py
 # 產生時間: 2026-07-19 09:00 +08:00
-# 版本: v2.0（r3a M2：沒帶 pid 只落在自己的專案、沒有就給說明頁；中文系統訊息；v1.9 provider-aware chat cancellation）
+# 版本: v2.1（r3a M3：存檔訊息改中文；v2.0 r3a M2：沒帶 pid 只落在自己的專案、沒有就給說明頁；中文系統訊息；v1.9 provider-aware chat cancellation）
 # 更新時間: 2026-08-10 +08:00
 # 模組定位:
 #   Manuscript 模組 Flask Blueprint + Socket.IO namespace /manu_ws 控制層。
@@ -2069,7 +2069,7 @@ def handle_save_block(data):
         emit('save_ack', {
             'target': 'block',
             'draft_rev': draft_rev,
-            'msg': f'Block saved as V{new_ver}',
+            'msg': f'已存成章節版本 V{new_ver}',
             'section': save_result.get('section', section),
             'ver': new_ver,
             'from_ver': save_result.get('from_ver'),
