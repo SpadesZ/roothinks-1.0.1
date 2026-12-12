@@ -12,10 +12,11 @@
 - 四個 repo 的工作都在分支 `claude/commercial-grade-20261211`，**都沒有合併**。
 - 擁有者 rickiekuo 要先 audit。**不要合併、不要推到 main 或預設分支。**
 - 沒有開 PR。要不要開 PR，或要不要合併，由擁有者決定。
+- Roothinks（2026-12-12，Fix 5）：Round 3 審查 b 與 SAI 審查 r2 的發現已處理，逐項見 `PROJECT_STATE.md` §7；下一步是全新的 Round 3 審查 c 與 SAI 審查 r3。本機跑瀏覽器測試的方法（WebKitGTK＋xvfb、CDN 被擋時的說明）見下面第 3 節與 `PROJECT_STATE.md` §13。
 
 | 系統 | Repo | 比較的起點 | 分支最新 |
 |---|---|---|---|
-| Roothinks | SpadesZ/roothinks-1.0.1 | `codex/integration-hotfix-r7-20261102` (a0f0c32) | 見 git log |
+| Roothinks | SpadesZ/roothinks-1.0.1 | `codex/integration-hotfix-r7-20261102` (a0f0c32) | 見 git log（Fix 5 後：`388badf`；以 `PROJECT_STATE.md` §2 為準） |
 | Dev Triangle MCP | SpadesZ/dev-triangle-mcp | `main` (10368d6) | 見 git log |
 | ASR | LAVA-Cowork/LAVASR | `main` (ee94334) | 見 git log |
 | Rootmedicals | LAVA-Cowork/rootmedicals | `main` (aa28f18) | 見 git log |
