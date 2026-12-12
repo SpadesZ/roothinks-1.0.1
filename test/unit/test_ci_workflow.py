@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/unit/test_ci_workflow.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3：加上 frontend-js 與必跑的瀏覽器 e2e job）
+# 建立時間: 2026-12-11 +08:00；版本: v1.2（Round 3：frontend-js、必跑的瀏覽器 e2e job；v1.2 失敗截圖與 UX 截圖 artifact、不得改道 CDN）
 # 模組定位: Round 2 G10 回歸護欄：CI 會跑全部新測試，且有 pip-audit 相依套件弱點報告步驟。
 # 主要責任:
 #   1. unit job 用 pytest 收集 tests/ 與 test/unit/ 整個目錄，沒有 --ignore／-k／-m 把測試排掉；
@@ -90,3 +90,22 @@ def test_ci_has_a_required_browser_e2e_job():
     assert "requirements-e2e.lock" in runs and "--require-hashes" in runs
     assert (ROOT / "requirements-e2e.lock").is_file()
     assert not (ROOT / "node_modules").exists() and not list(ROOT.glob("**/axe.min.js")), "axe-core 不得進 repo"
+
+
+def test_e2e_job_keeps_evidence_and_does_not_reroute_the_cdn():
+    """Round 3 U3/F2：e2e 失敗時上傳當下畫面；UX 驗收截圖由 CI 的 Chrome（CDN 載得到）拍並上傳成 artifact；
+    CI 不得把頁面的 CDN 網址改指到別處（測的要是使用者真的會載到的資源）。"""
+    jobs = _jobs()
+    name, job = next((n, j) for n, j in jobs.items() if any("pytest" in r and "test/e2e" in r for r in _runs(j)))
+    steps = job.get("steps", [])
+    uploads = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact")]
+    names = {str((s.get("with") or {}).get("name")) for s in uploads}
+    assert "e2e-failure-screenshots" in names and "roothinks-ux-screenshots" in names, names
+    fail_up = next(s for s in uploads if s["with"]["name"] == "e2e-failure-screenshots")
+    assert fail_up.get("if") == "failure()"
+    test_step = next(s for s in steps if "pytest" in s.get("run", "") and "test/e2e" in s.get("run", ""))
+    assert "ROOTHINKS_E2E_ARTIFACTS" in (test_step.get("env") or {})
+    assert any("take_screenshots.py" in s.get("run", "") for s in steps)
+    text = CI.read_text(encoding="utf-8")
+    assert "E2E_VENDOR_DIR" not in text, "CI 不得把 CDN 換成別處的套件"
+    assert "E2E_VENDOR_DIR" not in (ROOT / "test" / "e2e" / "e2e_server.py").read_text(encoding="utf-8")

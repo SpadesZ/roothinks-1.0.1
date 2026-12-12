@@ -9,7 +9,10 @@
 # - frontend-js (Round 3 F2): every Node test in test/js (vm sandboxes around the real static/js files; no npm deps).
 # - e2e (Round 3 F1/F2/F5/F6): Selenium + headless Chrome against test/e2e/e2e_server.py (real app, fake LLM,
 #   throwaway data). ROOTHINKS_REQUIRE_E2E=1 makes a missing browser, selenium or axe-core a failure, not a skip.
-#   axe-core comes from the npm registry into $RUNNER_TEMP; it is never committed.
+#   axe-core comes from the npm registry into $RUNNER_TEMP; it is never committed. On failure the screenshots of the
+#   failing pages are uploaded (e2e-failure-screenshots). Afterwards test/e2e/take_screenshots.py takes the UX acceptance
+#   screenshots (both widths) and uploads them as the roothinks-ux-screenshots artifact (documentation, not a gate).
+#   A job is only a merge gate once the owner marks "e2e" as a required status check in branch protection for main.
 # Not run here: test/integration_e2e and test/integration_smoke (browser fixtures, baked NLLB/EasyOCR
 # models from the Docker image). Run them with validation/python312/regression.py against a built image.
 # Skips: about 47 of the unit skips come from NLTK/WordNet corpora not being installed (plus Windows-only
@@ -132,7 +135,26 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/axe" --no-save --no-package-lock axe-core@4.14.1
           echo "ROOTHINKS_AXE_JS=$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
       - name: Browser e2e (Chrome, required)
-        run: python -m pytest test/e2e -q -p no:cacheprovider --tb=short
+        env:
+          ROOTHINKS_E2E_ARTIFACTS: ${{ runner.temp }}/e2e-failures
+        run: python -m pytest test/e2e -q -p no:cacheprovider --tb=short -rs
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-screenshots
+          path: ${{ runner.temp }}/e2e-failures
+          if-no-files-found: ignore
+      # UX 驗收截圖（Round 3 U3）：主要任務的畫面與狀態，1280×800 與 390×844。文件用，不是關卡：
+      # 個別截圖失敗只記在 manifest.json 與 ::warning::，關卡是上面的 pytest。
+      - name: UX screenshots (synthetic data, fake LLM)
+        run: python test/e2e/take_screenshots.py --out "$RUNNER_TEMP/ux-screenshots"
+      - name: Upload UX screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: roothinks-ux-screenshots
+          path: ${{ runner.temp }}/ux-screenshots
+          retention-days: 30
 
   dependency-audit:
     runs-on: ubuntu-latest
