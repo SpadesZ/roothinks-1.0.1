@@ -4,7 +4,7 @@
 # 主要責任: Project Routes (v0.8)。
 # 上下游: Dashboard/API -> ProjectService/WorkspaceMember -> ORM 與 formal project data；其他模組只消費授權結果。
 # 維護邊界: client 傳入的 user/PID/role 不可信；每個讀寫入口都要重新驗 session、membership 與最小權限，禁止跨租戶列舉。
-#路徑(./app/project_portfolio/project_routes.py) #版本 v0.8 #更版時間 20260226-0010
+#路徑(./app/project_portfolio/project_routes.py) #版本 v0.9 #更版時間 20261212（F3：建立與編輯的名稱後端驗證和前端一致，只有空白的名稱拒絕）
 """
 Project Routes (v0.8)
 ----------------------
@@ -81,6 +81,16 @@ def _safe_rmtree_atomic(base_dir: str, *parts: str) -> None:
     elif os.path.exists(staging_path):
         os.remove(staging_path)
 
+PROJECT_NAME_REQUIRED = "專案名稱為必填"
+
+
+def _clean_project_name(value):
+    """專案名稱的後端正規化：非字串視為沒填；去掉前後空白（含全形空白，和前端 String.trim 一致）。"""
+    if not isinstance(value, str):
+        return ""
+    return value.strip()
+
+
 @bp.route('/create', methods=['POST'])
 def create_project():
     try:
@@ -89,9 +99,11 @@ def create_project():
         if not data:
             return jsonify({'success': False, 'message': 'Invalid JSON payload'}), 400
             
-        # 2. 驗證必填欄位
-        if not data.get('name'):
-            return jsonify({'success': False, 'message': 'Project name is required (專案名稱為必填)'}), 400
+        # 2. 驗證必填欄位（F3：和前端同一條規則——先去掉前後空白再檢查；只有空白的名稱不算有填）
+        name = _clean_project_name(data.get('name'))
+        if not name:
+            return jsonify({'success': False, 'message': PROJECT_NAME_REQUIRED}), 400
+        data['name'] = name
 
         # 3. 呼叫 Service 層執行業務邏輯 (這會先建出普通的 temp 專案與資料夾)
         project, msg = ProjectService.create_project(data)
@@ -173,7 +185,13 @@ def update_project(pid):
         data = request.get_json()
         if not data:
             return jsonify({'success': False, 'message': 'Invalid JSON payload'}), 400
-            
+        if 'name' in data:
+            # 編輯時也不能把名稱改成空白（F3；原本後端照收，研究題目會變成空字串）
+            name = _clean_project_name(data.get('name'))
+            if not name:
+                return jsonify({'success': False, 'message': PROJECT_NAME_REQUIRED}), 400
+            data['name'] = name
+
         success, msg = ProjectService.update_project(pid, data)
         
         if success:
