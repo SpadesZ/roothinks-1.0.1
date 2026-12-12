@@ -1,6 +1,7 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/e2e_server.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 F1/F2/U3；v1.1 拿掉 CDN 改道、加假 LLM 呼叫紀錄）
+# 建立時間: 2026-12-11 +08:00；版本: v1.2（Round 3 F1/F2/U3；v1.1 拿掉 CDN 改道、加假 LLM 呼叫紀錄；
+#   v1.2 起草／立方體的假模型、第二位成員 reader、稿件裡夾帶標籤的合成內容）
 # 模組定位: 瀏覽器 e2e 測試與截圖用的離線合成站。真的 create_app、真的路由與 session 登入、CSRF 開著；
 #   只有 LLM 在 dispatcher 這一層換成假的（不連任何供應商）。資料全部在新的暫存目錄，不碰 repo 的 data/。
 # 主要責任:
@@ -96,10 +97,45 @@ def _fake_comparison(prompt):
                        "overall_summary": "合成資料：兩篇作法相同（e2e 假模型）。"}, ensure_ascii=False)
 
 
+XSS_PROBE = "xss-probe"  # 使用者訊息含這個字時，假模型在回覆裡夾帶 HTML，測「模型輸出」也不會被執行
+MODEL_XSS = '<img src=x onerror="window.__xss=22">'
+
+
+def _fake_drafter(prompt):
+    """task_8drafter 的假回覆（v1.2）：意圖判斷回 0（起草）；起草回 task_8drafter 規定的 JSON（chat_message + draft_content）。
+    舊版一律回 {"text": …}，意圖判斷把裡面的「1」當成「畫圖」，畫面因此只看得到原始 JSON（審查 r3a M6）。"""
+    if "請判斷以下使用者的指令意圖" in (prompt or ""):
+        return "0"
+    probe = XSS_PROBE in (prompt or "")
+    return json.dumps({
+        "chat_message": "我依據已納入的兩篇文獻寫了一段引言草稿（e2e 假模型）。" + (f" {MODEL_XSS}" if probe else ""),
+        "draft_content": ("Perovskite films are commonly annealed in a nitrogen glove box for ten minutes [1].\n"
+                          "Annealing at 150 C improved efficiency by 2% in sample A [2]." + (f"\n{MODEL_XSS}" if probe else "")),
+    }, ensure_ascii=False)
+
+
+def _fake_cube(prompt):
+    """task_2cubegen 的假回覆：照 prompt 裡三個軸的標籤，回兩個高潛力交點（voxels）。E2E_FAKE_CUBE=bad 時回不能用的格式，
+    測「模型格式錯誤」的錯誤訊息（審查 r3a M4）。"""
+    if os.environ.get("E2E_FAKE_CUBE") == "bad":
+        return "這不是 JSON"
+    tags = {}
+    for axis in ("X", "Y", "Z"):
+        m = re.search(axis + r" \([^)]*\): (\[.*?\])", prompt or "")
+        tags[axis] = json.loads(m.group(1)) if m else ["?"]
+    voxels = [{"x": tags["X"][i % len(tags["X"])], "y": tags["Y"][i % len(tags["Y"])], "z": tags["Z"][i % len(tags["Z"])],
+               "val": 0.9 - 0.1 * i, "hover": f"合成交點 {i + 1}<br>e2e 假模型"} for i in range(2)]
+    return json.dumps({"voxels": voxels, "summary": "合成：兩個高潛力交點"}, ensure_ascii=False)
+
+
 def _fake_text(task_id, prompt):
     t = (task_id or "").lower()
     if "6_comparison" in t:
         return _fake_comparison(prompt)
+    if "8drafter" in t:
+        return _fake_drafter(prompt)
+    if "2cubegen" in t:
+        return _fake_cube(prompt)
     if "1paq" in t:
         return json.dumps({
             "axis_labels": {"x": "退火方法", "y": "材料體系", "z": "評估指標"},
@@ -175,6 +211,10 @@ with app.app_context():
     member = User(username="member", email="member@example.invalid", system_role="user")
     member.set_password("Synthetic123!")
     db.session.add(member)
+    # v1.2：第二位成員（檢視者），用來確認 A 存的內容在 B 的瀏覽器裡也不會被當成 HTML 執行（審查 r3a H1）。
+    reader = User(username="reader", email="reader@example.invalid", system_role="user")
+    reader.set_password("Synthetic123!")
+    db.session.add(reader)
     db.session.flush()
     if not args.empty:
         db.session.add(Project(project_id=PID, name="合成研究：鈣鈦礦退火", research_title="Annealing and stability of perovskite films",
@@ -182,6 +222,7 @@ with app.app_context():
         db.session.add(Project(project_id=TEMP_PID, name="待擬：新材料想法", status="temp"))
         db.session.add(WorkspaceMember(user_id=user.id, pid=PID, role="owner"))
         db.session.add(WorkspaceMember(user_id=user.id, pid=TEMP_PID, role="owner"))
+        db.session.add(WorkspaceMember(user_id=reader.id, pid=PID, role="viewer"))
     db.session.commit()
     if not args.empty:
         from app.services.literature_library import LiteratureLibrary
@@ -221,8 +262,18 @@ with app.app_context():
                 content_hash=hashlib.sha256(f"s{n}".encode()).hexdigest(),
                 metadata_json=json.dumps({"page": 1, "section": "Results"})))
         db.session.commit()
+        # v1.2：稿件裡「別人存的」HTML（章節 abstract 一版、主論文 V1）夾帶會執行的標籤；畫面只能顯示文字，不能執行。
+        from app.core_pro.manuscript.manuscript_io import ManuscriptIO
+
+        stored = ('<p>合成摘要：鈣鈦礦薄膜在氮氣中退火十分鐘。</p>'
+                  '<img src="data:," onerror="window.__xss=31"><p onmouseover="window.__xss=32">第二段（合成）。</p>'
+                  '<a href="javascript:window.__xss=33">連結</a>')
+        ManuscriptIO.save_block_version(PID, "abstract", "Synthetic", stored, updated_by="researcher@example.invalid")
+        ManuscriptIO.save_paper_version(PID, "Synthetic", '<div class="fusion-block" data-section="abstract">'
+                                        '<div class="fusion-body">' + stored + '</div></div>', sections={"abstract": "0.1"},
+                                        updated_by="researcher@example.invalid")
 
 print(json.dumps({"url": f"http://127.0.0.1:{args.port}", "pid": PID, "temp_pid": TEMP_PID, "root": str(tmp),
                   "user": "researcher", "email": "researcher@example.invalid", "password": "Synthetic123!",
-                  "member_email": "member@example.invalid"}), flush=True)
+                  "member_email": "member@example.invalid", "reader_email": "reader@example.invalid"}), flush=True)
 socketio.run(app, host="127.0.0.1", port=args.port, allow_unsafe_werkzeug=True, use_reloader=False, log_output=False)
