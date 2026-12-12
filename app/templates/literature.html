@@ -465,8 +465,8 @@
                     <h2 class="h6 fw-bold m-0"><i class="bi bi-cpu-fill me-2" aria-hidden="true"></i>步驟 4：解析與翻譯全文</h2>
                     {# Round 3 U5：有文件在解析／翻譯時才出現；按下後正在跑的那一步做完就停，還沒開始的不處理。 #}
                     <span class="d-flex align-items-center gap-2">
-                        <span class="small text-muted d-none" id="pipelineRunningHint" aria-live="polite"></span>
-                        <button type="button" class="btn btn-outline-danger btn-sm d-none" id="btnStopProcessing"
+                        <span class="small text-muted" id="pipelineRunningHint" aria-live="polite" hidden></span>
+                        <button type="button" class="btn btn-outline-danger btn-sm" id="btnStopProcessing" hidden
                                 onclick="window.literatureApp.stopProcessing()">
                             <i class="bi bi-stop-circle me-1" aria-hidden="true"></i>停止處理
                         </button>
@@ -697,7 +697,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
-<script src="{{ url_for('static', filename='js/literature_app.js') }}?v=5.7"></script>
+<script src="{{ url_for('static', filename='js/literature_app.js') }}?v=5.8"></script>
 <script src="{{ url_for('static', filename='js/literature_library.js') }}?v=1.0"></script>
 <script src="{{ url_for('static', filename='js/literature_scholar.js') }}?v=1.5"></script>
 <script src="{{ url_for('static', filename='js/literature_origins.js') }}?v=1.3"></script>

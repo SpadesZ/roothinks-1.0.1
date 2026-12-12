@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_app.js
-//路徑(app/static/js/literature_app.js) #版本 v4.2-StopProcessing #更版時間 20261211
+//路徑(app/static/js/literature_app.js) #版本 v4.3-StopHidden #更版時間 20261212
 
 /**
  * Roothinks Literature Application Logic (Merged v3.8)
@@ -1148,14 +1148,15 @@ window.literatureApp = {
             || s === 't5_queued' || s === 't5_running' || s === 'translating_local' || s === 'judging_llm').length;
         const btn = document.getElementById('btnStopProcessing');
         const hint = document.getElementById('pipelineRunningHint');
-        if (btn) btn.classList.toggle('d-none', running === 0 && !this.stopPending);
+        // 用 hidden 屬性而不是 Bootstrap 的 d-none：CSS 沒載入（CDN 被擋、離線）時按鈕也不會一直露出來。
+        if (btn) btn.hidden = (running === 0 && !this.stopPending);
         if (hint) {
-            hint.classList.toggle('d-none', running === 0);
+            hint.hidden = (running === 0);
             hint.textContent = running ? `處理中 ${running} 篇（每篇約需數分鐘）` : '';
         }
         if (running === 0 && this.stopPending) {
             this.stopPending = false;
-            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-stop-circle me-1" aria-hidden="true"></i>停止處理'; btn.classList.add('d-none'); }
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-stop-circle me-1" aria-hidden="true"></i>停止處理'; btn.hidden = true; }
             RtUI.notify('已停止處理。沒處理完的文件可以之後再按「文獻解析」或「文獻翻譯」重新開始。', 'success');
         }
     },

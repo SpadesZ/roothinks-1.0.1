@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/study_core.js
-// #路徑(app/static/js/study_core.js) #版本 v2.3-Merged #更版時間 20261211
+// #路徑(app/static/js/study_core.js) #版本 v2.4-ToastLabel #更版時間 20261212（提示的關閉鈕有名稱，螢幕閱讀器與 axe button-name）
 /* [MVP+Prototype Handoff Header]
  * 本檔案目前定位為 MVP/Prototype 實作；非最終產品級設計。
  * 對應規劃檔：CHANGE_PLAN_STUDY_FLOWB_2026-04-20.md
@@ -910,8 +910,8 @@ class StudyCore {
             <div id="${id}" class="toast align-items-center text-white ${bgClass} border-0" role="alert">
                 <div class="d-flex">
                     <div class="toast-body">${this.escapeHtml(message)}</div>
-                    <button type="button" class="btn-close btn-close-white me-2 m-auto" 
-                            data-bs-dismiss="toast"></button>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                            data-bs-dismiss="toast" aria-label="關閉提示"></button>
                 </div>
             </div>
         `;
