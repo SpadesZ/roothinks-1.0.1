@@ -4,7 +4,7 @@
 #   2B → 2C 推送的搬運保真度（NOTE-030），以及素材插入樣板的形狀前提。
 # 主要責任:
 #   1. `cardActionPushToFusion()` 寫進 `.fusion-body` 的值必須是**未經轉換的**
-#      `content`；任何 `\n` → `<br>` 之類的純文字換行補償都必須紅。
+#      `content`（r3a H1 起允許只經過 RtSafeHtml.sanitize 安全過濾）；任何 `\n` → `<br>` 之類的純文字換行補償都必須紅。
 #   2. 證明這個缺陷不是理論的：實際去讀素材插入樣板，確認它們是多行字串，
 #      因此舊轉換會**每張圖注入 4 個以上的 <br>**。
 # 明確不負責:
@@ -65,8 +65,10 @@ def _push_to_fusion_body_expression() -> str:
 def test_push_to_fusion_copies_html_verbatim():
     """NOTE-030：搬運 HTML 就是搬運，不得再套用任何字串轉換。"""
     expr = _push_to_fusion_body_expression()
-    assert expr == "content", (
-        "2B 推 2C 必須原樣搬 innerHTML，實際運算式為: " + expr
+    # Round 3 review a H1：允許經過 RtSafeHtml.sanitize —— 它是白名單過濾（拿掉 script／on* 屬性／
+    # javascript: 連結），不改排版、不做換行轉換；其他任何轉換仍然要紅。
+    assert expr in ("content", "window.RtSafeHtml.sanitize(content)"), (
+        "2B 推 2C 必須原樣搬 innerHTML（最多只經過安全過濾），實際運算式為: " + expr
     )
 
 
