@@ -1,5 +1,7 @@
 # Roothinks
 
+> Document authority: **supporting** (user guide). Spec: `docs/SAI.md`; current project state: `PROJECT_STATE.md`. (noted 2026-12-12)
+
 A workspace for reading papers, organizing evidence, and editing manuscripts.
 
 Read a paper in the literature workspace, organize its evidence in study notes

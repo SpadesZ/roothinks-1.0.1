@@ -1,5 +1,12 @@
 # Roothinks agent instructions
 
+## Onboarding order (start here)
+
+1. Read `docs/SAI.md` (active spec v1.1.0 + v1.1.1 + v1.1.2; §8 lists proposals, including the commercial-grade v1.2.0 candidate, which is PROPOSED and not active).
+2. Read `PROJECT_STATE.md` (the single dynamic status entry point: branch, SHA, CI, reviews, pending Owner decisions, write ownership, handoff).
+3. Verify the branch and SHA against `PROJECT_STATE.md`; report and reconcile any difference with evidence.
+4. Do only the next authorized task. Never merge, push to `main`, activate a proposed spec, or lower acceptance criteria.
+
 ## CodeGraph-first code exploration
 
 - Before non-trivial code analysis, debugging, refactoring, or editing, check the CodeGraph index and use `codegraph_context` for the first structural lookup.

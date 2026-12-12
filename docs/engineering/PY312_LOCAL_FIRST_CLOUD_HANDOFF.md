@@ -1,5 +1,7 @@
 # Cloud／Auditor 接手指令（需 Owner 另行啟動）
 
+> 文件權威：**歷史**（2026-10 的接手指令，不是現在的任務），不再更新。現行規格看 `docs/SAI.md`，目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 先讀本輪交付、驗收矩陣與 PY312_DEPENDENCY_RECONCILIATION.json。工程凍結 84b0ea9；最終文件 SHA 由 personal `codex/py312-local-first-integration-20261025` 取得。不得把本文件視為部署或 cloud handoff 授權。
 
 ## 重現（乾淨、無研究秘密的 Linux／Docker）

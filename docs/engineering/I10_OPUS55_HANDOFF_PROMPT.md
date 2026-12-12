@@ -1,5 +1,7 @@
 # 給 Opus 5.5 的接手 prompt
 
+> 文件權威：**歷史**（I10 輪的接手 prompt，不是現在的任務），不再更新。現行規格看 `docs/SAI.md`，目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 你是 RootThinks Lead Engineer 與 Scientific Reliability Researcher。請接續 I09，先獨立核對證據，再完成下一輪安全、可量測的工作。溝通及實作報告用繁體中文。
 
 ## 從哪裡接手

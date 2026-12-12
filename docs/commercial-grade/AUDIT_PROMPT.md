@@ -1,5 +1,7 @@
 # 獨立 Audit Prompt（可直接貼給 GPT 或其他審核者）
 
+> 文件權威：**輔助**（給外部審核者的提示）。與規格衝突時以 `docs/SAI.md` 為準；目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 > 使用方式：把下面整段貼給審核者。四個 repo 裡有三個是私人的（Roothinks 是公開的），審核者需要能讀 GitHub（例如開啟 ChatGPT 的 GitHub 連線），或由你上傳各 repo 分支的 zip 和 diff。
 
 ---

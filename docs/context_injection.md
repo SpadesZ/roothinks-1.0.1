@@ -1,5 +1,7 @@
 # Context Injection
 
+> 文件權威：**輔助**（2026-07-04 產生的模組說明，可能過時）。與規格衝突時以 `docs/SAI.md` 為準；目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 產生時間: 2026-07-04 19:24 +08:00
 
 Paragraph-level context injection lives in `app/core_pro/manuscript/context_inject.py`.

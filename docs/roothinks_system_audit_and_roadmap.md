@@ -1,5 +1,7 @@
 # Roothinks System Audit And Roadmap
 
+> 文件權威：**歷史**（2026-07-04 的路線圖，已被 docs/SAI.md 取代），不再更新。現行規格看 `docs/SAI.md`，目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 產生時間: 2026-07-04 19:24 +08:00
 
 ## System Position

@@ -1,5 +1,7 @@
 # Migration Notes
 
+> 文件權威：**輔助**（2026-07-04 產生的說明；遷移步驟以 docs/engineering/MIGRATION_REHEARSAL_R7_2026-11-02.md 為準）。與規格衝突時以 `docs/SAI.md` 為準；目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 產生時間: 2026-07-04 19:24 +08:00
 
 ## Alembic

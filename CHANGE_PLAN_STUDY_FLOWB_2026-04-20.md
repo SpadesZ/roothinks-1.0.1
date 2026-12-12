@@ -1,5 +1,7 @@
 # Roothinks-R Study/FlowB 變更可行性計畫（分析版）
 
+> 文件權威：**歷史**（2026-04 的變更分析），不再更新。現行規格看 `docs/SAI.md`，目前狀態看 `PROJECT_STATE.md`。（2026-12-12 標註）
+
 - Date: 2026-04-20
 - Scope: `roothinks-R/roothinks`
 - Status: Analysis only（本文件僅規劃，不含程式實作）
