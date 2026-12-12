@@ -588,7 +588,7 @@ async function sendChat() {
                 chatSessionHistory = chatSessionHistory.slice(-20);
             }
         } else {
-            appendChatBubble('ai', 'Sorry, I encountered an error: ' + (result.message || 'Unknown'));
+            appendChatBubble('ai', 'AI 這次沒有回覆：' + (result.message || '請稍後再試。'));
         }
 
     } catch (e) {

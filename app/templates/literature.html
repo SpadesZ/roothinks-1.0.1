@@ -283,7 +283,7 @@
                         <i class="bi bi-list-ul me-1" aria-hidden="true"></i>我的研究列表
                     </button>
                     <ul id="formalProjectList" class="dropdown-menu shadow-sm" style="max-height: 360px; overflow-y: auto; overflow-x: hidden; min-width: 360px; width: clamp(360px, 68vw, 760px); max-width: calc(100vw - 24px);">
-                        <li><span class="dropdown-item-text text-muted small">Loading formal projects...</span></li>
+                        <li><span class="dropdown-item-text text-muted small">載入研究列表中…</span></li>
                     </ul>
                 </div>
                 <a class="btn btn-outline-secondary btn-sm px-3" href="/?status=formal"><i class="bi bi-grid-3x3-gap me-1" aria-hidden="true"></i>回到我的研究</a>
@@ -310,17 +310,17 @@
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-12">
-                            <label class="form-label fw-bold small text-secondary">請輸入研究主題與研究策略 (Manual Context):</label>
+                            <label class="form-label fw-bold small text-secondary">請輸入研究主題與研究策略：</label>
                             <div class="input-group mb-3">
                                 <textarea id="manualTopic" class="form-control bg-light shadow-inner" rows="2" placeholder="例如: 使用雙軌 CV 架構進行學術文檔解析..."></textarea>
                                 <button class="btn btn-warning text-dark fw-bold px-4" type="button" id="btnConfirmContext">
-                                    <i class="bi bi-check-circle-fill me-1"></i>確認<br>(Save)
+                                    <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>確認並儲存
                                 </button>
                             </div>
                             <div class="mt-2">
-                                <div class="small text-muted fw-bold mb-1"><i class="bi bi-clock-history me-1"></i>History (Click to load):</div>
+                                <div class="small text-muted fw-bold mb-1"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>之前寫過的主題（點一下載入）：</div>
                                 <div id="contextHistoryList" class="bg-white border rounded p-0">
-                                    <div class="text-center text-muted small py-3">Loading history...</div>
+                                    <div class="text-center text-muted small py-3">載入中…</div>
                                 </div>
                             </div>
                         </div>
@@ -429,7 +429,7 @@
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-white border-bottom fw-bold py-3 d-flex justify-content-between">
                     <h2 class="h6 fw-bold m-0"><i class="bi bi-cloud-upload-fill text-success me-2" aria-hidden="true"></i>步驟 3：上傳全文 PDF</h2>
-                    <span class="badge bg-success-subtle text-success border border-success">Local</span>
+                    <span class="badge bg-success-subtle text-success border border-success">本機</span>
                 </div>
                 <div class="card-body d-flex flex-column align-items-center">
                     <label class="w-75 mb-3">本次上傳對應文獻（請先核對是否同篇）
@@ -448,9 +448,9 @@
 
                     <div class="w-100 mt-2">
                         <div class="d-flex justify-content-between align-items-end border-bottom pb-1 mb-2">
-                            <div class="small text-muted fw-bold"><i class="bi bi-files me-1"></i>Upload History (Server Files):</div>
+                            <div class="small text-muted fw-bold"><i class="bi bi-files me-1"></i>已上傳的檔案：</div>
                             <button class="btn btn-xs btn-link text-decoration-none p-0" onclick="window.literatureOrigins?.loadFileList()">
-                                <i class="bi bi-arrow-clockwise"></i> Refresh
+                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> 重新整理
                             </button>
                         </div>
                         <div id="fileListContainer" class="bg-white border rounded p-0" style="max-height: 250px; overflow-y: auto;">
@@ -544,12 +544,12 @@
                                     <th style="width: 3%;"></th>
                                     <th style="width: 25%;">文件</th>
                                     <th style="width: 40%;">處理進度</th>
-                                    <th style="width: 17%;">Table 3: 流程狀態</th>
-                                    <th style="width: 15%;">操作 (Correction)</th>
+                                    <th style="width: 17%;">目前狀態</th>
+                                    <th style="width: 15%;">操作</th>
                                 </tr>
                             </thead>
                             <tbody id="pipelineTableBody">
-                                <tr><td colspan="5" class="text-center py-4 text-muted">Loading papers...</td></tr>
+                                <tr><td colspan="5" class="text-center py-4 text-muted">載入文獻中…</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -564,9 +564,9 @@
         <div class="modal-content">
             <div class="modal-header bg-light">
                 <h5 class="modal-title fw-bold text-primary">
-                    <i class="bi bi-file-earmark-medical-fill me-2"></i>認知層數據檢視: <span id="previewTitle"></span>
+                    <i class="bi bi-file-earmark-medical-fill me-2"></i>論文解析結果：<span id="previewTitle"></span>
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
             </div>
             
             <div class="px-3 pt-3 bg-white border-bottom">
@@ -592,15 +592,15 @@
             <div class="modal-body bg-light p-0">
                 <div class="tab-content" id="previewTabContent">
                     <div class="tab-pane fade show active preview-content-area" id="pane-summary">
-                        <div id="content-summary" class="container py-3">Loading...</div>
+                        <div id="content-summary" class="container py-3">載入中…</div>
                     </div>
                     
                     <div class="tab-pane fade preview-content-area" id="pane-fulltext">
-                        <div id="content-fulltext" class="container py-3">Loading...</div>
+                        <div id="content-fulltext" class="container py-3">載入中…</div>
                     </div>
                     
                     <div class="tab-pane fade preview-content-area" id="pane-json">
-                        <pre id="content-json" class="json-view m-3">Loading...</pre>
+                        <pre id="content-json" class="json-view m-3">載入中…</pre>
                     </div>
                 </div>
             </div>
@@ -702,10 +702,10 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
-<script src="{{ url_for('static', filename='js/literature_app.js') }}?v=5.8"></script>
+<script src="{{ url_for('static', filename='js/literature_app.js') }}?v=5.9"></script>
 <script src="{{ url_for('static', filename='js/literature_library.js') }}?v=1.0"></script>
 <script src="{{ url_for('static', filename='js/literature_scholar.js') }}?v=1.5"></script>
-<script src="{{ url_for('static', filename='js/literature_origins.js') }}?v=1.4"></script>
+<script src="{{ url_for('static', filename='js/literature_origins.js') }}?v=1.5"></script>
 <script src="{{ url_for('static', filename='js/literature_chat.js') }}?v=0.2"></script>
 </body>
 </html>

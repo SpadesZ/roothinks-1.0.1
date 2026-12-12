@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/lava_setup.js
-/* 路徑(./app/static/js/lava_setup.js) #版本 v0.10 #更版時間 20261211 */
+/* 路徑(./app/static/js/lava_setup.js) #版本 v0.11（r3a M3：功能名稱對上伺服器 task id） #更版時間 20261212 */
 /* [v0.9] 配對下拉選單把非生成模型（is_non_generative）關成 disabled，
  *   並讓 updateBinding 真的去看 /binding/update 的回應。
  *   原本這兩件都沒做：guardrail 模型照樣出現在選單，選下去後端就算擋了，
@@ -58,14 +58,18 @@ const TASK_LABELS = {
     task_2a_chat: 'PAQ AI 討論',
     task_3search: '文獻搜尋',
     task_3a_litchat: '文獻 AI 討論',
-    task_3bc_scout: '文獻探勘（引用追蹤）',
+    // Round 3 review a M3：key 要跟伺服器的 task id 一致（原本 task_3b_scout／task_6_comparison 等對不上，畫面顯示原始代碼）。
+    task_3b_scout: '文獻探勘 B（引用追蹤，角度一）',
+    task_3c_scout: '文獻探勘 C（引用追蹤，角度二）',
     task_4cv: '論文版面解析（讀圖）',
     task_5interpret: '論文內容解讀',
     task_5b_reflow: '論文翻譯與重排',
-    task_6comp: '研讀比較矩陣',
-    task_7qachat: '研讀 AI 問答',
-    task_8drafter: '手稿 AI 起草',
-    task_9visioner: '手稿圖表建議',
+    task_6_comparison: '讀文獻比較表',
+    task_7_qachat: '讀文獻 AI 問答',
+    task_8drafter: '寫論文 AI 起草',
+    task_9visioner: '寫論文圖表建議',
+    task_xtabulator: '寫論文表格整理',
+    ptsc_t1: '實驗功能（研究團隊測試用）',
 };
 function taskLabel(taskId) {
     const key = String(taskId || '');
@@ -394,7 +398,7 @@ function loadRuntimeCpuSettings() {
     ])
         .then(([cpuRes, workerRes]) => {
             if (!cpuRes.ok) throw new Error(cpuRes.msg || '讀取 CPU 設定失敗');
-            if (!workerRes.ok) throw new Error(workerRes.msg || '讀取 Flow A workers 設定失敗');
+            if (!workerRes.ok) throw new Error(workerRes.msg || '讀取論文解析同時處理篇數設定失敗');
 
             cpuSel.innerHTML = '';
             const cpuChoices = Array.isArray(cpuRes.choices) ? cpuRes.choices : [];
@@ -418,11 +422,11 @@ function loadRuntimeCpuSettings() {
 
             const cpu = cpuRes.cpu_limit || {};
             info.innerHTML = `
-                <span class="badge text-bg-light me-2">CPU Requested: ${cpu.requested ?? '-'}</span>
-                <span class="badge text-bg-light me-2">Logical: ${cpu.logical ?? '-'}</span>
-                <span class="badge text-bg-light me-2">Physical: ${cpu.physical ?? '-'}</span>
-                <span class="badge text-bg-success me-2">CPU Effective: ${cpu.effective ?? '-'}</span>
-                <span class="badge text-bg-info">Workers Effective: ${workerRes.effective_workers ?? '-'}</span>
+                <span class="badge text-bg-light me-2">設定的 CPU 上限：${cpu.requested ?? '-'}</span>
+                <span class="badge text-bg-light me-2">邏輯核心：${cpu.logical ?? '-'}</span>
+                <span class="badge text-bg-light me-2">實體核心：${cpu.physical ?? '-'}</span>
+                <span class="badge text-bg-success me-2">實際使用 CPU：${cpu.effective ?? '-'}</span>
+                <span class="badge text-bg-info">實際同時解析篇數：${workerRes.effective_workers ?? '-'}</span>
             `;
         })
         .catch(err => {
@@ -454,7 +458,7 @@ function saveRuntimeCpuSettings() {
                 return;
             }
             loadRuntimeCpuSettings();
-            RtUI.notify(`CPU 核數已套用（Effective: ${res.cpu_limit?.effective ?? '-'}）`);
+            RtUI.notify(`CPU 核數已套用（實際使用：${res.cpu_limit?.effective ?? '-'}）`);
         })
         .catch(err => {
             btn.disabled = false;
@@ -486,7 +490,7 @@ function saveFlowaWorkersSettings() {
                 return;
             }
             loadRuntimeCpuSettings();
-            RtUI.notify(`Flow A workers 已套用（Effective: ${res.effective_workers ?? '-'}）`);
+            RtUI.notify(`論文解析同時處理篇數已套用（實際：${res.effective_workers ?? '-'}）`);
         })
         .catch(err => {
             btn.disabled = false;
@@ -671,7 +675,7 @@ function renderBindingRow(tbody, task) {
     });
 
     tr.innerHTML = `
-        <td><i class="bi bi-cpu-fill text-primary" aria-hidden="true"></i> ${escapeHtml(taskLabel(task.task_id))}<div class="small text-muted">${safeTaskId}</div></td>
+        <td><i class="bi bi-cpu-fill text-primary" aria-hidden="true"></i> ${escapeHtml(taskLabel(task.task_id))}<div class="small text-muted">內部代碼 ${safeTaskId}</div></td>
         <td>
             <select class="form-select form-select-sm binding-select" aria-label="${escapeHtml(taskLabel(task.task_id))} 使用的模型連線" onchange="updateBinding('${safeTaskIdJs}', this.value)" ${isLocked ? 'disabled' : ''}>
                 ${optionsHtml}

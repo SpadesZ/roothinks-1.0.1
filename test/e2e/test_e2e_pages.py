@@ -4,6 +4,7 @@
 #   v1.2 手機寬度的主要控制項檢查（不只看 scrollWidth）、更廣的內部用語清單）
 # 目的: 每個主要頁面在 1280×800 與 390×844 兩種寬度下：沒有左右捲動、沒有 JS 錯誤、axe-core 沒有 critical/serious；
 #   導覽列在兩種寬度都看得到文字標籤與研究進度；空狀態有下一步按鈕；非管理者開 /setup 看到的是說明頁不是 JSON。
+import re
 import time
 
 import pytest
@@ -21,6 +22,14 @@ PAGES = [
     ("setup", "/setup"),
 ]
 WIDTHS = [(1280, 800), (390, 844)]
+# 主要畫面上不該出現的字（審查 r3a M3：原本只檢查 5 個字，UX_TASKS 卻說「沒有內部用語」）。
+LEAKED_TERMS = (
+    "Traceback", "Exporter 待接線", "Flow A", "Flow B", "F12",
+    "Table 3", "(Correction)", "No papers found", "(Save)", "History (Click", "Manual Context",
+    "Server Files", "Waiting for Taxonomy", "Generate Cube", "System Error", "AI Error", "HTTP 500",
+    "Loading", "Unknown", "Formal (Locked)", "Read-Only Mode", "Runtime CPU", "Effective",
+    "S.Ver", "G.Ver", "Current Draft Words", "AI Drafter", "Tags (", "Axis X",
+)
 # 每頁在手機寬度一定要點得到的控制項（審查 r3a：只看 scrollWidth 抓不到被裁掉的區塊）。
 KEY_CONTROLS = {
     "dashboard": ["#btn-create-project", ".navbar-toggler"],
@@ -55,8 +64,12 @@ def test_page_is_usable_at_both_widths(wide_driver, site, name, path):
     _open(drv, site, path)
     assert "/auth/login" not in drv.current_url, f"{name} 被導回登入頁"
     body = drv.execute_script("return document.body.innerText")
-    for leaked in ("Traceback", "Exporter 待接線", "Flow A", "Flow B", "F12"):
-        assert leaked not in body, f"{name} 畫面上出現內部用語／錯誤堆疊「{leaked}」"
+    for leaked in LEAKED_TERMS:
+        assert leaked not in body, f"{name} 畫面上出現內部用語／英文介面字／錯誤堆疊「{leaked}」"
+    # 設定頁可以把內部代碼當成小字附註（給管理者對照紀錄），但不能拿來當功能名稱。
+    named = re.sub(r"內部代碼 \S+", "", body)
+    for code in ("task_", "ptsc_t1"):
+        assert code not in named, f"{name} 用內部代碼當功能名稱：「{code}…」"
     gap = B.local_cdn_gap(drv)
     if gap:  # 只有非必跑模式會走到這裡；CI 不會
         pytest.skip(f"{name}：{gap}")

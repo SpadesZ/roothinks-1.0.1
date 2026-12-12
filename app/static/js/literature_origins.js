@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_origins.js
-//路徑(./app/static/js/literature_origins.js) #版本 v0.11 #更版時間 20261212（上傳清單 escape 檔名、刪除鈕有名稱）
+//路徑(./app/static/js/literature_origins.js) #版本 v0.12 #更版時間 20261212（r3a M3：中文載入訊息；v0.11 上傳清單 escape 檔名、刪除鈕有名稱）
 class LiteratureOriginsHandler {
     constructor(app) {
         this.app = app;
@@ -159,7 +159,7 @@ class LiteratureOriginsHandler {
         if (!container) return;
 
         if (!historyData || historyData.length === 0) {
-            container.innerHTML = '<div class="text-muted small p-2 fst-italic">No history yet. Define your topic above.</div>';
+            container.innerHTML = '<div class="text-muted small p-2 fst-italic">還沒有紀錄。先在上面寫下研究主題。</div>';
             return;
         }
 
@@ -296,7 +296,7 @@ class LiteratureOriginsHandler {
         // v3.3 中有一個 get_status 是回傳詳細列表。
         // 但為了輕量化，這裡我們可以使用 status API 來渲染簡易列表
         
-        container.innerHTML = '<div class="text-center text-muted small py-3"><span class="spinner-border spinner-border-sm me-2"></span>Loading files...</div>';
+        container.innerHTML = '<div class="text-center text-muted small py-3"><span class="spinner-border spinner-border-sm me-2"></span>載入檔案中…</div>';
 
         fetch(`/api/literature/status/${this.pid}`)
             .then(r => r.json())

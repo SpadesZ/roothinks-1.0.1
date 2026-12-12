@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_app.js
-//路徑(app/static/js/literature_app.js) #版本 v4.3-StopHidden #更版時間 20261212
+//路徑(app/static/js/literature_app.js) #版本 v4.4-PlainWords（r3a M3：空清單中文說明） #更版時間 20261212
 
 /**
  * Roothinks Literature Application Logic (Merged v3.8)
@@ -933,7 +933,7 @@ window.literatureApp = {
 
         const total = (papers || []).length;
         if (total === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">No papers found. Upload specific PDF to start.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">這個研究還沒有文獻。先在上面搜尋並納入文獻，或上傳 PDF。</td></tr>';
             this.updatePipelineFilterCount(0, 0);
             this.updateFlowBButtonState();
             return;
