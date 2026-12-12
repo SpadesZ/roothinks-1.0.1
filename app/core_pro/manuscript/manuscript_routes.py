@@ -1,6 +1,6 @@
 # 檔案路徑: app/core_pro/manuscript/manuscript_routes.py
 # 產生時間: 2026-07-19 09:00 +08:00
-# 版本: v1.9（provider-aware chat cancellation）
+# 版本: v2.0（r3a M2：沒帶 pid 只落在自己的專案、沒有就給說明頁；中文系統訊息；v1.9 provider-aware chat cancellation）
 # 更新時間: 2026-08-10 +08:00
 # 模組定位:
 #   Manuscript 模組 Flask Blueprint + Socket.IO namespace /manu_ws 控制層。
@@ -83,6 +83,7 @@ from app.core_pro.manuscript.manuscript_docx import (
 from app.models import Project
 from app.security import (
     auth_session_ref,
+    latest_accessible_formal_pid,
     IMAGE_TICKET_TTL,
     _extract_bearer_from_header,
     check_ownership,
@@ -674,13 +675,11 @@ def _formal_pid(pid):
 
 
 def _get_latest_formal_pid():
+    # Round 3 review a M2：只落在使用者自己的正式專案，不再拿全站最新的（會落在別人的專案）。
     try:
-        proj = Project.query.filter_by(status='formal').order_by(Project.created_at.desc()).first()
-        if proj and proj.project_id:
-            return proj.project_id
+        return latest_accessible_formal_pid(module='manuscript')
     except Exception:
-        pass
-    return ''
+        return ''
 
 
 def _resolve_pid(candidate=None):
@@ -822,6 +821,9 @@ def save_chat_history(pid, section, role, content, msg_type='text'):
 def manuscript_page():
     pid = _resolve_pid(request.args.get('pid'))
     if not pid:
+        if current_app.config.get('AUTH_MODE') == 'session':
+            # Round 3 review a M2：沒有自己的正式研究時給說明頁，不開一個沒有專案的空殼工作區。
+            return current_app.render_no_project_page()
         return render_template('manuscript_workspace.html', pid='', initial_title='')
     initial_title = pid
     try:

@@ -5,7 +5,7 @@
 # 上下游: Study routes/static JS 呼叫本層，讀取 Literature 素材並把筆記、對話或矩陣保存到 data/<pid>/study。
 # 維護邊界: 所有讀寫保留 PID、user 與 section scope；草稿/版本/快取不得跨使用者、跨章或以舊非同步回應覆蓋新狀態。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(app/core_pro/study/study_routes.py) #版本 v2.8-StudyCancel #更版時間 20261211
+#路徑(app/core_pro/study/study_routes.py) #版本 v2.9-OwnProjectFallback（r3a M2：沒帶 pid 只落在自己的專案）#更版時間 20261212
 # v2.8（R2-5，審查 F5）：tutor 對話、選段解釋／批判、多篇比較都把 study_cancel 的 cancel_event 傳到 provider；
 #   POST /api/study/cancel 停止同一登入者、同一專案的進行中請求；被取消的請求回 409 cancelled、不寫對話或比較紀錄。
 # [MVP+Prototype Handoff Header]
@@ -26,6 +26,7 @@ from app.services.context_chain_service import ContextChainService
 from app.services.formal_project_sync import resolve_data_root
 from app.security import (
     enforce_project_ownership,
+    latest_accessible_formal_pid,
     is_review_scoped,
     check_and_save_json,
     mutate_versioned_json,
@@ -622,14 +623,11 @@ def _resolve_active_pid(preferred_pid=None):
     if pid:
         return pid
 
+    # Round 3 review a M2：只落在使用者自己的正式專案，不再拿全站最新的（會落在別人的專案）。
     try:
-        proj = Project.query.filter_by(status='formal').order_by(Project.created_at.desc()).first()
-        if proj and proj.project_id:
-            return proj.project_id
+        return latest_accessible_formal_pid(module='study')
     except Exception:
-        pass
-
-    return ''
+        return ''
 
 
 def _safe_seq_id(seq_id: str) -> str:

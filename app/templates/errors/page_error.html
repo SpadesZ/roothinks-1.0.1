@@ -1,6 +1,6 @@
 <!-- Roothinks source maintenance contract
   檔案路徑: app/templates/errors/page_error.html
-  建立時間: 2026-12-11 +08:00；版本: v1.0（Round 3 U4）
+  建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 review a M2：code 可為空，給「還沒有可以開啟的研究」說明頁用；v1.0 Round 3 U4）
   模組定位: 非 API 頁面的錯誤頁（403／404／405／500…）。取代 Werkzeug 預設英文頁、純文字與原始 JSON。
   主要責任: 用白話說明發生什麼事、使用者能做什麼，並給回到首頁／上一頁的按鈕；不顯示堆疊或內部代碼。
   上下游: app/__init__.py 的 _handle_http_error／_handle_unexpected_error 與 app/routes.py setup_page 傳入
@@ -27,7 +27,7 @@
             <p class="text-muted mb-4">{{ message }}</p>
             <a href="/" class="btn btn-primary"><i class="bi bi-house me-1" aria-hidden="true"></i>回到我的研究</a>
             <a href="javascript:history.back()" class="btn btn-outline-secondary ms-2">回上一頁</a>
-            <p class="text-muted small mt-4 mb-0">錯誤代碼 {{ code }}</p>
+            {% if code %}<p class="text-muted small mt-4 mb-0">錯誤代碼 {{ code }}</p>{% endif %}
         </div>
     </div>
 </main>

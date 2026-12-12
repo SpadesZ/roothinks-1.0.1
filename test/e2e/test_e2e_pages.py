@@ -171,3 +171,21 @@ def test_non_admin_setup_is_a_readable_page(site, driver):
     assert "{" not in body[:40] and "error" not in body[:60].lower(), f"/setup 顯示原始 JSON：{body[:120]!r}"
     assert "管理者" in body, f"沒有說明這頁只有管理者能用：{body[:200]!r}"
     assert driver.execute_script("return !!document.querySelector('a[href=\"/\"]')"), "沒有回到首頁的連結"
+
+
+def test_member_without_project_never_lands_on_someone_elses_project(site, driver):
+    """Round 3 review a M2：沒有任何研究的新帳號點「讀文獻」「寫論文」，不可以落在別人的研究，
+    也不可以被說成「限定編輯」；不存在的研究要說找不到。"""
+    B.login(driver, site, email=site["member_email"])
+    for path in ("/study", "/manuscript/", "/study/project/DOESNOTEXIST", "/literature?pid=DOESNOTEXIST"):
+        driver.get(site["url"] + path)
+        B.wait_for(driver, lambda d: d.execute_script("return document.readyState") == "complete", 20)
+        time.sleep(0.5)
+        body = driver.execute_script("return document.body.innerText")
+        url = driver.current_url
+        assert site["pid"] not in url and site["pid"] not in body, f"{path}：新帳號看到了別人的研究 {site['pid']}（{url}）"
+        assert "限定編輯" not in body, f"{path}：新帳號被說成是限定編輯：{body[:160]!r}"
+        assert driver.execute_script("return !!document.querySelector('a[href=\"/\"]')"), f"{path}：沒有回到我的研究的連結"
+        if "DOESNOTEXIST" in path:
+            assert "找不到" in body, f"{path}：不存在的研究沒有說找不到：{body[:160]!r}"
+    B.assert_no_js_errors(driver)

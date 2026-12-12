@@ -2,7 +2,7 @@
 # 上下游: main/create_app 啟動本層，再註冊 Blueprint、DB、Socket、runtime service 供 HTTP/worker 使用。
 # 檔案路徑: app/__init__.py
 # 產生時間: 2026-07-04 18:55 +08:00
-# 版本: v1.7（Round 3 U4：非 API 頁面錯誤改用白話錯誤頁；v1.6 第二輪審查 L5：正式環境拒絕太弱的 SECRET_KEY）
+# 版本: v1.8（Round 3 review a M2：模組權限頁依原因說明、不存在的專案回 404、沒有專案的說明頁；v1.7 Round 3 U4：非 API 頁面錯誤改用白話錯誤頁；v1.6 第二輪審查 L5：正式環境拒絕太弱的 SECRET_KEY）
 # 模組定位:
 #   Roothinks Flask app factory 與啟動期 DB/runtime 初始化。
 # 主要責任: 建立 Flask app、DB、Login、Socket.IO 與各 Blueprint 的唯一組裝入口，按設定初始化 schema/runtime。
@@ -620,8 +620,13 @@ def create_app(test_config=None):
                                 "success": False, "error": "forbidden",
                                 "message": "你的角色沒有此模組的存取權",
                             }), 403
+                        # Round 3 review a M2：依原因說明，不替使用者編造角色；不存在的專案給 404。
+                        from app.security import module_denial_reason
+                        _reason = module_denial_reason(current_user.id, request_pid())
+                        if _reason == "not_found":
+                            return app.render_page_error(404)
                         return render_template("errors/403_module.html",
-                                               module=_module), 403
+                                               module=_module, reason=_reason), 403
                 except Exception:
                     # 守衛本身壞掉不可以變成「全部放行」——那會把洞開得更大。
                     app.logger.exception("[perm] 模組守衛失敗，保守擋下 path=%s", _path)
@@ -677,6 +682,16 @@ def create_app(test_config=None):
             return f"{title}（錯誤代碼 {code}）", code
 
     app.render_page_error = render_page_error
+
+    def render_no_project_page():
+        """Round 3 review a M2：沒帶 pid、自己也沒有可進的正式研究時的說明頁（不是錯誤，回 200）。"""
+        return render_template(
+            "errors/page_error.html", code=None, icon="bi-folder2-open",
+            title="還沒有可以開啟的研究",
+            message="你還沒有加入任何已定案的研究。請回「我的研究」建立或選擇一個研究，或請專案負責人把你加入。",
+        )
+
+    app.render_no_project_page = render_no_project_page
 
     @app.errorhandler(HTTPException)
     def _handle_http_error(err: HTTPException):
