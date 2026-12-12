@@ -1136,9 +1136,12 @@ def get_progress_summary():
             pids = [m.pid for m in
                     WorkspaceMember.query.filter_by(user_id=current_user.id).all()]
         except ImportError:
+            # session 模式拿不到成員關係時寧可回空，不得改讀全站（R3b M4：fail-closed）。
             pids = []
-    if not pids:
-        # AUTH_MODE=none（dev/TESTING）：沒有成員概念，就以有章節設定的專案為準。
+    elif not pids:
+        # 只有 AUTH_MODE=none（dev/TESTING）：沒有成員概念，就以有章節設定的專案為準。
+        # session 模式下沒有任何成員關係的帳號一律回空清單，不得掉進這裡
+        # （舊寫法讓剛註冊的帳號列出全站正式研究代碼，R3b M4）。
         pids = [row[0] for row in
                 db.session.query(ManuSectionConfig.pid).distinct().all()]
 

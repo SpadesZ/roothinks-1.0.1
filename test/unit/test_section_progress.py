@@ -305,6 +305,21 @@ class TestSummary:
         body = client.get(SUMMARY).get_json()
         assert PID not in (body.get("projects") or {}), "非成員拿到了別人的進度"
 
+    def test_account_with_no_projects_gets_an_empty_summary_not_every_project(self, app):
+        """R3b M4：沒有任何成員關係的帳號不得掉進 AUTH_MODE=none 的全站分支。
+
+        先讓 owner 寫一筆進度（章節設定因此存在於表裡），再用一個什麼專案都沒有的帳號讀。
+        舊程式在 session 模式下 pids 為空時改讀全站 ManuSectionConfig.pid，
+        把別人的正式研究代碼列出來（註冊是開放的，任何人都能列舉）。
+        """
+        _mk_user(app, "prgowner15", "owner")
+        owner = _login(app, "prgowner15")
+        assert owner.post(POST, json={"section": "introduction", "progress": 10}).status_code == 200
+        _mk_user(app, "prgnobody", None)
+        body = _login(app, "prgnobody").get(SUMMARY).get_json()
+        assert body["ok"] is True
+        assert body["projects"] == {}, f"沒有專案的帳號看到了：{sorted(body['projects'])}"
+
     def test_anonymous_summary_is_rejected(self, app):
         _mk_user(app, "prgowner14", "owner")
         assert app.test_client().get(SUMMARY).status_code in (401, 403)
