@@ -84,7 +84,7 @@ async function main(){
     await author.getByRole('tab',{name:/正式研究/}).click();
     await author.getByRole('button',{name:/新增正式研究/}).click();
     await author.getByRole('textbox',{name:'專案名稱 *',exact:true}).fill('獨立研究 '+run);
-    await author.getByRole('textbox',{name:'研究背景與動機 (Context & Background)',exact:true}).fill('樣本 A；300 K；量測，不延伸到其他樣本。');
+    await author.getByRole('textbox',{name:'研究背景與動機',exact:true}).fill('樣本 A；300 K；量測，不延伸到其他樣本。');
     const response=author.waitForResponse(r=>r.url().includes('/api/project/create') && r.request().method()==='POST');
     await author.getByRole('button',{name:'建立正式專案 (Create Formal)'}).click();
     const result=await response,created=await result.json();

@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_scholar.js
-//路徑(./app/static/js/literature_scholar.js) #版本 v1.4 #更版時間 20261211
+//路徑(./app/static/js/literature_scholar.js) #版本 v1.5 #更版時間 20261212（r3a M3：篇數與提示用中文）
 class LiteratureScholarHandler {
     constructor(app) {
         this.app = app; 
@@ -72,7 +72,7 @@ class LiteratureScholarHandler {
         const topic = topicInput ? topicInput.value : "";
         
         if (!topic.trim()) { 
-            RtUI.notify("請先輸入或選擇研究主題 (Context)！"); 
+            RtUI.notify("請先輸入或選擇研究主題。"); 
             if(topicInput) topicInput.focus();
             return; 
         }
@@ -218,7 +218,7 @@ class LiteratureScholarHandler {
         // 3. [Enhanced] 渲染 Citations (APA)
         const citations = data.apa_citations || [];
         const paperList = Array.isArray(data.papers) ? data.papers : [];
-        if(countBadge) countBadge.innerText = `${citations.length} papers`;
+        if(countBadge) countBadge.innerText = `${citations.length} 篇`;
 
         if (citations.length > 0) {
             html += `<div class="list-group list-group-flush border rounded">`;

@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_app.js
-//路徑(app/static/js/literature_app.js) #版本 v4.4-PlainWords（r3a M3：空清單中文說明） #更版時間 20261212
+//路徑(app/static/js/literature_app.js) #版本 v4.5-PlainWords（r3a M3：空清單中文說明、篇數用中文） #更版時間 20261212
 
 /**
  * Roothinks Literature Application Logic (Merged v3.8)
@@ -588,7 +588,7 @@ window.literatureApp = {
         console.log("[literatureApp._displaySearchResults] Citations count:", citations.length);
         console.log("[literatureApp._displaySearchResults] Reasoning:", reasoning.substring(0, 100));
 
-        document.getElementById('resultCount').innerText = `${citations.length} papers`;
+        document.getElementById('resultCount').innerText = `${citations.length} 篇`;
         
         let html = '';
         // 顯示推薦理由
