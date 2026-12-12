@@ -297,6 +297,7 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
 - （更正）Round 3 的 commit（第二輪審查 L1–L5、前端與 UX）已推送：`f55fc73` 的 CI run 48957805340 成功。
   這份報告沒有另外的「Roothinks Round 3」一節；Round 3 之後的狀態、Round 3 審查 a 的修正（Fix 4）、測試數字與 CI 紀錄，一律以 `PROJECT_STATE.md` 為準。
 - （2026-12-12，Fix 5）Round 3 審查 b（79 分）與 SAI 審查 r2（83 分）[reported：專案外報告第 1 行] 之後，Fix 5 修了審查 b 的六個 Medium（轉正後沒有立方體是死路、解析卡住與上傳不查內容、匯入引用的原始錯誤、`progress_summary` 對沒有專案的帳號列出全站研究代碼、載入後畫面的無障礙問題、手機寬度文獻庫）與大部分 Low，CI 的 axe 改成也掃載入後的畫面並含 WCAG 2.2 AA；SAI 文件把「啟用後對齊有效 SAI」登錄為提議 PA-06、記入 Owner 決策 OD-15、寫明 v1.1.1／v1.1.2 核准的實際依據。最後 HEAD 與 CI：最後一個改程式或 SAI 的 commit `388badf`，CI run 48984877688 五個 job 都是 success。逐項對照、沒做的項目與理由在 `PROJECT_STATE.md` §7、§10。
+- （2026-12-12，Fix 6）Round 3 審查 c（86 分）與 SAI 審查 r3（90 分）[reported：專案外報告第 1 行] 之後，Fix 6 修了審查 c 的兩個 Medium（Study「文獻選取」側欄的無障礙問題、剛上傳未解析的 PDF 被說成「全文／處理中」）與 L2～L8（L1「PAQ 生成不能取消」留在待辦），SAI 審查 r3 的 M1（規格 §16 不再抄動態狀態）與 L1～L5；依 Owner 決策 OD-16（「改成95分」）把通過門檻提高到 >95，寫成提議 PA-07（只加嚴）。最後 HEAD 與 CI：最後一個改程式或 SAI 的 commit `2b9832a`，CI run 48995337119 五個 job 都是 success。逐項對照與沒做的項目在 `PROJECT_STATE.md` §7、§10。
 ## 7. 沒做到或沒驗證的
 
 - **Roothinks**：

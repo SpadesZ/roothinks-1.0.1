@@ -21,9 +21,9 @@
   `git log -1 --format=%h -- docs/spec/roothinks_SAI_v1.1.0_2026-10-23.md docs/spec/roothinks_SAI_v1.1.0_2026-10-23.pdf docs/spec/roothinks_SAI_v1.1.1_2026-10-24.md docs/spec/roothinks_SAI_v1.1.2_2026-10-24.md` → `900394e`。
 - **條款檔 blob**（`git rev-parse 900394e:<路徑>`，與 HEAD 相同）[verified]：v1.1.0 md `0650fc3307133df081184b9f73cc1e7aee598026`、v1.1.0 pdf `f7caf683fda3c890557d7539fb96788b31ecebee`、
   v1.1.1 `46c4b75d98bc4c0203cecc49f8eb81f9c228f7bc`、v1.1.2 `75b9e319508062b97e69101410890bfba9d69a85`。
-- **入口與登錄表 `docs/SAI.md`**：最後改動是 **Fix 6 的 SAI 文件 commit**（§2 的「最後一個改程式或 SAI 的 commit」；SHA 與 blob 由之後只改本檔的 commit 補上，見 §14）。前一版是 `adc007f`，blob `6f3c9be733a02e346b21de8474062d8d88014a01` [verified：`git log -1 --format=%h -- docs/SAI.md`；`git rev-parse <commit>:docs/SAI.md`]。
+- **入口與登錄表 `docs/SAI.md`**：最後改動是 **`2b9832a`**（Fix 6 的 SAI 文件 commit），blob `ee0c066cd0dc37528f185bcd2c3f8425a84fc542` [verified：`git log -1 --format=%h -- docs/SAI.md`；`git rev-parse 2b9832a:docs/SAI.md`]。前一版是 `adc007f`，blob `6f3c9be733a02e346b21de8474062d8d88014a01` [verified：`git log -1 --format=%h -- docs/SAI.md`；`git rev-parse <commit>:docs/SAI.md`]。
 - **提議中**：v1.2.0 商用等級修訂 [docs/spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md](docs/spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md)，**修訂 3**（Fix 6：§16 不再寫審查進度、OD-15 時間標 UTC、加 OD-16 與 PA-07）——**未啟用，等 Owner Gate**；
-  最後改動同一個 Fix 6 SAI commit（SHA 與 blob 見 §14 的補記）；修訂 2 是 `adc007f`（blob `fc1681a2fa7313b2ae8d7c43b47627b5500bccc9`），修訂 1 是 `5efcb78` [verified]。
+  最後改動同一個 commit `2b9832a`，blob `7beb11d74e197410d3fb4c96329a107f983c6a01` [verified]；修訂 2 是 `adc007f`（blob `fc1681a2fa7313b2ae8d7c43b47627b5500bccc9`），修訂 1 是 `5efcb78` [verified]。
 - **PA-01～PA-04**：仍是提議 [verified：SAI.md §8]，但**程式已在本分支執行**（起點 `a0f0c32` 帶進來）；各自的修訂紀錄在 SAI.md §8.1。合併前必須由 Owner 逐一決定（§8）。
 - **PA-05**（v1.2.0 全文）、**PA-06**（Owner 核准啟用後，代理要對齊有效 SAI；OD-15 (c)）、**PA-07**（程式審查與 SAI 稽核的通過門檻 >95，只加嚴；OD-16）：提議，未啟用 [verified：SAI.md §8；v1.2.0 §13 第 13 條、§19.1、§19.2]。
   PA-07 的門檻本身依已核准的 Owner 決策 OD-16 即時運作（2026-12-12 15:04 UTC 起），`docs/commercial-grade/ACCEPTANCE_CRITERIA.md` 兩處「通過」已逐字同步成專案外原檔的新文字 [verified：`diff`，只差 repo 版的 HTML 註解]。
@@ -35,8 +35,9 @@
   依 **OD-16**（2026-12-12 15:04 UTC，「改成95分」）通過門檻是連續兩位不同的全新審查者各自 **>95** 且無 Critical／High，程式審查與 SAI 稽核都一樣；兩者都還沒通過。
   **Fix 6** 已處理兩份報告的全部 Medium 與大部分 Low（§3、§7）。下一步是全新的 Round 3 審查 d 與全新的 SAI 審查 r4（§5）。
 - **工作分支**：`claude/commercial-grade-20261211`（origin＝`SpadesZ/roothinks-1.0.1`）。
-- **最後一個改程式或 SAI 的 commit**：Fix 6 的第 2 個 commit（文獻頁提示位置 r3c L4、SAI 文件修訂 3、OD-16；同一個 commit 更新本檔 §1、§2、§7、§14）。它的 SHA 與 CI run 由下一個只改本檔的 commit 寫在這裡（本 commit 量不到自己的 SHA）。
-  Fix 6 的第 1 個 commit 是 `8283c8f`（審查 c 的 M1、M2、L2、L3、L5、L6、L8 與 SAI 審查 r3 的 L4 測試）。
+- **最後一個改程式或 SAI 的 commit**：**`2b9832a`**（Fix 6 的第 2 個 commit：文獻頁提示位置 r3c L4、SAI 文件修訂 3、OD-16）。CI：**run 48995337119**（2026-12-12T16:05:14Z 開始、16:15:06Z 完成）**success**：dependency-audit 150699067950、unit 150699068204、security-regressions 150699068247、e2e 150699068347、frontend-js 150699068355 五個 job 都是 success；unit「2263 passed, 51 skipped」、e2e「72 passed」、pip-audit 兩次「No known vulnerabilities found」
+  [verified：`git log -1 --format=%h -- app test tests .github docs/SAI.md docs/spec`；`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/48995337119/jobs` 與 job log]。之後只改本檔、REPORT.md、HANDOFF.md 的 commit 是正常的，不會讓這一行過時。
+  Fix 6 的第 1 個 commit 是 `8283c8f`（審查 c 的 M1、M2、L2、L3、L5、L6、L8 與 SAI 審查 r3 的 L4 測試）；它和 `2b9832a` 一起推送，CI 只在 `2b9832a` 上跑（同一次推送的 HEAD）。
   前一個記錄：`388badf`（Fix 5），CI run 48984877688 五個 job 都是 success [verified：`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/48984877688/jobs`]。
   之後只改本檔、REPORT.md、HANDOFF.md 的 commit 是正常的，不會讓這一行過時；分支最新的 HEAD 用 §13 第 3 步的指令看。
 - **分支起點**：`codex/integration-hotfix-r7-20261102` @ `a0f0c32`（R7＋熱修 H1–H10 的整合候選）[reported：前一版本檔以 `git merge-base` 核對]。
@@ -135,7 +136,7 @@
 
 ## 7. 最新測試結果、CI、審查分數與證據連結
 
-- **最後一個改程式或 SAI 的 commit 的 CI**：Fix 6 的 run 由之後只改本檔的 commit 補在 §2 與這裡。
+- **最後一個改程式或 SAI 的 commit 的 CI**：run **48995337119**（`2b9832a`）**success**，五個 job 都是 success（job id 見 §2）；unit job log「2263 passed, 51 skipped」，e2e job log「72 passed」，dependency-audit 兩次 pip-audit 都是 “No known vulnerabilities found” [verified：`gh api .../actions/runs/48995337119/jobs` 與 job log]。
 - **CI run 48985790730**（`becc05e`，審查 c 與 SAI 審查 r3 審的 HEAD）：五個 job 都是 success [reported：roothinks-r3c、sai-roothinks-r3]。
 - **CI run 48984877688**（`388badf`，Fix 5 最後一個改程式的 commit）**success**，五個 job 都是 success（job id 見 §2）；dependency-audit 兩次 pip-audit 都是 “No known vulnerabilities found” [verified：`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/48984877688/jobs` 與 job log]。測試數量看 unit 與 e2e job 的 log（不手抄）。
 - **CI run 48983544756**（`adc007f`，Fix 5 第一次推送，2026-12-12T14:07Z）：unit、security-regressions、dependency-audit、frontend-js success；**e2e failure（4 failed, 58 passed）**：Fix 5 把 CI 的 axe 加上 wcag22aa 之後，Chrome 抓到 PAQ 區塊標頭的放大／收合／全螢幕按鈕小於 24×24（target-size），paq-temp／paq-formal × 1280／390 四個。本機 WebKitGTK 的 axe 沒報（落在間距例外），所以本機 e2e 全過卻在 CI 失敗。下一個 commit 把按鈕改成至少 24×24，並加不靠 axe 例外、直接量大小的 `test_e2e_states.py::test_paq_panel_header_buttons_are_at_least_24px`（修正前本機量到 14×19，紅）[verified：`gh api .../jobs/150661699715/logs`]。
@@ -402,5 +403,5 @@ for f in test/js/*.cjs test/js/*.js; do node "$f" || echo "FAIL $f"; done
 
 ## 14. 最後核對時間
 
-2026-12-12（UTC），由 Fix 6 修正代理在這個 SAI commit 寫成；實際核對完成的時間、分支 HEAD、最後一個改程式或 SAI 的 commit 與它的 CI，由之後只改本檔的 commit 補在這裡（本 commit 量不到自己的 SHA）。
+2026-12-12T16:16Z（UTC，實際核對完成的時間），由 Fix 6 修正代理依上面標 [verified] 的指令核對：分支 HEAD 當時是 `2b9832a`（`git ls-remote origin claude/commercial-grade-20261211`），最後一個改程式或 SAI 的 commit 也是 `2b9832a`，CI run 48995337119 五個 job 都是 success；完整歷史（`git rev-parse --is-shallow-repository` 是 `false`），有效條款檔最後改動仍是 `900394e`；`main` 仍是 `9655546`，origin 沒有 `sai/*` 分支。之後只改本檔、REPORT.md、HANDOFF.md 的收尾 commit 不影響這些值。
 前幾版：2026-12-12T14:30Z（Fix 5 修正代理，HEAD `388badf`，CI run 48984877688 五個 job 都是 success）；2026-12-12（SAI 修正代理，HEAD `5efcb78`；SAI 審查 r2 指出它的核對時間早於提交時間，RT-SAI2-07）；2026-12-12T09:15Z（SAI agent，HEAD `a730263`）。
