@@ -19,7 +19,7 @@
 
 | 系統 | Repo | 起點 | 提交數 | 測試（前 → 後） | GitHub CI（最新） |
 |---|---|---|---|---|---|
-| Roothinks | SpadesZ/roothinks-1.0.1 | codex/integration-hotfix-r7-20261102 @ a0f0c32 | 9 + 文件；Round 2 再 9 + 文件；Round 2 審查後修正再 6 + 文件 | 沒有 CI → 1969 passed, 51 skipped（b0e68bc）→ Round 2：2113 passed, 51 skipped（74d15e0，本機與 CI 相同）→ 審查後修正：2157 passed, 51 skipped（本機） | 74d15e0：run 48792148018 成功（security-regressions、unit 2113 passed／51 skipped、dependency-audit 三個 job 都成功）。審查後修正（`83914fb`）已推送，run 48801283055 成功（unit 2157 passed／51 skipped）。Round 3（第二輪審查 L1–L5 與前端／UX）的 commit 在本機，見第 6 節 |
+| Roothinks | SpadesZ/roothinks-1.0.1 | codex/integration-hotfix-r7-20261102 @ a0f0c32 | 9 + 文件；Round 2 再 9 + 文件；Round 2 審查後修正再 6 + 文件 | 沒有 CI → 1969 passed, 51 skipped（b0e68bc）→ Round 2：2113 passed, 51 skipped（74d15e0，本機與 CI 相同）→ 審查後修正：2157 passed, 51 skipped（本機） | 74d15e0：run 48792148018 成功（security-regressions、unit 2113 passed／51 skipped、dependency-audit 三個 job 都成功）。審查後修正（`83914fb`）已推送，run 48801283055 成功（unit 2157 passed／51 skipped）。Round 3（第二輪審查 L1–L5 與前端／UX）已推送，`f55fc73` 的 run 48957805340 成功；Round 3 審查 a 之後的 Fix 4 見第 6 節與 `PROJECT_STATE.md` |
 | Dev Triangle MCP | SpadesZ/dev-triangle-mcp | main @ 10368d6 | 16 + 文件 | 162 → 280 passed，2 個 smoke 都通過 | 見第 6 節（Actions 剛開） |
 | ASR (LAVASR) | LAVA-Cowork/LAVASR | main @ ee94334 | 11 + 文件 | main 上有 1 個舊測試本來就失敗 → 160 passed，0 失敗 | 見第 6 節 |
 | Rootmedicals | LAVA-Cowork/rootmedicals | main @ aa28f18 | 16 + 文件 | 沒有 CI → 305 passed（4 組） | 見第 6 節 |
@@ -90,7 +90,7 @@
 - **取消訊號一路傳下去**：
   - Round 1 實際：bus／dispatcher 會傳，但 Study 的呼叫端從來沒有給 cancel_event，所以 Study 停不下來（F5）。
   - Round 2（R2-5）：新增 `POST /api/study/cancel`；tutor（自由提問、選段解釋）與比較矩陣都把取消一路傳到 provider 呼叫；
-    矩陣總逾時也會取消背景請求。聊天畫面有「停止」按鈕；矩陣目前只在離開頁面時取消，還沒有可見的停止按鈕。
+    矩陣總逾時也會取消背景請求。聊天畫面有「停止」按鈕；（Round 2 當時矩陣只在離開頁面時取消。Round 3 已加上可見的「停止比較」按鈕，e2e `test_study_compare_stop_reaches_the_real_backend` 驗證會取消後端。）
 - **外部文字包成「不可信資料」區塊**：
   - Round 1 實際：Study 與 Manuscript 有包；文獻搜尋結果、翻譯器、task_4cv、Flow B reflow 沒包；
     中和只認 ASCII 形式的分隔字串（F3、F10）。
@@ -244,7 +244,7 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
 **Roothinks Round 2 延後的項目（只有 Low 或 Medium 修正裡的剩餘限制；附理由）**
 - F9（Low）：`google-generativeai==0.8.6` 已停止支援，import 時印 FutureWarning。換成 `google-genai` 要改 adapter、
   重做串流／grounding／取消路徑並重新驗證，超出這輪範圍。風險：之後不會再有安全修補。
-- F5 的剩餘限制：比較矩陣沒有可見的「停止」按鈕（離開頁面時會取消；API 已支援）。取消登錄表在每個 process 內，
+- F5 的剩餘限制：（歷史：Round 2 時比較矩陣沒有可見的「停止」按鈕；Round 3 已加上「停止比較」。）取消登錄表在每個 process 內，
   Dockerfile 預設 1 個 gunicorn worker；開多個 worker 時，取消請求可能送到另一個 worker 而無效。
   測試在 threading 模式下跑，eventlet worker 沒有實測。
 - F6 的剩餘限制：E 組的「等資源」仍是「等呼叫次數」，不是等 token（模擬中 E 平均 4370 token、B+ 3473）。
@@ -294,7 +294,8 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
   `b0e68bc` 的 run 48775304302 也成功。
 - PHASE_RESULTS 裡 Round 1 的 run ID 48743418262（`55c8908`）與 48750191748（`7bed9f3`）用 `gh run list` 查過，結論都是 success。
 - 審查後修正（`83914fb`）已推送：CI run 48801283055 成功（security-regressions、unit 2157 passed／51 skipped、dependency-audit 都成功）。上面這句「只在本機」是第二輪審查 L4 指出的過時說法，已改正。
-- Round 3 的 commit（第二輪審查 L1–L5、前端與 UX）在本機分支，還沒推送，所以還沒有 CI 紀錄；測試數字見「Roothinks Round 3」一節。
+- （更正）Round 3 的 commit（第二輪審查 L1–L5、前端與 UX）已推送：`f55fc73` 的 CI run 48957805340 成功。
+  這份報告沒有另外的「Roothinks Round 3」一節；Round 3 之後的狀態、Round 3 審查 a 的修正（Fix 4）、測試數字與 CI 紀錄，一律以 `PROJECT_STATE.md` 為準。
 ## 7. 沒做到或沒驗證的
 
 - **Roothinks**：

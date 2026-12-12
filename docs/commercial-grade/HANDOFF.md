@@ -42,7 +42,8 @@ python -m pytest tests test/unit -q -p no:cacheprovider --tb=short
 ```
 PYTHONPATH=$PWD PYTHON_DOTENV_DISABLED=1 SOCKETIO_ASYNC_MODE=threading HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 EASYOCR_DOWNLOAD_ENABLED=0
 ```
-Round 2 的回歸測試都在 `test/unit/`（CI 的 unit job 整個目錄都跑）。審查後修正的本機結果：2157 passed、51 skipped。
+Round 2 的回歸測試都在 `test/unit/`（CI 的 unit job 整個目錄都跑）。審查後修正的本機結果：2157 passed、51 skipped（歷史數字；最新的測試數與 CI run 看 `PROJECT_STATE.md`）。
+瀏覽器 e2e（Round 3 起）在 `test/e2e/`：CI 的 `e2e` job 用 Chrome 跑（`ROOTHINKS_E2E_BROWSER=chrome`、`ROOTHINKS_REQUIRE_E2E=1`）。本機連不到 CDN 時，需要 Bootstrap／Socket.IO 的測試會說明原因並跳過；沒有螢幕的機器要用 `xvfb-run -a` 跑 WebKitGTK。
 全新 checkout 開機驗收（不需要先設金鑰；沒設時腳本自己產生一組只給這次用的隨機金鑰）：
 ```
 git worktree add --detach /tmp/rt-fresh HEAD && cd /tmp/rt-fresh && python scripts/verify_fresh_bootstrap.py
@@ -164,7 +165,7 @@ python ebm-rag/tools/run_track1_eval.py --help
      成本用 `llm_usage.summarize_run(run_id)` 查（run_id 會印在輸出裡）。每個 trial 都 `provider_failed` 時
      結束碼是 3（例如忘了綁模型），請看 stderr 與帳本裡的錯誤列。
 4. **Roothinks**：dnspython、filelock、pyasn1 已在審查後升級（REPORT 第 5 節）；能連到 torch 下載主機時，照 lock 檔頭的
-   uv 指令整份重建一次並重建映像。把 `google-generativeai` 換成 `google-genai`（F9）；比較矩陣加可見的停止按鈕。
+   uv 指令整份重建一次並重建映像。把 `google-generativeai` 換成 `google-genai`（F9）。（比較矩陣的可見停止按鈕已在 Round 3 加上。）
 5. **Rootmedicals**：
    - 修 `state_db.save_retrieval_log` 存原始病歷摘要的問題；
    - 讓 `evidence_backed` 在正式環境能變 true；
