@@ -3,19 +3,19 @@
 > **狀態：PROPOSED（提議）— 未啟用，等待 Owner Gate。**
 > 本檔是 [docs/SAI.md](../SAI.md) §8「提議修訂」PA-05 的全文。未經 Owner 明確核准前，**不是規範**，
 > 不改變 v1.1.0／v1.1.1／v1.1.2 的任何條款，也不啟用任何新的科學機制、實驗或執行期需求。
-> 規範仍以 SAI.md §0 列為「凍結」或「規範，已核准」的文件為準。
+> 規範仍以 SAI.md §0 列為「凍結」或「規範」的文件為準（v1.1.1／v1.1.2 的核准依據見 SAI.md §0 與本檔 §12「既有」列）。
 
 ## 0. 文件控制
 
 | 項目 | 內容 |
 |---|---|
-| 提議版本 | v1.2.0（提議稿，2026-12-12） |
+| 提議版本 | v1.2.0（提議稿，2026-12-12），**修訂 2**（2026-12-12，加 PA-06：啟用後代理對齊有效 SAI；記入 OD-15）。修訂 1＝SAI 審查 r1 的修正（`00f726a`、`5efcb78`）。 |
 | 前一版 | v1.1.2（[科學完整性建議](roothinks_SAI_v1.1.2_2026-10-24.md)），承接凍結的 [v1.1.0](roothinks_SAI_v1.1.0_2026-10-23.md) 與 [v1.1.1](roothinks_SAI_v1.1.1_2026-10-24.md)。三份都**不改**。 |
 | 提議者 | SAI agent（依 Owner 2026-12-12 07:54Z 治理規則 OD-12） |
 | 規格基準 SHA | 有效條款檔（v1.1.0 的 md 與 pdf、v1.1.1、v1.1.2）最後一次改動在 `900394e`（2026-10-24）。可重現的指令（要完整歷史；`git rev-parse --is-shallow-repository` 必須是 `false`，淺層 clone 先 `git fetch --unshallow`，否則會量到 clone 邊界的合併 commit，舊記錄的 `a0f0c32` 就是這樣來的）：`git log -1 --format=%h -- docs/spec/roothinks_SAI_v1.1.0_2026-10-23.md docs/spec/roothinks_SAI_v1.1.0_2026-10-23.pdf docs/spec/roothinks_SAI_v1.1.1_2026-10-24.md docs/spec/roothinks_SAI_v1.1.2_2026-10-24.md`。blob（`git rev-parse HEAD:<路徑>`）：v1.1.0 md `0650fc3307133df081184b9f73cc1e7aee598026`、v1.1.0 pdf `f7caf683fda3c890557d7539fb96788b31ecebee`、v1.1.1 `46c4b75d98bc4c0203cecc49f8eb81f9c228f7bc`、v1.1.2 `75b9e319508062b97e69101410890bfba9d69a85`。`docs/SAI.md` 是入口與登錄表（不是條款檔），它的 blob 與最後改動 commit 記在 PROJECT_STATE.md §1。 |
 | 適用分支 | `claude/commercial-grade-20261211`（起點 `codex/integration-hotfix-r7-20261102` @ `a0f0c32`） |
 | Owner 核准 | **未核准** |
-| 本檔修改紀錄 | 2026-12-12 初稿（`0f1b6e6`）；2026-12-12 依 SAI 獨立審查 r1（專案外 `reviews/sai-roothinks-r1.md`，85 分）修正：規格 SHA 改成可重現的定義、§6 加不變條件 9、§10 不重抄評分權重、§11 發佈關卡用詞、§12 加 OD-13 與 Owner 原話、§13 加禁止條款 12、§16 逐條對照改指向驗收矩陣、§17 prereg 權威用詞與專案外規範來源、§18 C-04 已更正。**仍是提議，狀態不變。** |
+| 本檔修改紀錄 | 2026-12-12 初稿（`0f1b6e6`）；2026-12-12 依 SAI 獨立審查 r1（專案外 `reviews/sai-roothinks-r1.md`，85 分）修正：規格 SHA 改成可重現的定義、§6 加不變條件 9、§10 不重抄評分權重、§11 發佈關卡用詞、§12 加 OD-13 與 Owner 原話、§13 加禁止條款 12、§16 逐條對照改指向驗收矩陣、§17 prereg 權威用詞與專案外規範來源、§18 C-04 已更正。2026-12-12 修訂 2（Fix 5，依 SAI 獨立審查 r2，專案外 `reviews/sai-roothinks-r2.md`，83 分）：§12 加 OD-15 與逐字原話、寫明 v1.1.1／v1.1.2「已核准」的實際依據、OD-13 不再把改寫的句子放進引號；§13 加第 13 條（PA-06）；§16 加 OD-15、PA-06，v1.1.x 需求改指向驗收矩陣的測試函式對照；§17.1 更新 OWNER_DECISIONS.md 的 sha256；§19.1 是 PA-06 的修訂紀錄。**仍是提議，狀態不變。** |
 | 動態進度 | 不寫在本檔。唯一動態入口是 repo 根目錄的 [PROJECT_STATE.md](../../PROJECT_STATE.md)。 |
 
 ### 0.1 各部分的啟用狀態
@@ -198,12 +198,13 @@
 | OD-12 | 2026-12-12 | SAI 為單一真實來源、PROJECT_STATE.md、改進待辦、Owner Gate | 全文在專案外 `root-phases/sai/governance-sai-owner-text.md`（sha256 見 §17.1） |
 | OD-13 | 2026-12-12 | 不改任何 LAVA-Cowork 群組的 repo，只改 Owner 私人的 SpadesZ repo（跨系統；本 repo 的 origin 是 `SpadesZ/roothinks-1.0.1`） | 「都不要改到LAVA cowork群組的都只改我私人那邊」 |
 | NOUS PTSC v0.2.1 | 2026-11-21 | Track 1＝GO（研究候選）；Track 2＝HOLD；NOUS Core＝HOLD | 文件內的 Owner Gate 列：「文件內容 GO（可歸檔）；NOUS Core 與 Track 2 保持 HOLD。」（來源與 sha256 見 §17.1） |
-| 既有 | 2026-10 | v1.1.0 凍結；v1.1.1、v1.1.2 核准（SAI.md §0） | 記錄在 SAI.md §0（repo 內） |
+| OD-15 | 2026-12-12 12:30（Owner 當地時間） | (a) 先不處理 LAVA-Cowork 的新工作分支；(b) SAI 完成後，先把各系統在 SAI 裡寫的**定位**報告給 Owner，讓 Owner 檢查有沒有偏離原本目標（OD-02），之後才問啟用；(c) Owner 同意啟用後，每一個做實作或審查的子代理都要對齊有效的 SAI，不得跑偏。(c) 在啟用前是提議文字（PA-06，§13 第 13 條、§19.1） | 「先不管那lava新分支 sai搞定後你先跟我講他的定位我看一下有沒有跟原本目標偏移 我同意啟用後其他子代理要對齊sai不要跑偏」 |
+| 既有 | 2026-10 | v1.1.0 凍結；v1.1.1、v1.1.2 標「規範，已核准」（SAI.md §0） | **repo 裡沒有 Owner 原話、日期或核准範圍。** 實際依據只有：三份條款檔都由 repo 擁有者的 `SpadesZ` 帳號提交（v1.1.0 `60cf9f7` 2026-10-23；v1.1.1 `52f7287` 2026-10-24；v1.1.2 `582e646`、`900394e` 2026-10-24）。這不符合 §14 第 2 點「核准要留下原話、日期、範圍」；在 Owner 確認前**不改變**它們的效力，只寫明依據，並請 Owner 確認（PROJECT_STATE.md §8）[verified：`git log --format='%h %ad %an' -- docs/spec/…`] |
 
 不適用本 repo：OD-11（ASR 工作搬到 Owner 私人 repo、不保留 LAVASR 工作分支）與 OD-14（Rootmedicals 的新 repo 與公開狀態）只關於那兩個系統；
-OD-13 後半句「移植後刪掉 LAVA-Cowork/rootmedicals 工作分支」也只關於 Rootmedicals。Roothinks 從來不在 LAVA-Cowork 群組，沒有要刪的 LAVA-Cowork 分支。
+OD-13 的另一部分（移植後刪掉 LAVA-Cowork/rootmedicals 的工作分支；這是協調者對 Owner 指示的轉述，Owner 這部分的原話只有「刪掉」）也只關於 Rootmedicals。OD-15 (a) 也只關於 LAVA-Cowork 的分支。Roothinks 從來不在 LAVA-Cowork 群組，沒有要刪的 LAVA-Cowork 分支。
 
-**待決定**：PA-01～PA-04（SAI.md §8）、**本提議 PA-05 的啟用**、§18 的未解衝突、PROJECT_STATE.md §8 列的事項。
+**待決定**：PA-01～PA-04（SAI.md §8）、**本提議 PA-05 與 PA-06 的啟用**（啟用前先照 OD-15 (b) 向 Owner 報告定位）、v1.1.1／v1.1.2 核准依據的確認、§18 的未解衝突、PROJECT_STATE.md §8 列的事項。
 
 ## 13. 明確禁止的行為
 
@@ -219,6 +220,7 @@ OD-13 後半句「移植後刪掉 LAVA-Cowork/rootmedicals 工作分支」也只
 10. 不得讓 AI 回答自動成為研究者筆記，不得讓科學建議阻擋寫作、保存或匯出，不得對缺資料排名（§6）。
 11. 不得改寫凍結的規格版本與歷史負結果。
 12. 不得改動 LAVA-Cowork 群組的任何 repo（OD-13）；只在 Owner 私人的 `SpadesZ/roothinks-1.0.1` 工作，動手前用 `git remote -v` 核對。
+13. **（PA-06，提議；Owner 核准啟用 SAI 的版本之後才生效）** 每一個做實作或審查的代理（含子代理、修正者、審查者）開始工作前，先照 PROJECT_STATE.md §13 的接手順序讀**有效的** SAI（SAI.md §0 標「規範」的版本，加上 Owner 核准啟用的部分），工作內容要對齊它。發現程式、文件、測試或任務說明和有效 SAI 不一致時，只能二選一：當成缺陷修正（附先紅的測試），或寫成提議的 SAI 修訂交給 Owner；不得默默改變行為或規格，也不得放寬條件（OD-15 (c)）。
 
 ## 14. 規格版本與啟用程序
 
@@ -250,9 +252,9 @@ OD-13 後半句「移植後刪掉 LAVA-Cowork/rootmedicals 工作分支」也只
 
 | 需求／條件 | ID 數 | 規範位置 | SAI 狀態 | 執行狀態 | 證據 |
 |---|---|---|---|---|---|
-| UX-01～UX-06 | 6 | v1.1.0 §7.1 | 已核准 | UX-02、UX-03 已實作並測；其餘矩陣標「未執行」[reported：驗收矩陣] | ACCEPTANCE_MATRIX「需求覆蓋」 |
+| UX-01～UX-06 | 6 | v1.1.0 §7.1 | 已核准 | UX-02、UX-03 已實作並測；其餘矩陣標「未執行」[reported：驗收矩陣] | ACCEPTANCE_MATRIX「需求覆蓋」；已實作的 v1.1.x 需求到測試函式：ACCEPTANCE_MATRIX「v1.1.x 已實作需求對照到測試函式」 |
 | COC-01～COC-08 | 8 | v1.1.0 §7.2、v1.1.1 | 已核准 | COC-03、COC-05 已驗；COC-01、02、04 部分；06～08 未執行 [reported：驗收矩陣] | 同上 |
-| RES-01～RES-05 | 5 | v1.1.0 §7.3 | 已核准 | 矩陣標「未執行」；R7 矩陣（SAI.md §3.5）涵蓋 RES-02／03 的流程，但矩陣列未更新 [reported] | 同上；SAI.md §3.5 |
+| RES-01～RES-05 | 5 | v1.1.0 §7.3 | 已核准 | RES-02、RES-03 的流程有 R7 的測試（多篇比較矩陣、不相容條件、缺資料不排名），矩陣已更新為「部分已測」；RES-01、04、05 未執行 [verified：2026-12-12 Fix 5 讀測試函式] | 同上 |
 | COL-01～COL-03 | 3 | v1.1.0、v1.1.1 | 已核准 | COL-01、COL-02 已驗指定通道；COL-03 未執行 [reported] | 同上 |
 | SUB-01、SUB-02 | 2 | v1.1.0 | 已核准 | 矩陣標「未執行」；Round 3 投稿頁有就緒檢查並指向 Word 匯出 [reported：Fix 3] | 同上；`test/e2e/test_e2e_flows.py` |
 | REL-01～REL-06 | 6 | v1.1.0、v1.1.1 | 已核准 | REL-01、03、04、05、06 部分已驗；REL-02 未執行 [reported] | 同上 |
@@ -263,6 +265,7 @@ OD-13 後半句「移植後刪掉 LAVA-Cowork/rootmedicals 工作分支」也只
 | NOTE-001～NOTE-040 | 40 | docs/NOTES.md | 既有決策紀錄（沿用） | 程式 `NOTE(NOTE-NNN)` 要能對到條目 | docs/NOTES.md |
 | PA-01～PA-04 | 4 | SAI.md §8 | 提議 | 程式已在分支實作 [reported] | SAI.md §8 |
 | PA-05（本檔） | 1 | 本檔 | 提議 | — | 本檔 |
+| PA-06（啟用後對齊有效 SAI） | 1 | 本檔 §13 第 13 條、§19.1 | 提議 | — | OD-15 (c) |
 | G1～G5 | 5 | ACCEPTANCE_CRITERIA | 提議納入（運作中） | Round 2 第二位審查者判定達成 [reported：reviews/roothinks-r2]；Round 3 審查 a 判定達成 [reported：reviews/roothinks-r3a]；G4 最新 CI 見 PROJECT_STATE.md §7 | 逐條測試函式：[驗收矩陣「商用等級條件逐條對照到測試函式」](../ACCEPTANCE_MATRIX.md) |
 | G6～G11 | 6 | 同上 Round 2 | 提議納入（運作中） | 全部達成 [reported：roothinks-r2，94 分，舊標準]；G9 在審查 a 判「部分」，Fix 4 更正文件 [reported：Fix 4 commit `0a18a6e`] | 同上（逐條表） |
 | R0-1、R0-2 | 2 | 同上 Phase 0 | 提議納入（運作中） | 達成（R0-2 的正式 debug 模式在 R2-4 關閉）[reported：roothinks-r1/r2/r3a] | 同上（逐條表） |
@@ -280,11 +283,12 @@ OD-13 後半句「移植後刪掉 LAVA-Cowork/rootmedicals 工作分支」也只
 | EXP-PTSC-T1-001 | 1 | 本檔 §15；prereg.md | 實驗 | 只有模擬 [verified：prereg 檔頭] | `experiments/EXP-PTSC-T1-001/` |
 | NOUS Track 2、NOUS Core、PTSC C／D 組 | 3 | NOUS PTSC v0.2.1 | 延後（HOLD） | 不實作 | — |
 | Gate D、Study 真模型評估、真引擎翻譯品質、Python 3.12 正式遷移、NLLB 商業授權 | 5 | SAI.md §4、§5 | 延後 | BLOCKED／NO-GO／DEFERRED [reported：SAI.md] | SAI.md §4、§5 |
-| OD-01～OD-10、OD-12、OD-13 | 12 | §12 | Owner 決策（已核准） | — | §12（含逐字原話）；專案外 OWNER_DECISIONS.md |
+| OD-01～OD-10、OD-12、OD-13、OD-15 | 13 | §12 | Owner 決策（已核准） | OD-15 (b) 的定位報告未做（PROJECT_STATE.md §8） | §12（含逐字原話）；專案外 OWNER_DECISIONS.md |
 
 **數量**（以 ID 計，共 190）：已核准 51（需求 36＋案例 15）；Owner 決策 11；既有決策紀錄 40；
 提議 78（PA 5、商用等級條件與評分 43、審查發現 22、Fix 3 缺口 8）；延後 9；實驗 1。
 2026-12-12 加上 Round 3 審查 a 的 16 個發現與 OD-13 後：共 207；提議 94（審查發現 38）；Owner 決策 12。SAI 審查本身的發現（RT-SAI-01～14）是文件治理事項，不算需求，記在 PROJECT_STATE.md。
+2026-12-12 修訂 2 加上 OD-15 與 PA-06 後：共 209；提議 95（PA 6）；Owner 決策 13。Round 3 審查 b 與 SAI 審查 r2 的發現記在 PROJECT_STATE.md（§7、§10），不另計入本表。
 
 ## 17. 文件權威表
 
@@ -331,7 +335,7 @@ sha256 是 2026-12-12 用 `sha256sum` 量的 [verified]。
 |---|---|---|---|---|
 | NOUS PTSC v0.2.1（NOUS-RC-PTSC-001，2026-11-21） | `root-review/NOUS_PTSC_v0.2.1.md`（docx 版同目錄） | md `124a5da92adeb91bf126daa1305ab1a5fe9d4411c3ddbbb3aa115f2d38344e29`；docx `9f0b5fbd9be9cd908fa2bcc7bac15885342bf1c6a16ae68b7f6608c8ba4ae068` | 決策頁（檔頭表）：「Corpus 決策 GO — 核准作為研究候選」「NOUS Core 決策 HOLD」「優先路徑 Track 1（High）」「保留路徑 Track 2（Conditional / HOLD）」；§8 Owner Gate 列：「文件內容 GO（可歸檔）；NOUS Core 與 Track 2 保持 HOLD」。§3（七組對照，C／D 組不在本 repo 範圍）、§5（Kill／Defer）由本檔 §6 第 8 條、§15 引用；實驗用的部分已依實質內容寫進 `experiments/EXP-PTSC-T1-001/prereg.md` | NOUS 是 Owner 的核心規則（OD-02），本 repo 是公開的；整份放進來等於公開，**待 Owner 決定**（PROJECT_STATE.md §8） |
 | Owner 治理規則（OD-12 全文） | `root-phases/sai/governance-sai-owner-text.md` | `fe57aee18045222e2f61869f6cfbab9afea9b2fa6299f7cd9063b0fa2f7060f5` | 套用到本 repo 的結果就是 SAI.md、本檔與 PROJECT_STATE.md | 規則本身不是 Roothinks 的需求，套用結果已在 repo |
-| Owner 決策與原話 | `root-phases/sai/OWNER_DECISIONS.md` | `f00d36601966130a8916e53a9c0cab6a4c4076cee74ca541a407e28573944c31` | 對本 repo 有效的決策與**逐字原話**已抄在 §12 | 其他系統的決策不屬本 repo |
+| Owner 決策與原話 | `root-phases/sai/OWNER_DECISIONS.md` | `dbce6b6c81fce7d2dba52261bef07587574a3d1e4accee6c3b0745b96262fe8e`（2026-12-12 Fix 5 量；加入 OD-15 之後的版本。之前的版本是 `f00d36601966130a8916e53a9c0cab6a4c4076cee74ca541a407e28573944c31`） | 對本 repo 有效的決策與**逐字原話**已抄在 §12 | 其他系統的決策不屬本 repo |
 | 審查規則 | `root-phases/reviewer-rules.md` | `85e78caa2b75ebf733544544cb675ec131fd91f0cd9baa48053bde91d80a28a5` | 有約束力的部分（全新獨立審查、評分、通過條件）在 §10 與 ACCEPTANCE_CRITERIA；其餘是審查流程 | 流程性文件 |
 | 驗收條件原檔 | `root-phases/acceptance-criteria.md`（2026-12-11 14:37Z 版） | — | 已逐字搬進 `docs/commercial-grade/ACCEPTANCE_CRITERIA.md`（`0f1b6e6`），repo 版是權威 | 已在 repo |
 | 原始基底 v1.0.1 PDF | Owner 的 Windows 桌面（SAI.md §0） | 未知 | 歷史版本；v1.1.0 起的版本都在 repo | 不在這台工作機；待 Owner 決定（RT-SAI-12） |
@@ -360,3 +364,15 @@ sha256 是 2026-12-12 用 `sha256sum` 量的 [verified]。
 | 相容與遷移 | 無資料或 API 遷移。文件結構：SAI.md §3 改為時點紀錄；§7 指向 PROJECT_STATE.md |
 | 影響的測試與驗收條件 | 無測試改動；ACCEPTANCE_CRITERIA.md 補入 Round 2、Round 3 原文（一字不改），沒有放寬或改寫任何條件 |
 | Owner 核准與啟用狀態 | **未核准，未啟用**（PA-05） |
+
+### 19.1 PA-06 的修訂紀錄：啟用後代理對齊有效 SAI（修訂 2，2026-12-12）
+
+| 欄位 | 內容 |
+|---|---|
+| 前一版 | v1.2.0 提議稿修訂 1（`5efcb78`）；有效規範 v1.1.0＋v1.1.1＋v1.1.2 沒有這條規則。2026-12-12 `a1b315b` 曾把這段文字直接寫進 SAI.md §7 與 PROJECT_STATE.md §13，沒有走提議登錄（SAI 審查 r2 RT-SAI2-02）；本修訂把它移到這裡，SAI.md §7 只留一行指向本節 |
+| 提議的變更 | 新增 §13 第 13 條：Owner 核准啟用 SAI 的版本之後，每一個做實作或審查的代理先讀有效 SAI 並對齊；不一致時只能當缺陷修（附先紅的測試）或寫成提議修訂，不得默默改變行為或規格，不得放寬條件。「有效 SAI」指 SAI.md §0 標「規範」的版本加上 Owner 核准啟用的部分，不是「本提議稿」 |
+| 理由與證據 | Owner 決策 OD-15 (c)，原話（逐字，專案外 `root-phases/sai/OWNER_DECISIONS.md`，sha256 見 §17.1）：「先不管那lava新分支 sai搞定後你先跟我講他的定位我看一下有沒有跟原本目標偏移 我同意啟用後其他子代理要對齊sai不要跑偏」。同一句話的前半是 OD-15 (b)：啟用前先向 Owner 報告定位 |
+| 影響的需求與介面 | 不改任何 v1.1.x 條款，不改程式、API 或資料。影響代理的工作程序：AGENTS.md 的接手順序、PROJECT_STATE.md §13、§13 禁止行為 |
+| 相容與遷移 | 沒有資料或 API 遷移。啟用前，現行規則（AGENTS.md、本檔 §13 第 1～12 條、§14 第 6 點）照舊；啟用後，代理的任務說明和有效 SAI 衝突時，以有效 SAI 為準並回報 |
+| 影響的測試與驗收條件 | 沒有測試改動；沒有放寬任何驗收條件。這條規則是程序規則，沒有自動測試；由獨立審查者核對（ACCEPTANCE_CRITERIA 的審查規則） |
+| Owner 核准與啟用狀態 | **未核准，未啟用**（PA-06）。依 OD-15 (b)，在 Owner 看過定位報告並同意啟用之前不生效 |
