@@ -7,6 +7,8 @@
 import re
 import time
 
+import pytest
+
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
@@ -333,6 +335,9 @@ def test_create_form_error_is_next_to_the_field_and_focused(logged_in, site):
     """Round 3 review a L1：開啟時焦點在專案名稱；沒填名稱就建立 → 錯誤在欄位旁、焦點回到欄位、aria-invalid。"""
     drv = logged_in
     _open(drv, site, "/")
+    gap = B.local_cdn_gap(drv)  # 對話框靠 Bootstrap JS 開關、移焦點
+    if gap:
+        pytest.skip(gap)
     _click(drv, drv.find_element(By.ID, "btn-create-project"))
     B.wait_for(drv, lambda d: d.find_element(By.ID, "c_name").is_displayed(), 10)
     time.sleep(0.5)

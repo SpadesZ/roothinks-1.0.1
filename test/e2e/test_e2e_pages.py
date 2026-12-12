@@ -1,7 +1,7 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_pages.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.2（Round 3 F4/F5/F6/F7/U4/U5；v1.1 本機 CDN 被擋時明講跳過哪幾項；
-#   v1.2 手機寬度的主要控制項檢查（不只看 scrollWidth）、更廣的內部用語清單）
+# 建立時間: 2026-12-11 +08:00；版本: v1.3（Round 3 F4/F5/F6/F7/U4/U5；v1.1 本機 CDN 被擋時明講跳過哪幾項；
+#   v1.2 手機寬度的主要控制項檢查（不只看 scrollWidth）、更廣的內部用語清單；v1.3 跳到主要內容、導覽列一行（本機缺 CDN 時跳過））
 # 目的: 每個主要頁面在 1280×800 與 390×844 兩種寬度下：沒有左右捲動、沒有 JS 錯誤、axe-core 沒有 critical/serious；
 #   導覽列在兩種寬度都看得到文字標籤與研究進度；空狀態有下一步按鈕；非管理者開 /setup 看到的是說明頁不是 JSON。
 import re
@@ -229,6 +229,9 @@ def test_navbar_is_one_line_at_desktop_width(logged_in, site):
     heights = {}
     for name, path in PAGES:
         _open(drv, site, path)
+        gap = B.local_cdn_gap(drv)  # 沒有 Bootstrap 時導覽列本來就不會收成一行
+        if gap:
+            pytest.skip(f"{name}：{gap}")
         heights[name] = drv.execute_script(
             "var n = document.querySelector('[data-rt-nav]'); return n ? Math.round(n.getBoundingClientRect().height) : null")
     tall = {k: v for k, v in heights.items() if v and v > 64}
