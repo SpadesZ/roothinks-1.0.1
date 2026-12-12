@@ -678,7 +678,7 @@ window.literatureApp = {
             }
             
             if (data.status === 'success') {
-                RtUI.notify(`上傳成功。\n文件 ID: ${data.paper_id}`);
+                RtUI.notify(`已上傳「${file.name}」。下一步：在下方清單按「文獻解析」。`, 'success');
                 this.loadPipelineTable();
                 window.literatureLibrary?.loadLibrary();
             } else {
@@ -1100,7 +1100,7 @@ window.literatureApp = {
             } else if (status === 'processing_A') {
                 actionBtn = '<button class="btn btn-sm btn-secondary" disabled><span class="spinner-border spinner-border-sm me-1"></span>解析中</button>';
             } else if (status === 'failed') {
-                actionBtn = `<button class="btn btn-sm btn-warning btn-trigger-ai fw-bold" data-id="${p.paper_id}" title="流程失敗，點擊重跑文獻解析"><i class="bi bi-arrow-clockwise me-1"></i>重跑解析</button>`;
+                actionBtn = `<button class="btn btn-sm btn-warning btn-trigger-ai fw-bold" data-id="${p.paper_id}" title="這篇沒有解析完成，按這裡重跑文獻解析"><i class="bi bi-arrow-clockwise me-1"></i>重跑解析</button>`;
             } else {
                 actionBtn = `<button class="btn btn-sm btn-primary btn-trigger-ai fw-bold" data-id="${p.paper_id}"><i class="bi bi-play-circle me-1"></i>文獻解析</button>`;
             }
@@ -1125,6 +1125,7 @@ window.literatureApp = {
                         }">${statusLabel(status)}</span>
                         ${p.error_type ? `<span class="badge bg-danger" title="${p.error_type}"><i class="bi bi-exclamation-triangle"></i></span>` : ''}
                     </div>
+                    ${status === 'failed' ? '<div class="small text-danger mt-1 rt-failed-hint">沒有解析完成。可以按「重跑解析」再試；一直失敗請聯絡管理者。</div>' : ''}
                     ${renderUsage(p.llm_usage)}
                 </td>
                 <td>

@@ -196,3 +196,26 @@ def test_upload_and_recovery_work_on_python310_without_file_digest(uploads,monke
         pending = upload(app,b'%PDF-py310-recover')
     assert pending.status_code == 503 and pending.json['original_saved']
     assert recover(app,pending.json['paper_id']).status_code == 200
+
+
+@pytest.mark.parametrize("name,content", [
+    ("fake.pdf", b"not a pdf at all"),
+    ("fake.png", b"not a png either"),
+])
+def test_upload_checks_the_file_content_not_only_the_name(uploads, name, content):
+    """R3b M2 附註：內容是 `not a pdf at all` 的 fake.pdf 不得顯示「上傳成功」並可送解析。"""
+    app, routes, root = uploads
+    res = app.test_client().post('/api/literature/upload', data={
+        "pid": PID, "file": (io.BytesIO(content), name)}, content_type="multipart/form-data")
+    assert res.status_code == 400, (res.status_code, res.get_data(as_text=True))
+    message = res.get_json()["message"]
+    assert "PDF" in message and "Unsupported" not in message, message
+    with app.app_context():
+        from app.models import Paper
+        assert Paper.query.filter_by(pid=PID).count() == 0, "假檔案被登記成文獻"
+
+
+def test_pdf_with_a_short_preamble_before_the_header_is_still_accepted(uploads):
+    """PDF 規格允許檔頭前有少量位元組；檢查不可把真 PDF 擋掉。"""
+    app, routes, root = uploads
+    assert upload(app, b"\r\n%PDF-1.7 synthetic").status_code == 200

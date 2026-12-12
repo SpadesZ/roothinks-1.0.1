@@ -104,3 +104,28 @@ def test_a_stop_before_a_new_batch_does_not_cancel_it(stop_app, tmp_path):
     assert res.status_code == 200
     assert _wait_unlocked(str(tmp_path / "locks"))
     assert ocr == PAPERS and bridged == PAPERS, "舊的停止要求不應該擋住之後新排的工作"
+
+
+def test_parsing_engine_that_cannot_start_marks_the_paper_failed_not_stuck(stop_app, tmp_path, monkeypatch):
+    """R3b M2：CV pipeline 起不來（沒有 torch、模型載入失敗）時，論文要變成「失敗」並寫明原因。
+
+    舊程式只 logger.error 然後 continue：資料庫停在 analyzing，畫面永遠「解析中」，
+    按停止後永遠「正在停止…」，使用者看不到錯誤也沒有重試按鈕。
+    """
+    app, client, started, release, ocr, bridged = stop_app
+    from app.core_pro.literature import literature_routes
+    monkeypatch.setattr(literature_routes, "get_cv_pipeline", lambda: None)
+    res = client.post("/api/literature/run_batch", json={"pid": PID, "paper_ids": PAPERS})
+    assert res.status_code == 200, res.get_data(as_text=True)
+    assert _wait_unlocked(str(tmp_path / "locks")), "批次沒有結束"
+    assert bridged == [], "解析沒有跑卻進入了 AI 解讀"
+    from app.models import Paper
+    with app.app_context():
+        rows = {p.paper_id: p for p in Paper.query.filter_by(pid=PID).all()}
+        for paper in PAPERS:
+            assert rows[paper].interpretation_status == Paper.STATUS_FAILED, (
+                paper, rows[paper].interpretation_status)
+            assert "重跑解析" in (rows[paper].process_log or ""), rows[paper].process_log
+    status = client.get(f"/api/literature/status/{PID}").get_json()
+    states = {p["paper_id"]: p.get("progress_state") for p in status["papers"]}
+    assert states == {p: "failed" for p in PAPERS}, states
