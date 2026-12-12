@@ -1,13 +1,13 @@
 # Roothinks 現行規格與進度入口（唯一入口）
 
-更新日期：2026-11-02（R7）。本文件是 SAI 的**唯一維護入口**：說明產品願景、目前真實狀態、未完成事項、路線圖與發佈邊界。
+更新日期：2026-11-02（R7）；最後修改 2026-12-12（入口指引、§0 加 v1.2.0 提議一列、§8 PA-05 一列與 §8.1 PA-01～PA-04 修訂紀錄；都不改任何條款）。本文件是 SAI 的**唯一維護入口**：說明產品願景、目前真實狀態、未完成事項、路線圖與發佈邊界。
 不另立 SAI_v1.3、SAI_FINAL 等競爭文件。
 
 > **2026-12-12 起（依 Owner 治理規則 OD-12）**：動態進度的唯一入口是 repo 根目錄的 [PROJECT_STATE.md](../PROJECT_STATE.md)。
 > 本檔保留規格權威：§0 版本登錄、§1 願景、§2 狀態標記、§4 限制、§5 路線、§6 規則、§8 提議修訂。
 > §3 是 R7（2026-11-02）時點的進度紀錄，不再更新。商用等級修訂 v1.2.0 是**提議稿**（§8 PA-05），未經 Owner 核准前不是規範。
 
-## 0. 文件權威與版本關係（不變）
+## 0. 文件權威與版本關係
 
 | 文件 | 角色 | 狀態 |
 |---|---|---|
@@ -20,6 +20,7 @@
 | [PROJECT_STATE.md](../PROJECT_STATE.md) | 唯一動態進度入口（分支、SHA、CI、審查、待辦、交接） | 每次重大變更後更新；不是規範 |
 
 - 原始基底：`C:\Users\Franky Kuo\Desktop\ai-system\文件\roothinks_SAI_v1.0.1.pdf`（2026-07-08，17 頁，原件保留）。
+  **這份 PDF 不在 repo，sha256 未記錄**；是否放進 `docs/spec/` 或記錄雜湊與保存位置，待 Owner 決定（PROJECT_STATE.md §8）。repo 內可重現的最早版本是 v1.1.0。
 - 規格程式基線：`76edddf`。`main` 目前為 `9655546`（2026-10-02），**以下所有 SAI v1.1.x 工作都不在 `main`**（2026-10-26 以 `git merge-base --is-ancestor` 逐一核對）。
 - 文件版號不代表應用程式已升版、已部署、全面安全或研究品質已驗收。
 
@@ -254,4 +255,21 @@ Study R2–R4 實作時發現下列契約需要明確化或修改。程式已在
 | PA-02 | v1.1.2 SCI-ADV §2（文字對齊不是科學證明） | 把「引文在原文中找到」（`quote_match`／`text_match`）與「引文支持陳述」（`claim_support`）定為兩個欄位；後者只能由研究者設定並記錄設定者；禁止用「verified／已驗證」描述引文比對；比對不得改變科學記號（不用 NFKC）；同段多處無法唯一定位時不得給精確位置 | 落實既有原則的資料契約 |
 | PA-03 | v1.1.0 COL-03（可分辨誰的意見、誰可確認） | Study 證據筆記只有作者能直接改寫與請求審閱；其他成員提出只追加的建議，由作者接受或不採用；被取代的內容保留在修訂紀錄 | 改版前 editor 可覆寫 owner 已接受的解讀 |
 | PA-04 | P0-AUT（HTTP DELETE → owner） | 無法復原的刪除不論用哪個 HTTP 方法都比照 DELETE：刪除論文（含原始 PDF）只限 owner；Study 對話只限建立者或 owner，沒有建立者紀錄的舊對話只限 owner | R4 寫入矩陣：editor 可用 POST 刪除論文與 owner 的對話，繞過 DELETE → owner 的規則 |
-| PA-05 | 全體（新增 v1.2.0，不改 v1.1.x 條款） | 把商用等級驗收（G1–G11、R0／R1／R2、U1–U7、F1–F8、Round 3 評分）與 Owner 決策 OD-01～OD-12（OD-11 屬 ASR，不適用）納入 SAI；整理架構、資料契約、科學不變條件、安全、發佈關卡、禁止行為與啟用程序；NOUS PTSC Track 1（EXP-PTSC-T1-001）列為實驗性科學候選，Track 2 與 NOUS Core 維持 HOLD。全文：[v1.2.0 提議稿](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) | Owner 2026-12-12 治理規則；商用等級條件原本只在專案外，Round 2／3 沒有進 repo |
+| PA-05 | 全體（新增 v1.2.0，不改 v1.1.x 條款） | 把商用等級驗收（G1–G11、R0／R1／R2、U1–U7、F1–F8、Round 3 評分）與 Owner 決策 OD-01～OD-13（OD-11 屬 ASR，不適用；OD-13 於 2026-12-12 依 SAI 審查 r1 補入）納入 SAI；整理架構、資料契約、科學不變條件、安全、發佈關卡、禁止行為與啟用程序；NOUS PTSC Track 1（EXP-PTSC-T1-001）列為實驗性科學候選，Track 2 與 NOUS Core 維持 HOLD。全文：[v1.2.0 提議稿](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) | Owner 2026-12-12 治理規則；商用等級條件原本只在專案外，Round 2／3 沒有進 repo |
+
+### 8.1 PA-01～PA-04 的修訂紀錄（2026-12-12 補；欄位同 v1.2.0 提議稿 §19）
+
+這四個提議的程式**已在商用等級分支上執行**（起點 `a0f0c32` 含 Study R2–R4 的實作），CI 與審查都在這個行為上評分，但它們**仍是提議、不是規範**。
+合併商用等級分支前，Owner 必須逐一決定核准或排除（PROJECT_STATE.md §8；v1.2.0 提議稿 §18 C-02）。
+下表的實作與測試位置是 2026-12-12 在 `ff2a0bf` 上用 `grep` 核對過的；「相容與遷移」「回退方式」是依交付文件與程式整理的 [reported：各交付文件]，沒有實際演練過回退。
+
+| 欄位 | PA-01 教授審閱範圍 | PA-02 引文比對 ≠ 支持 | PA-03 證據筆記所有權 | PA-04 不可復原的刪除比照 DELETE |
+|---|---|---|---|---|
+| 前一版 | v1.1.1 P0-AUT（教授邀請＝全專案 viewer／審閱權） | v1.1.2 SCI-ADV §2 | v1.1.0 COL-03 | v1.1.1 P0-AUT（HTTP DELETE → owner） |
+| 提議的變更 | 見上表 PA-01（含 R3／R4 擴充：Literature、PAQ 對話與文獻庫閱讀筆記也排除；`REVIEW_SCOPE_LEGACY_MENTORS` 決定舊導師是否收窄，預設 `keep`） | 見上表 PA-02 | 見上表 PA-03 | 見上表 PA-04 |
+| 理由與證據 | Study R2 改版前探針：教授可讀私人筆記與對話（P1）（[R2 交付](engineering/STUDY_R2_DELIVERY_2026-10-26.md) §1）；R3 權限矩陣 | 同上 P2：NFKC 把 `10²` 判成 `102`、沒有字界、「verified」用詞 | 同上：editor 可覆寫 owner 已接受的解讀 | [R4 交付](engineering/STUDY_R4_DELIVERY_2026-10-27.md) §2：editor 用 POST 刪論文與 owner 的對話 |
+| 影響的需求與介面 | COL-01、P0-AUT；`app/security.py`（審閱範圍判斷、`REVIEW_SCOPE_LEGACY_MENTORS`）；Study、Literature、PAQ、Manuscript 的讀取路由與 Socket；導師 API | SCI-ADV §2；Study 證據筆記欄位 `quote_match`／`claim_support`；回答卡用詞 | COL-03；Study 證據筆記的寫入與建議 API、修訂紀錄 | P0-AUT；論文刪除（含原始 PDF）、Study 對話刪除 |
+| 相容與遷移 | 沒有資料庫遷移；舊 MentorLink 導師預設不變（`keep`） | 舊筆記可讀（`test_study_r2.py::test_b9_no_verified_vocabulary_and_legacy_notes_are_readable`）；欄位改名在讀取時相容 | 被取代的內容保留在修訂紀錄；沒有資料庫遷移 | 新對話記錄 `created_by`；沒有建立者紀錄的舊對話只有 owner 能刪 |
+| 影響的測試與驗收條件 | `test/unit/test_study_r2.py::test_b1_professor_review_scope_cannot_read_private_study_work`～`::test_b6_owner_promoting_professor_to_editor_restores_full_access`；`test/unit/test_acl_cross_module.py`；`test/unit/test_study_r6_seams.py`、`test/unit/test_manuscript_r6_seams.py`、`test/unit/test_paragraph_provenance.py`（教授部分）；驗收矩陣「Study 共研 R1／R2」COL-01 列、R3 PA-01 列 | `test/unit/test_study_r2.py::test_b7_strict_matching_does_not_change_scientific_meaning`、`::test_b8_duplicate_quote_in_one_paragraph_is_not_silently_resolved`、`::test_b9_no_verified_vocabulary_and_legacy_notes_are_readable`、`::test_b10_claim_support_is_set_only_by_the_researcher_and_needs_evidence`；矩陣 SCI-ADV §2 列 | `test/unit/test_study_r2.py::test_b11_non_author_cannot_overwrite_but_can_suggest`、`::test_b11_declined_suggestion_leaves_note_unchanged_and_author_edits_keep_history`、`::test_b12_only_the_author_requests_review`；矩陣 COL-03 列 | `test/integration_e2e/test_acl_write_matrix.py::test_irreversible_deletes_need_owner_or_creator`（**不在 CI**；`ci.yml` 只跑 `tests`、`test/unit`、`test/e2e`、`test/js`）；矩陣 R4「P0-AUT 寫入」列 |
+| 要排除時的回退方式 | 把審閱範圍判斷改回「教授邀請＝全專案 viewer」；上列 B1–B6 等測試要改成 v1.1.1 的期望（這是 Owner 決定後的規格變更，不是放寬） | 回到 v1.1.2 原文的單一欄位語意；B7–B10 改期望；**不建議**回到 NFKC（會改科學記號） | 回到 editor 可直接改寫；B11–B12 改期望 | 回到只有 HTTP DELETE 限 owner；`test_irreversible_deletes_need_owner_or_creator` 改期望 |
+| Owner 核准與啟用狀態 | **未核准**；程式已在分支執行 | **未核准**；程式已在分支執行 | **未核准**；程式已在分支執行 | **未核准**；程式已在分支執行 |
