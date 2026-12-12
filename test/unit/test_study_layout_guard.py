@@ -42,7 +42,7 @@ CSS = (PROJECT_ROOT / "app" / "static" / "css" / "study.css").read_text(encoding
 
 # 註解不會被畫出來。修正的註解本身就會提到舊字串「等待任務啟動」，
 # 不剝掉的話這道測試會咬到自己的說明文字。
-HTML_RENDERED = re.sub(r"<!--.*?-->", "", HTML, flags=re.S)
+HTML_RENDERED = re.sub(r"<!--.*?-->|\{#.*?#\}", "", HTML, flags=re.S)
 
 
 # --- 1. Idle 佔位字串 ------------------------------------------------------

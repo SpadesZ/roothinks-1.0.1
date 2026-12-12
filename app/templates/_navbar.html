@@ -1,6 +1,6 @@
-<!-- Roothinks source maintenance contract
+{# Roothinks source maintenance contract
   檔案路徑: app/templates/_navbar.html
-  版本: v2.0（20261211，Round 3 U4/U5）
+  版本: v2.1（20261212，r3a L2：跳到主要內容的連結；v2.0 Round 3 U4/U5）
   模組定位: Flask/Jinja 呈現層；全站唯一一份導覽列（_header.html 與 manuscript_workspace.html 都 include 本檔）。
   主要責任:
     1. 五個研究步驟（1 定題目 → 5 投稿）在任何寬度都有文字標籤；小螢幕收進可展開選單。
@@ -10,9 +10,11 @@
   上下游: Flask route 注入 pid / current_user；can_show_module() 來自 app/__init__.py 的 context processor。
   維護邊界: 前端隱藏不是授權來源；模組守衛在 _auth_guard。改導覽列只改這一份。
   驗證: python -m pytest test/unit/test_navbar_user_words.py -q；test/e2e（瀏覽器）。
--->
+#}
 {% set nav_pid = (pid if pid is defined and pid else request.args.get('pid', '')) %}
 {% set show_setup = config.AUTH_MODE != 'session' or (current_user.is_authenticated and current_user.system_role == 'admin') %}
+{# Round 3 review a L2：鍵盤使用者第一個 Tab 就能跳過導覽列（目標由 nav_progress.js 指定為導覽列後的主要內容）。 #}
+<a href="#rt-main" class="visually-hidden-focusable position-absolute top-0 start-0 m-2 btn btn-light btn-sm shadow" style="z-index: 2000;" data-rt-skip>跳到主要內容</a>
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-3 shadow-sm" aria-label="主要導覽"
      data-rt-nav data-pid="{{ nav_pid }}">
     <div class="container-fluid">
@@ -130,4 +132,4 @@
         </div>
     </div>
 </nav>
-<script src="{{ url_for('static', filename='js/nav_progress.js') }}?v=1.0" defer></script>
+<script src="{{ url_for('static', filename='js/nav_progress.js') }}?v=1.1" defer></script>

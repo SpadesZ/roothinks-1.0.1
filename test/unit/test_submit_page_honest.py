@@ -11,7 +11,7 @@ from test_navbar_user_words import _client, nav_app  # noqa: F401  (共用 fixtu
 
 def test_submit_page_is_honest_and_points_to_word_export(nav_app):  # noqa: F811
     raw = _client(nav_app, "user").get("/submit?pid=SUB0001-p").get_data(as_text=True)
-    html = re.sub(r"<!--.*?-->", "", raw, flags=re.S)   # 只看使用者看得到的內容
+    html = re.sub(r"<!--.*?-->|\{#.*?#\}", "", raw, flags=re.S)   # 只看使用者看得到的內容
     for dev_words in ("Exporter", "待接線", "接線前", "exporter API"):
         assert dev_words not in html, f"投稿頁仍寫著開發者用語「{dev_words}」"
     assert "期刊版型輸出還沒有提供" in html

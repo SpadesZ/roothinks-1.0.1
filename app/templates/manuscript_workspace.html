@@ -1,7 +1,7 @@
-<!--
+{#
   檔案路徑: app/templates/manuscript_workspace.html
   產生時間: 2026-07-26 06:30 +08:00
-  版本: v1.3
+  版本: v1.4（20261212 r3a：H1 載入 safe_html.js、存成新版／中文標籤（M3）、預設字級 85%（L4）、跳到主要內容（L2 經 _navbar））
   模組定位:
     手稿三欄工作區（2A Drafter / 2B Sectionar / 2C Fusor）的頁面骨架。
   主要責任:
@@ -25,9 +25,9 @@
     - JS 檔的 ?v= 參數是快取破壞用，改 JS 時要一併調整。
   驗證方式:
     python -m pytest test/unit/test_chapter_perm.py test/unit/test_manuscript_versioning.py -q
--->
+#}
 <!DOCTYPE html>
-<!-- CHANGE_PLAN_STUDY_FLOWB_2026-04-20: MVP prototype - add Word import (.docx) entry points -->
+{# CHANGE_PLAN_STUDY_FLOWB_2026-04-20: MVP prototype - add Word import (.docx) entry points #}
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
@@ -35,7 +35,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
     {# Round 3：共用提示列／確認框／進度條（取代 alert/confirm/prompt）。 #}
-    <script src="{{ url_for('static', filename='js/rt_ui.js') }}?v=1.1"></script>
+    <script src="{{ url_for('static', filename='js/rt_ui.js') }}?v=1.2"></script>
     <script src="{{ url_for('static', filename='js/safe_html.js') }}?v=1.0"></script>
     <title>Roothinks - 寫論文</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
@@ -44,10 +44,10 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/manuscript.css') }}?v=1.6">
     <script>
         (function () {
+            // r3a L4：沒有記錄時與其他頁一樣用 85%（paq.css 的預設）。原本這頁用瀏覽器預設 100%，
+            // 導覽列在 1280 寬就折成兩行，而且 A+／A- 以 85 為基準計算，第一次按 A+ 反而變小。
             const savedSize = localStorage.getItem('globalFontSize');
-            if (savedSize) {
-                document.documentElement.style.fontSize = savedSize + '%';
-            }
+            document.documentElement.style.fontSize = (savedSize || 85) + '%';
         })();
 
         function adjustFontSize(step) {
@@ -65,8 +65,8 @@
 
     {% include '_navbar.html' %}
     <input type="hidden" id="initialPid" value="{{ pid or '' }}">
-    <!-- [presence] 自己的 user id。在線名單要濾掉自己，而 presence_update 可能
-         早於 my-permissions 回來，所以這個值必須同步可得而不是等 API。 -->
+    {# [presence] 自己的 user id。在線名單要濾掉自己，而 presence_update 可能
+         早於 my-permissions 回來，所以這個值必須同步可得而不是等 API。 #}
     <input type="hidden" id="currentUserId"
            value="{{ current_user.id if current_user.is_authenticated else '' }}">
 
@@ -128,13 +128,13 @@
                 <div class="global-bar px-3 py-2 bg-white border-bottom d-flex align-items-center gap-2">
                     <div class="input-group input-group-sm flex-grow-1">
                         <span class="input-group-text bg-white fw-bold">論文標題</span>
-                        <!-- maxlength 對齊 Project.name / research_title 的 VARCHAR(300)。
-                             這個欄位改了就是改專案題目（離開欄位時寫回）。 -->
+                        {# maxlength 對齊 Project.name / research_title 的 VARCHAR(300)。
+                             這個欄位改了就是改專案題目（離開欄位時寫回）。 #}
                         <input type="text" class="form-control fw-bold" id="paperTitle" maxlength="300"
                                placeholder="輸入論文標題…" aria-label="論文標題" value="{{ initial_title or pid }}">
                     </div>
-                    <!-- [v1.8] 版本改為選單：版本號由伺服器指派，不再讓使用者手打。
-                         舊的自由輸入框可以打回既有版號，會靜默覆蓋該版內容。 -->
+                    {# [v1.8] 版本改為選單：版本號由伺服器指派，不再讓使用者手打。
+                         舊的自由輸入框可以打回既有版號，會靜默覆蓋該版內容。 #}
                     <div class="input-group input-group-sm" style="width: 165px;">
                         <span class="input-group-text small" title="全文版本">全文版本</span>
                         <select class="form-select form-select-sm" id="globalVersion"
@@ -157,9 +157,9 @@
                     </button>
                     <button type="button" class="btn btn-sm btn-success fw-bold" id="btnExportWord"><i class="bi bi-download me-1"></i>匯出 Word</button>
                     
-                    <!-- NOTE(NOTE-038) Word 貼上會把每 ~70 字元的硬斷行變成真的 <br>
+                    {# NOTE(NOTE-038) Word 貼上會把每 ~70 字元的硬斷行變成真的 <br>
                          （正式站實測單一版本 146 個，全部落在句子中間）。刻意做成手動按鈕：
-                         這是在改使用者的稿件，而且清理後不自動存檔，重整即可放棄。 -->
+                         這是在改使用者的稿件，而且清理後不自動存檔，重整即可放棄。 #}
                     <button class="btn btn-sm btn-outline-secondary fw-bold shadow-sm ms-2" onclick="wsApp.soed.cleanupHardWraps()" title="移除從 Word 貼上時殘留的句中硬換行（清理後需自行按 Save 才會保存）">
                         <i class="bi bi-text-wrap me-1"></i>清理硬換行
                     </button>
@@ -214,8 +214,8 @@
                         <i class="bi bi-file-earmark-word me-1" aria-hidden="true"></i>匯入 Word 到章節
                     </button>
 
-                    <!-- [v1.8] 章節版本選單。選取舊版可載入該版內容；
-                         之後按存檔會建立新版（max+0.1），被選的舊版原檔保留不動。 -->
+                    {# [v1.8] 章節版本選單。選取舊版可載入該版內容；
+                         之後按存檔會建立新版（max+0.1），被選的舊版原檔保留不動。 #}
                     <div class="input-group input-group-sm" style="width: 180px;">
                         <span class="input-group-text small px-1" title="章節版本">章節版本</span>
                         <select class="form-select form-select-sm px-1" id="sectionVersion"
@@ -228,13 +228,13 @@
                         <i class="bi bi-floppy-fill" aria-hidden="true"></i> 存成新版
                     </button>
 
-                    <!-- [v1.8] 自動存檔狀態。停筆 1.5 秒觸發，寫入草稿而不產生版本。 -->
+                    {# [v1.8] 自動存檔狀態。停筆 1.5 秒觸發，寫入草稿而不產生版本。 #}
                     <span id="autosaveStatus" class="small text-muted ms-1" style="min-width:104px;"></span>
                     <button id="btnScientificReview" type="button" class="btn btn-sm btn-outline-secondary">科學證據建議</button>
 
-                    <!-- 章節完成比例（NOTE-036）。owner／editor 可填所有章節，
+                    {# 章節完成比例（NOTE-036）。owner／editor 可填所有章節，
                          限定編輯只可填被指派的章節，檢視者唯讀。
-                         min/max 只是體驗優化，真正的 clamp 與授權都在伺服器。 -->
+                         min/max 只是體驗優化，真正的 clamp 與授權都在伺服器。 #}
                     <div class="input-group input-group-sm ms-1" style="width: 132px;">
                         <span class="input-group-text small px-1" title="本章節完成比例">完成</span>
                         <input type="number" class="form-control form-control-sm text-end px-1"
@@ -247,12 +247,12 @@
 
                     <div class="vr mx-1"></div>
 
-                    <!-- [collab] 章節協作：角色標示、指派、留言 -->
+                    {# [collab] 章節協作：角色標示、指派、留言 #}
                     <span id="collabRoleBadge" class="badge bg-secondary" title="你在本專案的角色"></span>
 
-                    <!-- [presence] 在線協作者。同一章節可以有多人同時寫入（總編輯與
+                    {# [presence] 在線協作者。同一章節可以有多人同時寫入（總編輯與
                          owner 可寫所有章節），撞在一起不會壞但雙方互不知情，
-                         這裡讓大家至少知道還有誰在。刻意不顯示誰在改哪一章。 -->
+                         這裡讓大家至少知道還有誰在。刻意不顯示誰在改哪一章。 #}
                     <span id="presenceChip" class="badge bg-light text-dark border"
                           style="display:none; cursor:default;"></span>
 
@@ -294,8 +294,8 @@
                         <button type="button" class="btn btn-light border" title="編號清單" onmousedown="event.preventDefault();" onclick="wsApp.soed.formatText('orderedList', null, 'editor')"><i class="bi bi-list-ol"></i></button>
                     </div>
 
-                    <!-- 清單層級：indent/outdent 只在 <li> 內生效（見 manuscript_soed.js formatText），
-                         否則 execCommand('indent') 會把段落包成 blockquote 而不是降一層。 -->
+                    {# 清單層級：indent/outdent 只在 <li> 內生效（見 manuscript_soed.js formatText），
+                         否則 execCommand('indent') 會把段落包成 blockquote 而不是降一層。 #}
                     <div class="btn-group btn-group-sm ms-1">
                         <button type="button" class="btn btn-light border" title="清單降一層（第 2／3 層）" onmousedown="event.preventDefault();" onclick="wsApp.soed.formatText('indent', null, 'editor')"><i class="bi bi-text-indent-left"></i></button>
                         <button type="button" class="btn btn-light border" title="清單升一層" onmousedown="event.preventDefault();" onclick="wsApp.soed.formatText('outdent', null, 'editor')"><i class="bi bi-text-indent-right"></i></button>
@@ -333,10 +333,10 @@
                                 <option value="한국어">한국어</option>
                             </select>
                         </div>
-                        <!-- 這個徽章原本是寫死的 bg-success/Online：socket 從未連上時
+                        {# 這個徽章原本是寫死的 bg-success/Online：socket 從未連上時
                              它照樣顯示綠燈。CORS 擋掉 websocket 那次，它正是讓人誤判
                              「連線正常」而繞遠路的來源。初始狀態改為未連線，實際狀態由
-                             manuscript_soed.js 的 connect/disconnect/connect_error 更新。 -->
+                             manuscript_soed.js 的 connect/disconnect/connect_error 更新。 #}
                         <span class="badge bg-secondary border border-light me-1"
                               id="socketStatusBadge" title="尚未建立連線">連線中…</span>
                         <button class="btn btn-sm btn-outline-light py-0 border-0" onclick="wsApp.hidePanel('2A')" title="隱藏 AI 起草" aria-label="隱藏 AI 起草"><i class="bi bi-eye-slash" aria-hidden="true"></i></button>
@@ -475,8 +475,8 @@
         </div>
     </div>
 
-    <!-- [collab] 章節撰寫指派。只有 editor 以上看得到開啟按鈕；
-         伺服器端另有 can_assign_sections 把關，前端隱藏僅為體驗。 -->
+    {# [collab] 章節撰寫指派。只有 editor 以上看得到開啟按鈕；
+         伺服器端另有 can_assign_sections 把關，前端隱藏僅為體驗。 #}
     <div class="modal fade" id="chapterAssignModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
@@ -493,8 +493,8 @@
                         <strong>檢視者</strong>看得到所有章節並可留言，但不能編輯。
                     </p>
 
-                    <!-- [collab] owner 專屬開關：階段性放行限定編輯檢視全文與互評。
-                         只放寬「讀取」，寫入權永遠只限被指派章節。 -->
+                    {# [collab] owner 專屬開關：階段性放行限定編輯檢視全文與互評。
+                         只放寬「讀取」，寫入權永遠只限被指派章節。 #}
                     <div class="border rounded p-2 mb-3 bg-light" id="collabOpenAccessBox" style="display:none;">
                         <div class="form-check form-switch mb-1">
                             <input class="form-check-input" type="checkbox" id="collabOpenAccessToggle"
@@ -535,10 +535,10 @@
         </div>
     </div>
 
-    <!-- [collab] 章節留言側欄。所有專案成員皆可留言，含未被指派該章節的 coauthor。
+    {# [collab] 章節留言側欄。所有專案成員皆可留言，含未被指派該章節的 coauthor。
          注意：display 只能出現一次。先前寫成 "display:none; …; display:flex"
          導致後者覆蓋前者，側欄一進頁面就展開並蓋住 2A Drafter 面板。
-         隱藏／顯示改由 JS 切換 flex 與 none（見 ManuCollab.openComments）。 -->
+         隱藏／顯示改由 JS 切換 flex 與 none（見 ManuCollab.openComments）。 #}
     <div id="chapterCommentBackdrop"
          onclick="wsApp.collab.closeComments()"
          style="display:none; position:fixed; inset:0; z-index:1044;
@@ -547,8 +547,8 @@
          style="display:none; position:fixed; right:0; top:0; bottom:0; width:360px;
                 background:#fff; border-left:1px solid #adb5bd; z-index:1045;
                 box-shadow:-6px 0 24px rgba(0,0,0,.18); flex-direction:column;">
-        <!-- 標題／說明／輸入區都要 flex-shrink-0，否則會被列表擠壓而讓文字被裁切；
-             只有留言列表該吸收剩餘高度。 -->
+        {# 標題／說明／輸入區都要 flex-shrink-0，否則會被列表擠壓而讓文字被裁切；
+             只有留言列表該吸收剩餘高度。 #}
         <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-primary text-white flex-shrink-0">
             <div class="fw-bold small">
                 <i class="bi bi-chat-left-text me-1"></i>章節留言
@@ -598,8 +598,8 @@
                                             <input type="file" class="form-control form-control-sm" id="assetImageUploadInput" accept="image/png,image/jpeg,image/webp">
                                         </div>
                                         <div class="col-md-2">
-                                            <!-- NOTE(NOTE-034) 編號由伺服器依素材庫現況指派，不讓使用者輸入。
-                                                 讓使用者填會產生重複與跳號，而正文的「如 Figure N 所示」是靠這個號碼指涉的。 -->
+                                            {# NOTE(NOTE-034) 編號由伺服器依素材庫現況指派，不讓使用者輸入。
+                                                 讓使用者填會產生重複與跳號，而正文的「如 Figure N 所示」是靠這個號碼指涉的。 #}
                                             <div class="form-control form-control-sm bg-light text-muted" id="assetImageFigId"
                                                  aria-label="Figure 編號（自動指派）">自動編號</div>
                                         </div>

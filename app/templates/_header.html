@@ -1,4 +1,4 @@
-<!--
+{#
   檔案路徑: app/templates/_header.html
   產生時間: 2026-07-26 06:30 +08:00
   版本: v1.2
@@ -21,7 +21,7 @@
     - heartbeat 失敗刻意不處理：下一次心跳會補上，統計以最後一次為準。
   驗證方式:
     python -m pytest test/unit/test_mentor_scope.py -q
--->
+#}
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
@@ -29,7 +29,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
     {# Round 3：共用提示列／確認框／進度條（取代 alert/confirm/prompt）。 #}
-    <script src="{{ url_for('static', filename='js/rt_ui.js') }}?v=1.1"></script>
+    <script src="{{ url_for('static', filename='js/rt_ui.js') }}?v=1.2"></script>
     <script src="{{ url_for('static', filename='js/safe_html.js') }}?v=1.0"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>roothinks</title>

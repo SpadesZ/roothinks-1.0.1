@@ -48,6 +48,7 @@ def test_cube_generation_and_model_format_error_message(logged_in, site):
     # 1) 模型回不能用的格式 → 白話原因，沒有 HTTP 代碼、沒有「逾時」的猜測。
     label_x = drv.find_element(By.ID, "label-x")
     good_label = label_x.get_attribute("value")
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", label_x)
     label_x.clear()
     label_x.send_keys("bad-format 測試軸")
     _click(drv, drv.find_element(By.ID, "btn-run-cube"))
@@ -59,6 +60,7 @@ def test_cube_generation_and_model_format_error_message(logged_in, site):
 
     # 2) 改回正常軸名稱 → 立方體畫出來，錯誤訊息消失。
     label_x = drv.find_element(By.ID, "label-x")
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", label_x)
     label_x.clear()
     label_x.send_keys(good_label or "退火方法")
     _click(drv, drv.find_element(By.ID, "btn-run-cube"))
@@ -72,7 +74,8 @@ def test_promote_opens_the_formal_project_with_next_step(logged_in, site):
     drv = logged_in
     temp = site["temp_pid"]
     _open(drv, site, f"/paq/{temp}")
-    B.wait_for(drv, lambda d: d.find_element(By.ID, "label-x"), 20)
+    # 真實順序：採用 AI 的分類軸 → 馬上按「轉成正式研究」。採用後的提示條不可以蓋住右上角的轉正按鈕（r3a L3）。
+    _accept_fresh_taxonomy(drv)
     _click(drv, drv.find_element(By.CSS_SELECTOR, "button[onclick='openPromoteModal()']"))
     confirm = B.wait_for(drv, lambda d: next((b for b in d.find_elements(By.CSS_SELECTOR, "#promoteModal button.btn-danger")
                                               if b.is_displayed()), None), 10)

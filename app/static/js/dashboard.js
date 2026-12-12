@@ -2,7 +2,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 檔案路徑: roothinks/app/static/js/dashboard.js
 // 產生時間: 2026-07-19 11:40 +08:00
-// 版本: v2.2（r3a M3／L7：沒有負責人時顯示「未填寫負責人」，不顯示 Unknown）
+// 版本: v2.3（r3a L1：表單錯誤放在欄位旁、焦點移到欄位、aria-invalid；開啟時焦點在專案名稱；v2.2 r3a M3／L7：沒有負責人時顯示「未填寫負責人」，不顯示 Unknown）
 // 模組定位:
 //   Dashboard 專案管理中心前端:專案列表、建立/編輯 modal、刪除流程。
 // 主要責任: 初始化 Dashboard 專案清單、workflow status、成員選單與導頁狀態，依 server 授權結果顯示操作。
@@ -24,6 +24,15 @@
 // ------------------------------------------------------------------------------
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Round 3 review a L1：開啟新增／編輯視窗時，焦點直接在第一個要填的欄位（專案名稱）。
+    const createModalEl = document.getElementById('createModal');
+    if (createModalEl) {
+        createModalEl.addEventListener('shown.bs.modal', () => {
+            const nameEl = document.getElementById('c_name');
+            if (nameEl && !nameEl.disabled) nameEl.focus();
+        });
+        createModalEl.addEventListener('hidden.bs.modal', clearCreateFormError);
+    }
     const params = new URLSearchParams(window.location.search);
     const initialStatus = params.get('status') === 'formal' ? 'formal' : 'temp';
     switchDashboardView(initialStatus);
@@ -41,7 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
 const SHOW_MEMBERS_MENU = false;
 
 const MEMBERS_MENU_ITEM = (safePidJs) => SHOW_MEMBERS_MENU
-    ? `<li><a class="dropdown-item" href="#" onclick="openMembersModal('${safePidJs}')"><i class="bi bi-people me-2"></i>成員管理 (Members)</a></li>`
+    ? `<li><a class="dropdown-item" href="#" onclick="openMembersModal('${safePidJs}')"><i class="bi bi-people me-2"></i>成員管理</a></li>`
     : '';
 
 /**
@@ -77,7 +86,7 @@ const WORKFLOW_LABELS = {
     manuscript: '寫論文', submit: '投稿',
 };
 const WORKFLOW_STATUS_LABELS = {
-    complete: '完成', ready: '可進行', working: '進行中',
+    complete: '完成', ready: '可開始', working: '進行中',
     blocked: '等前一步', empty: '未開始',
 };
 const WORKFLOW_TONE = {
@@ -275,9 +284,9 @@ function renderTempCards(projects) {
             : `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2">${escapeHtml(projectId)}</span>`;
             
         const actionMenu = isReadonly
-            ? `<li><a class="dropdown-item" href="#" onclick="openCreateModal('${safePidJs}', true)"><i class="bi bi-eye me-2"></i>檢視 (View)</a></li>
+            ? `<li><a class="dropdown-item" href="#" onclick="openCreateModal('${safePidJs}', true)"><i class="bi bi-eye me-2"></i>檢視</a></li>
                ${MEMBERS_MENU_ITEM(safePidJs)}`
-            : `<li><a class="dropdown-item" href="#" onclick="openCreateModal('${safePidJs}')"><i class="bi bi-pencil me-2"></i>編輯 (Edit)</a></li>
+            : `<li><a class="dropdown-item" href="#" onclick="openCreateModal('${safePidJs}')"><i class="bi bi-pencil me-2"></i>編輯</a></li>
                ${MEMBERS_MENU_ITEM(safePidJs)}`;
             
         const enterBtn = isReadonly
@@ -299,7 +308,7 @@ function renderTempCards(projects) {
                             <ul class="dropdown-menu dropdown-menu-end shadow">
                                 ${actionMenu}
                                 <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item text-danger" href="#" onclick="deleteProject(event, '${safePidJs}')"><i class="bi bi-trash me-2"></i>刪除 (Delete)</a></li>
+                                <li><a class="dropdown-item text-danger" href="#" onclick="deleteProject(event, '${safePidJs}')"><i class="bi bi-trash me-2"></i>刪除</a></li>
                             </ul>
                         </div>
                     </div>
@@ -379,10 +388,10 @@ function renderFormalCards(projects) {
                                 <i class="bi bi-three-dots-vertical"></i>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow">
-                                <li><a class="dropdown-item" href="#" onclick="openCreateFormalModal('${safePidJs}')"><i class="bi bi-pencil me-2"></i>編輯 (Edit)</a></li>
+                                <li><a class="dropdown-item" href="#" onclick="openCreateFormalModal('${safePidJs}')"><i class="bi bi-pencil me-2"></i>編輯</a></li>
                                 ${MEMBERS_MENU_ITEM(safePidJs)}
                                 <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item text-danger" href="#" onclick="deleteProject(event, '${safePidJs}')"><i class="bi bi-trash me-2"></i>刪除 (Delete)</a></li>
+                                <li><a class="dropdown-item text-danger" href="#" onclick="deleteProject(event, '${safePidJs}')"><i class="bi bi-trash me-2"></i>刪除</a></li>
                             </ul>
                         </div>
                     </div>
@@ -468,11 +477,11 @@ function openCreateModal(pid = null, readOnly = false) {
         isEdit = !readOnly;
         editPid = isEdit ? pid : null;
         
-        titleEl.innerHTML = readOnly ? `<i class="bi bi-eye"></i> 檢視研究構想 #${pid}` : `<i class="bi bi-pencil-square"></i> 編輯待擬研究 (Edit Project: #${pid})`;
+        titleEl.innerHTML = readOnly ? `<i class="bi bi-eye"></i> 檢視研究構想 #${pid}` : `<i class="bi bi-pencil-square"></i> 編輯待擬研究 #${pid}`;
         
         if (btnEl) {
             btnEl.className = 'btn btn-primary px-4';
-            btnEl.innerHTML = '<i class="bi bi-save"></i> 更新專案 (Update)';
+            btnEl.innerHTML = '<i class="bi bi-save"></i> 更新專案';
             if (readOnly) btnEl.classList.add('d-none'); else btnEl.classList.remove('d-none');
         }
 
@@ -491,7 +500,7 @@ function openCreateModal(pid = null, readOnly = false) {
         if(btnEl) {
             btnEl.classList.remove('d-none');
             btnEl.className = 'btn btn-primary px-4';
-            btnEl.innerHTML = '<i class="bi bi-rocket-takeoff"></i> 建立專案 (Create)';
+            btnEl.innerHTML = '<i class="bi bi-rocket-takeoff"></i> 建立專案';
         }
         // 獨立研究預設不要求署名或教授；需要時使用 Add Person。
     }
@@ -528,7 +537,7 @@ function openCreateFormalModal(pid = null, readOnly = false) {
         
         if (btnEl) {
             btnEl.className = 'btn btn-success px-4';
-            btnEl.innerHTML = '<i class="bi bi-save"></i> 更新正式專案 (Update)';
+            btnEl.innerHTML = '<i class="bi bi-save"></i> 更新正式專案';
             if (readOnly) btnEl.classList.add('d-none'); else btnEl.classList.remove('d-none');
         }
 
@@ -634,7 +643,7 @@ function addMemberRow(data = null) {
     div.innerHTML = `
         <div class="card-body p-3">
             <div class="d-flex justify-content-between mb-2">
-                <h6 class="fw-bold text-info"><i class="bi bi-person-vcard"></i> 成員資料 (Member Profile)</h6>
+                <h6 class="fw-bold text-info"><i class="bi bi-person-vcard"></i> 成員資料</h6>
                 <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="this.closest('.member-card').remove()">
                     <i class="bi bi-trash"></i> 移除
                 </button>
@@ -642,7 +651,7 @@ function addMemberRow(data = null) {
             
             <div class="row g-2 mb-2">
                 <div class="col-md-6">
-                    <label class="small text-muted">角色 (Role)</label>
+                    <label class="small text-muted">角色</label>
                     <select class="form-select form-select-sm role-select">
                         <option value="主持人 (Principal Investigator)" ${isPrincipalInvestigator(role) ? 'selected' : ''}>1. 主持人 (Principal Investigator)</option>
                         <option value="共同主持人 (Co-PI)" ${role.includes('共同主持人') ? 'selected' : ''}>2. 共同主持人 (Co-PI)</option>
@@ -762,20 +771,38 @@ function removeEmailField(btn) {
 }
 
 // v1.9: modal 內 inline 錯誤顯示(取代阻塞式 alert)
-function showCreateFormError(msg) {
-    const box = document.getElementById('create-form-error');
-    if (box) {
-        box.textContent = msg;
-        box.classList.remove('d-none');
-        box.scrollIntoView({ block: 'nearest' });
-    } else {
-        RtUI.notify(msg); // 後備:error div 不存在時退回 alert
+/**
+ * 表單錯誤（Round 3 review a L1）：有對應欄位時把訊息放在欄位旁邊、標 aria-invalid、把焦點移過去；
+ * 沒有單一欄位（例如署名規則）時才用表單底部的提示框，並把焦點移到 field（若有）。
+ */
+function showCreateFormError(msg, field) {
+    const feedback = field && field.id ? document.getElementById(field.id + '-error') : null;
+    if (field) {
+        field.classList.add('is-invalid');
+        field.setAttribute('aria-invalid', 'true');
     }
+    if (feedback) {
+        feedback.textContent = msg;
+    } else {
+        const box = document.getElementById('create-form-error');
+        if (box) {
+            box.textContent = msg;
+            box.classList.remove('d-none');
+            box.scrollIntoView({ block: 'nearest' });
+        } else {
+            RtUI.notify(msg);
+        }
+    }
+    if (field && typeof field.focus === 'function') field.focus();
 }
 
 function clearCreateFormError() {
     const box = document.getElementById('create-form-error');
     if (box) box.classList.add('d-none');
+    document.querySelectorAll('#projectForm .is-invalid').forEach(el => {
+        el.classList.remove('is-invalid');
+        el.removeAttribute('aria-invalid');
+    });
 }
 
 // v1.9: 非阻塞成功提示(右下角自動消失)
@@ -801,7 +828,7 @@ async function submitCreate() {
 
     // v1.9: 必填與後端/UI 星號一致——只有專案名稱必填,其餘欄位選填。
     if (!name) {
-        showCreateFormError("請填寫「專案名稱 (Project Name)」。");
+        showCreateFormError('請填寫「專案名稱」。', document.getElementById('c_name'));
         return;
     }
 
@@ -851,7 +878,9 @@ async function submitCreate() {
     }
     for (const m of members) {
         if (!(m.name.en.surname || m.name.en.given || m.name.original.surname || m.name.original.given)) {
-            showCreateFormError('請填寫列名者姓名，或移除空白署名。');
+            const idx = members.indexOf(m);
+            const card = memberCards[idx];
+            showCreateFormError('請填寫列名者姓名，或移除空白署名。', card ? card.querySelector('.org-surname, .en-surname') : null);
             return;
         }
     }

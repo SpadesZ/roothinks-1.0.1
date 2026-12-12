@@ -1,7 +1,7 @@
-<!-- Roothinks source maintenance contract
+{# Roothinks source maintenance contract
   上下游: Flask route 注入 session/PID/initial data，模板載入 static CSS/JS，使用者操作再回到後端 API。
--->
-<!--
+#}
+{#
   檔案路徑: app/templates/auth/register.html
   產生時間: 2026-07-26 00:40 +08:00
   版本: v2.0
@@ -23,7 +23,7 @@
     - Bootstrap 5 風格與其他頁面一致。
   驗證方式:
     python -m pytest test/unit/test_email_auth.py -q
--->
+#}
 {% include '_header.html' %}
 
 <div class="container" style="max-width: 460px; margin-top: 80px;">

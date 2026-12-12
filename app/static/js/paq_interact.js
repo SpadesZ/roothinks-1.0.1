@@ -334,7 +334,9 @@ function showTaxonomyPreview(data) {
                     } catch (e) {
                         RtUI.notify('復原失敗：' + e.message + '。你原本的內容仍顯示在畫面上，可按「AI 依我的修改優化」旁的儲存再試。', 'danger');
                     }
-                } }
+                } },
+                // r3a L3：右上角是「轉成正式研究」，提示放左下角才不會蓋住它。
+                placement: 'bottom-start'
             });
         } catch (e) {
             accept.disabled = false;
