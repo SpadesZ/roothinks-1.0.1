@@ -1,6 +1,6 @@
 // Roothinks source maintenance contract
 // 檔案路徑: app/static/js/safe_html.js
-// 建立時間: 2026-12-12 +08:00；版本: v1.0（Round 3 F7／審查 r3a H1：Manuscript 儲存型 XSS）
+// 建立時間: 2026-12-12 +08:00；版本: v1.1（v1.1 沒有網址的圖片拿掉、沒有 alt 的圖片給空 alt（axe image-alt）；v1.0 Round 3 F7／審查 r3a H1：Manuscript 儲存型 XSS）
 // 模組定位: 全站共用的「不可信文字／不可信 HTML」輸出工具（window.RtSafeHtml）。
 // 主要責任:
 //   1. appendText(el, text)：把純文字放進元素，換行變成 <br>，其他一律是文字節點（不解析 HTML）。
@@ -77,7 +77,14 @@
                     parent.removeChild(child);
                 } else {
                     _cleanAttrs(child);
-                    _walk(child);
+                    if (tag === 'IMG' && !child.getAttribute('src')) {
+                        parent.removeChild(child);   // 網址被拿掉（或本來就沒有）的圖片什麼都顯示不了，只會留下沒有說明的空框
+                    } else {
+                        // 沒有替代文字的圖片：報讀軟體會唸出檔名或網址。給空的 alt（當成裝飾圖），
+                        // 有說明的圖片（插入素材時用圖說當 alt）不受影響。
+                        if (tag === 'IMG' && !child.hasAttribute('alt')) child.setAttribute('alt', '');
+                        _walk(child);
+                    }
                 }
             } else if (child.nodeType !== 3) {
                 parent.removeChild(child);  // 註解、處理指令等一律不留

@@ -1,7 +1,7 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_pages.py
 # 建立時間: 2026-12-11 +08:00；版本: v1.3（Round 3 F4/F5/F6/F7/U4/U5；v1.1 本機 CDN 被擋時明講跳過哪幾項；
-#   v1.2 手機寬度的主要控制項檢查（不只看 scrollWidth）、更廣的內部用語清單；v1.3 跳到主要內容、導覽列一行（本機缺 CDN 時跳過））
+#   v1.2 手機寬度的主要控制項檢查（不只看 scrollWidth）、更廣的內部用語清單；v1.3 跳到主要內容（從文件開頭按 Tab）、導覽列一行（本機缺 CDN 時跳過））
 # 目的: 每個主要頁面在 1280×800 與 390×844 兩種寬度下：沒有左右捲動、沒有 JS 錯誤、axe-core 沒有 critical/serious；
 #   導覽列在兩種寬度都看得到文字標籤與研究進度；空狀態有下一步按鈕；非管理者開 /setup 看到的是說明頁不是 JSON。
 import re
@@ -212,10 +212,19 @@ def test_skip_link_is_the_first_tab_stop(logged_in, site, path):
 
     drv = logged_in
     _open(drv, site, path)
-    drv.execute_script("document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0);")
+    # 從頁面開頭開始按 Tab（像剛打開頁面的使用者）。Chrome 會從「上一個焦點或選取範圍的位置」接著走，
+    # 只 blur() 不夠：清掉選取範圍，再在 <body> 最前面放一個暫時元素、聚焦後移除，起點就回到文件開頭。
+    loaded_focus = drv.execute_script(
+        "var a = document.activeElement; return a && a !== document.body ? (a.id || a.className || a.tagName) : ''")
+    drv.execute_script("""
+        window.getSelection && window.getSelection().removeAllRanges();
+        var t = document.createElement('span'); t.tabIndex = -1;
+        document.body.insertBefore(t, document.body.firstChild); t.focus(); t.remove();
+        window.scrollTo(0, 0);""")
     ActionChains(drv).send_keys(Keys.TAB).perform()
     first = drv.execute_script("var a = document.activeElement; return a ? (a.innerText || a.getAttribute('aria-label') || a.tagName) : ''")
-    assert "跳到主要內容" in first, f"{path}：第一個 Tab 停在「{first}」，不是跳到主要內容"
+    assert "跳到主要內容" in first, (
+        f"{path}：第一個 Tab 停在「{first[:60]}」，不是跳到主要內容（載入後的焦點：{loaded_focus or 'body'}）")
     ActionChains(drv).send_keys(Keys.ENTER).perform()
     time.sleep(0.3)
     inside_nav = drv.execute_script("var a = document.activeElement; return !!(a && a.closest('[data-rt-nav]')) || a === document.body")
