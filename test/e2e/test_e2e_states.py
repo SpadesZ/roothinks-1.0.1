@@ -175,3 +175,17 @@ def test_paq_header_labels_do_not_overlap_their_values(site, width):
         assert not overlaps, f"寬度 {width}：標籤壓在值上（標籤底, 值頂）：{overlaps}"
     finally:
         drv.quit()
+
+
+def test_paq_panel_header_buttons_are_at_least_24px(logged_in, site):
+    """CI 的 axe 加了 wcag22aa 之後，Chrome 抓到 PAQ 三個區塊標頭的放大／收合／全螢幕按鈕小於 24×24（target-size，WCAG 2.5.8）。
+    WebKitGTK 的版面剛好落在「間距足夠」的例外裡，axe 不報；所以這裡直接量按鈕大小，兩種瀏覽器都一樣嚴。"""
+    drv = logged_in
+    _open(drv, site, "/paq?pid={temp}", settle=2.5)
+    sizes = drv.execute_script(
+        "return Array.from(document.querySelectorAll('button[onclick^=\"toggleMaximize\"], button[onclick^=\"togglePanel\"],"
+        " button[onclick=\"requestCubeFullscreen()\"]')).map(function (b) {"
+        "  var r = b.getBoundingClientRect(); return [b.getAttribute('aria-label'), Math.round(r.width), Math.round(r.height)]; });")
+    assert len(sizes) >= 7, f"找不到 PAQ 區塊標頭的按鈕：{sizes}"
+    small = [s for s in sizes if s[1] < 24 or s[2] < 24]
+    assert not small, f"PAQ 區塊標頭按鈕小於 24×24 px（名稱, 寬, 高）：{small}"
