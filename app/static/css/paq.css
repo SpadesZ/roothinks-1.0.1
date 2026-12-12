@@ -6,7 +6,7 @@
  * 維護邊界: 不得用全域 selector 破壞其他工作台；窄視窗、捲動容器、鍵盤焦點與可讀對比必須保留。
  * 驗證: python -m pytest test/integration_smoke/test_routes_smoke.py -q；再以登入後瀏覽器檢查對應頁面。
  */
-/* 路徑(./app/static/css/paq.css) #版本 v2.7 #更版時間 20260223-0107 */
+/* 路徑(./app/static/css/paq.css) #版本 v2.8 #更版時間 20261212（窄螢幕三區塊上下排列，審查 r3a M1） */
 /* ==========================================================================
  */
 :root {
@@ -184,4 +184,51 @@ body {
 /* Utility */
 .cursor-pointer {
     cursor: pointer;
+}
+/* === 5. 窄螢幕（Round 3 審查 r3a M1／F4）===
+ * 三個區塊（分類軸、研究立方體、AI 討論）在 lg 以下改成上下排列，每一塊都是滿版寬度，用頁面捲動往下看；
+ * 舊版維持左右並排（30% / 40% / 其餘、各有 min-width），447 px 寬時立方體與 AI 討論在畫面外、也捲不到。
+ * 拖曳寬度的把手在窄螢幕沒有意義，先藏起來；用 !important 蓋過拖曳時寫在元素上的 width。 */
+@media (max-width: 991.98px) {
+    .paq-shell {
+        height: auto !important;
+        overflow: visible !important;
+    }
+    #workspace-container {
+        flex-direction: column !important;
+        height: auto;
+        min-height: 0;
+        overflow: visible !important;
+    }
+    #workspace-container > .panel-box {
+        width: 100% !important;
+        min-width: 0 !important;
+        flex: 0 0 auto !important;
+        border-right: 0 !important;
+        border-bottom: 1px solid #dee2e6;
+    }
+    #workspace-container > .resizer {
+        display: none !important;
+    }
+    #panel-tax .panel-body {
+        overflow: visible;
+    }
+    #panel-cube {
+        height: 460px;
+    }
+    #panel-chat {
+        height: 420px;
+    }
+    .project-header-block {
+        height: auto !important;
+    }
+    .project-header-block > .card-body {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+    .project-header-block > .card-body > .ms-3 {
+        margin-left: 0 !important;
+    }
 }

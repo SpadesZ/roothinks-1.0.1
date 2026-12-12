@@ -551,6 +551,11 @@
                 RtUI.notify('請至少勾選 2 篇文獻進行比較！');
                 return;
             }
+            // 窄螢幕的側欄是蓋在工作區上的滿版面板（審查 r3a H2）；開始比較就收起來，讓使用者看得到進度與「停止比較」。
+            const sv = window.studyView;
+            if (sv && !sv.isSidebarCollapsed && window.matchMedia && window.matchMedia('(max-width: 767.98px)').matches) {
+                sv.toggleSidebar();
+            }
             this.runCompare(core, ids, ids[0]);
         }
 

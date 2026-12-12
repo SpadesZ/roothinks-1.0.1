@@ -232,6 +232,38 @@ def test_study_compare_from_the_sidebar_on_the_real_backend(logged_in, site):
     B.assert_no_js_errors(drv)
 
 
+def test_study_compare_at_phone_width(site):
+    """審查 r3a H2：390 px 寬時打開「文獻選取」，勾選方塊與「生成比較矩陣」都點得到，比較真的跑完。
+    舊版側欄約 540 px 寬、放在 overflow:hidden 的容器裡，勾選方塊在 x=515 以外，手機上無法開始比較。"""
+    drv = B.make_driver(390, 844)
+    try:
+        B.login(drv, site)
+        _open(drv, site, "/study?pid={pid}")
+        B.wait_for(drv, lambda d: d.execute_script("return !!(window.studyCore && window.studyMatrixView)"), 30)
+        gap = B.local_cdn_gap(drv)
+        if gap:
+            import pytest
+            pytest.skip(gap)
+        width = B.emulate_width(drv, 390)
+        drv.find_element(By.CSS_SELECTOR, "button[title='文獻選取']").click()
+        B.wait_for(drv, lambda d: len(d.find_elements(By.CSS_SELECTOR, ".paper-checkbox")) >= 2, 15)
+        time.sleep(0.8)  # 側欄展開的動畫
+        problems = B.key_controls_problems(drv, [".paper-checkbox", "#tab-papers button.btn-success"], width)
+        assert not problems, f"手機寬度 {width} 時文獻選取點不到：{problems}"
+        for cb in [c for c in drv.find_elements(By.CSS_SELECTOR, ".paper-checkbox") if c.is_displayed()][:2]:
+            if not cb.is_selected():
+                cb.click()
+        drv.find_element(By.CSS_SELECTOR, "#tab-papers button.btn-success").click()
+        B.wait_for(drv, lambda d: "研究矩陣" in d.find_element(By.ID, "matrixContainer").text, 30)
+        assert drv.execute_script("return document.getElementById('sidebar-pane').classList.contains('collapsed')"), \
+            "開始比較後側欄沒有收起來，手機上看不到進度與結果"
+        problems = B.key_controls_problems(drv, ["#matrixContainer"], width)
+        assert not problems, f"比較結果在手機寬度看不到：{problems}"
+        B.assert_no_js_errors(drv)
+    finally:
+        drv.quit()
+
+
 def test_study_compare_render_failure_is_not_called_a_network_error(logged_in, site):
     """結果已從伺服器回來、只是畫面顯示失敗時，不可以告訴使用者「連不上伺服器」（舊版兩種失敗同一句話）。"""
     drv = logged_in
