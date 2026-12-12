@@ -19,6 +19,8 @@
         /* Round 3（WCAG 2.4.11）：右下角固定的「AI 找文獻」鈕會蓋住頁面最底部、靠右的按鈕（例如步驟 4 的「停止處理」）。
            底部留白讓最後的內容一定能捲到它上面。 */
         body.bg-light { padding-bottom: 96px; }
+        /* 鍵盤移動焦點或捲到某個元素時，留出右下角按鈕的高度，焦點不會停在它底下。 */
+        html { scroll-padding-bottom: 88px; }
         /* 2.3 Pipeline Table Specific Styles */
         
         /* Log Box: 模擬終端機風格，自動滾動 */
