@@ -2,7 +2,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 檔案路徑: roothinks/app/static/js/study_view.js
 // 產生時間: 2026-07-05 02:50 +08:00
-// 版本: v3.3
+// 版本: v3.4（20261212 Round 3 U4：維度篩選標題改中文）
 // 模組定位:
 //   Study View Controller。Sidebar/Tab 切換、Fulltext(Block/Reflow) 渲染、
 //   Matrix 表格渲染與 Cell 點擊事件。MVP/Prototype 定位。
@@ -1186,7 +1186,7 @@ class StudyView {
     _updateDimensionFilters(dimensions) {
         if(!this.filterMenu) return;
         
-        let html = `<li><h6 class="dropdown-header">顯示維度 (Toggle)</h6></li>
+        let html = `<li><h6 class="dropdown-header">顯示維度</h6></li>
                     <li><hr class="dropdown-divider"></li>`;
         
         dimensions.forEach((dim, idx) => {
