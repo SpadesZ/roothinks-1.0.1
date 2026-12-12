@@ -243,3 +243,12 @@ body {
 .rt-wf--blocked { background: #495057; color: #fff; }
 .rt-wf--empty { background: #f8f9fa; color: #495057; border-color: #ced4da; }
 .rt-progress-list:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
+
+/* R3b／Fix 5：區塊標頭的放大、收合、全螢幕按鈕至少 24×24 px（WCAG 2.2 2.5.8 target-size；CI 的 axe 含 wcag22aa）。 */
+.rt-panel-btn {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}

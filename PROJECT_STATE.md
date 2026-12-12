@@ -33,7 +33,7 @@
 - **階段**：商用等級 Round 3（前端與 UX）評分循環中。Round 3 **審查 b（第 2 輪）79 分**、**SAI 審查 r2 83 分** [reported：專案外 `root-phases/reviews/roothinks-r3b.md`、`sai-roothinks-r2.md` 第 1 行]。
   **Fix 5** 已處理兩份報告的 Medium 與大部分 Low（§3）。下一步是全新的 Round 3 審查 c 與全新的 SAI 審查 r3（§5）。
 - **工作分支**：`claude/commercial-grade-20261211`（origin＝`SpadesZ/roothinks-1.0.1`）。
-- **最後一個改程式或 SAI 的 commit**：Fix 5 的 SAI 文件 commit〔SHA 待補：這個 commit 量不到自己的 SHA，由下一個只改本檔的 commit 補上〕；最後一個改程式的 commit 是 `b9858f5`。CI：由下一個只改本檔的 commit 補上（等 CI 結果出來）
+- **最後一個改程式或 SAI 的 commit**：Fix 5 的 SAI 文件 commit〔SHA 待補：這個 commit 量不到自己的 SHA，由下一個只改本檔的 commit 補上〕；最後一個改程式的 commit 是 PAQ 標頭按鈕 24 px 的修正〔SHA 待補〕（在 SAI 文件 commit 之後；見 §7 run 48983544756）。CI：由下一個只改本檔的 commit 補上（等 CI 結果出來）
   [verified：`git log -1 --format=%h -- app test tests .github docs/SAI.md docs/spec`；`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/<id>/jobs`]。
   之後只改本檔、REPORT.md、HANDOFF.md 的 commit 是正常的，不會讓這一行過時；分支最新的 HEAD 用 §13 第 3 步的指令看。
 - **分支起點**：`codex/integration-hotfix-r7-20261102` @ `a0f0c32`（R7＋熱修 H1–H10 的整合候選）[reported：前一版本檔以 `git merge-base` 核對]。
@@ -132,6 +132,7 @@
 ## 7. 最新測試結果、CI、審查分數與證據連結
 
 - **最後一個改程式或 SAI 的 commit 的 CI**：由下一個只改本檔的 commit 補上（等 CI 結果出來） [verified：`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/<id>/jobs`]。測試數量看 unit 與 e2e job 的 log（不手抄）。
+- **CI run 48983544756**（`adc007f`，Fix 5 第一次推送，2026-12-12T14:07Z）：unit、security-regressions、dependency-audit、frontend-js success；**e2e failure（4 failed, 58 passed）**：Fix 5 把 CI 的 axe 加上 wcag22aa 之後，Chrome 抓到 PAQ 區塊標頭的放大／收合／全螢幕按鈕小於 24×24（target-size），paq-temp／paq-formal × 1280／390 四個。本機 WebKitGTK 的 axe 沒報（落在間距例外），所以本機 e2e 全過卻在 CI 失敗。下一個 commit 把按鈕改成至少 24×24，並加不靠 axe 例外、直接量大小的 `test_e2e_states.py::test_paq_panel_header_buttons_are_at_least_24px`（修正前本機量到 14×19，紅）[verified：`gh api .../jobs/150661699715/logs`]。
 - **CI run 48976866428**（`a1b315b`，審查 b 與 SAI 審查 r2 審的 HEAD，2026-12-12T12:56Z）：五個 job 都是 success [reported：roothinks-r3b §5；sai-roothinks-r2 RT-SAI2-01]。
 - CI run 48972324422（`5efcb78`，2026-12-12T12:07Z 開始，12:15Z 完成）：security-regressions、unit、e2e、frontend-js、dependency-audit 五個 job 都是 success（job id 150625737285／150625737125／150625737270／150625736915／150625737183）；unit 的 log 含新的 `test_project_name_server_validation.py`；dependency-audit 兩次 pip-audit 都是 “No known vulnerabilities found” [verified：`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/48972324422/jobs`]。測試數量看 unit 與 e2e job 的 log。
 - **CI run 48969969274**（`ff2a0bf`，Fix 4 最後一個 commit，2026-12-12T11:41Z）：dependency-audit、frontend-js、security-regressions、unit、e2e 都是 success
