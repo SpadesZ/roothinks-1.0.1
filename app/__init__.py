@@ -2,7 +2,7 @@
 # 上下游: main/create_app 啟動本層，再註冊 Blueprint、DB、Socket、runtime service 供 HTTP/worker 使用。
 # 檔案路徑: app/__init__.py
 # 產生時間: 2026-07-04 18:55 +08:00
-# 版本: v1.8（Round 3 review a M2：模組權限頁依原因說明、不存在的專案回 404、沒有專案的說明頁；v1.7 Round 3 U4：非 API 頁面錯誤改用白話錯誤頁；v1.6 第二輪審查 L5：正式環境拒絕太弱的 SECRET_KEY）
+# 版本: v1.9（r3a L6：CSP connect-src 只放行本站與 Google API；v1.8 Round 3 review a M2：模組權限頁依原因說明、不存在的專案回 404、沒有專案的說明頁；v1.7 Round 3 U4：非 API 頁面錯誤改用白話錯誤頁；v1.6 第二輪審查 L5：正式環境拒絕太弱的 SECRET_KEY）
 # 模組定位:
 #   Roothinks Flask app factory 與啟動期 DB/runtime 初始化。
 # 主要責任: 建立 Flask app、DB、Login、Socket.IO 與各 Blueprint 的唯一組裝入口，按設定初始化 schema/runtime。
@@ -30,6 +30,7 @@
 import json
 import logging
 import os
+import re
 import secrets
 import sqlite3
 import sys
@@ -644,6 +645,11 @@ def create_app(test_config=None):
 
     @app.after_request
     def _apply_security_headers(resp):
+        # Round 3 review a L6：connect-src 原本是 'self' https: wss:（任何 https／wss 主機都能連）。
+        # 只放行：本站（含同主機的 Socket.IO websocket；舊瀏覽器的 'self' 不涵蓋 ws/wss，所以明列）
+        # 與 Google Drive 匯入用到的 Google API 主機。Host 只取合法字元，避免把請求標頭原樣拼進 CSP。
+        _host = request.host if re.fullmatch(r"[A-Za-z0-9.\-]+(:[0-9]{1,5})?", request.host or "") else ""
+        _ws = f"ws://{_host} wss://{_host} " if _host else ""
         csp = (
             os.environ.get("CONTENT_SECURITY_POLICY")
             or "default-src 'self'; "
@@ -651,7 +657,7 @@ def create_app(test_config=None):
             "style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; "
             "img-src 'self' data: blob:; "
             "font-src 'self' https://cdn.jsdelivr.net data:; "
-            "connect-src 'self' https: wss:; "
+            f"connect-src 'self' {_ws}https://www.googleapis.com https://content.googleapis.com https://accounts.google.com; "
             "frame-src 'self' https://content.googleapis.com https://accounts.google.com; "
             "object-src 'none'; "
             "base-uri 'self'; "
