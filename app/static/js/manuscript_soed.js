@@ -2138,10 +2138,15 @@ class ManuSoed {
             // 把插入點放到第一張卡片內文的尾端。卡片內文刻意不加 tabindex：它不是獨立的編輯根，
             // 給它焦點會讓焦點跳回畫布，Tab 在畫布與卡片按鈕之間繞圈（鍵盤陷阱）。
             this.app.editorCanvas.addEventListener('pointerdown', () => { this._lastPointerDown = Date.now(); }, true);
-            this.app.editorCanvas.addEventListener('focus', () => {
+            // Chrome 把卡片內文（內層 contenteditable）當成自己的編輯根，Tab 會直接落在 .card-content，
+            // 所以聽會冒泡的 focusin：焦點落在畫布或某張卡片內文時都檢查插入點（卡片按鈕等其他元素不管）。
+            this.app.editorCanvas.addEventListener('focusin', (ev) => {
                 if (Date.now() - (this._lastPointerDown || 0) < 800) return;
                 const canvas = this.app.editorCanvas;
-                const body = canvas.querySelector('.editor-card .card-content');
+                const target = ev.target;
+                const onBody = !!(target && target.matches && target.matches('.editor-card .card-content'));
+                if (target !== canvas && !onBody) return;
+                const body = onBody ? target : canvas.querySelector('.editor-card .card-content');
                 if (!body || body.getAttribute('contenteditable') === 'false') return;
                 const selection = window.getSelection();
                 if (!selection) return;

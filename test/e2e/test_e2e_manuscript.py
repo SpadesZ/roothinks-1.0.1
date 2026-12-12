@@ -256,7 +256,9 @@ def test_keyboard_only_write_save_push_export_puts_the_new_text_in_the_docx(site
     marker = "KBDONLY7731 鍵盤寫的新句子。"
 
     # 寫：Tab 到章節編輯，插入點要在卡片內文裡（打的字才會被存、被放進全文），直接打字
-    _tab_until(drv, "el.id === 'editorCanvas' && (function () { var s = getSelection(); if (!s.rangeCount) return false;"
+    # WebKit 的焦點落在外層編輯根 #editorCanvas；Chrome 把卡片內文（內層 contenteditable）當成自己的編輯根，
+    # 焦點直接落在 .card-content。兩種都算到了，要求不變：焦點在章節編輯裡，插入點在卡片內文裡。
+    _tab_until(drv, "(el.id === 'editorCanvas' || (el.matches && el.matches('#editorCanvas .card-content'))) && (function () { var s = getSelection(); if (!s.rangeCount) return false;"
                     " var n = s.getRangeAt(0).commonAncestorContainer; n = n.nodeType === 3 ? n.parentNode : n;"
                     " return !!(n && n.closest && n.closest('#editorCanvas .card-content')); })()",
                "章節編輯（插入點在卡片內文裡）")

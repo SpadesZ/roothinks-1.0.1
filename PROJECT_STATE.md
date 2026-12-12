@@ -36,7 +36,7 @@
   依 **OD-16**（2026-12-12 15:04 UTC，「改成95分」）通過門檻是連續兩位不同的全新審查者各自 **>95** 且無 Critical／High，程式審查與 SAI 稽核都一樣。SAI 稽核第一次 >95（r4），還要下一位不同的全新稽核者也 >95 才算通過；程式審查還沒有任何一輪 >95。
   **Fix 7** 處理了審查 d 的 H1、M1～M3 與 L1～L6、L11、L12（L4 只做 SRI 部分、L6 只做測試部分），SAI 審查 r4 的 L1～L6（§3、§7）。下一步是全新的 Round 3 審查 e 與全新的 SAI 審查 r5（§5）。
 - **工作分支**：`claude/commercial-grade-20261211`（origin＝`SpadesZ/roothinks-1.0.1`）。
-- **最後一個改程式或 SAI 的 commit**：**Fix 7 的第 2 個 commit**（SAI 文件與本檔；commit 自己的 SHA 量不到，SHA、CI run 與每個 job 的結果由 Fix 7 收尾、只改本檔的 commit 補在這裡）。Fix 7 的第 1 個 commit `9241fd4` 改程式與測試（審查 d 的 H1、M1～M3、Low）；兩個一起推送，CI 在第 2 個（同一次推送的 HEAD）上跑。
+- **最後一個改程式或 SAI 的 commit**：**Fix 7 的第 3 個 commit**（修 Chrome 上的鍵盤 e2e；commit 自己的 SHA 量不到，SHA、CI run 與每個 job 的結果由 Fix 7 收尾、只改本檔的 commit 補在這裡）。Fix 7 的第 1 個 commit `9241fd4` 改程式與測試（審查 d 的 H1、M1～M3、Low），第 2 個 `0d1c23a` 改 SAI 文件與本檔；`0d1c23a` 的 CI run 49007372213 **失敗**：e2e job 150738011534 在 Chrome 上 `test_keyboard_only_write_save_push_export_puts_the_new_text_in_the_docx` 失敗（1 failed、80 passed），其他 4 個 job 成功。原因：Chrome 把卡片內文（內層 contenteditable）當成自己的編輯根，Tab 直接落在 `.card-content`，測試只認 WebKit 的 `#editorCanvas`；第 3 個 commit 讓測試兩種都認（要求不變：焦點在章節編輯、插入點在卡片內文），並讓 `manuscript_soed.js` 的插入點處理改聽 `focusin`，焦點落在卡片內文時也檢查插入點。
   [verified 方法：`git log -1 --format=%h -- app test tests .github docs/SAI.md docs/spec docs/commercial-grade/ACCEPTANCE_CRITERIA.md`；`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/<run>/jobs` 與 job log]。之後只改本檔、REPORT.md、HANDOFF.md 的 commit 是正常的，不會讓這一行過時。
   前一個記錄：`2b9832a`（Fix 6），CI run 48995337119 五個 job 都是 success（dependency-audit 150699067950、unit 150699068204、security-regressions 150699068247、e2e 150699068347、frontend-js 150699068355）；審查 d 也報告 `006cb64` 的 run 48996476241 success [verified：gh api；reported：roothinks-r3d §6]。
   再前一個：`388badf`（Fix 5），CI run 48984877688 五個 job 都是 success [verified：`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/48984877688/jobs`]。
@@ -56,7 +56,7 @@
 | **SAI 審查 r1 的修正** | RT-SAI-01～14 的文件修正；對照 F3 時找到的後端缺陷（`a8eba27`）；R1-2 測試加斷言（`b63103d`） | 已推送；SAI 審查 r2 評過（83 分，見 §7） |
 | **Fix 5**（`a1b315b..388badf`，7 個 commit，另有本檔的收尾 commit） | 處理 Round 3 審查 b 的 M1～M6、L1～L4、L6、L9、L10（L3 只做一部分），SAI 審查 r2 的 RT-SAI2-01～11（逐項見 §7 的兩張表） | 已推送；CI run 48984877688 成功（§7）；Round 3 審查 c（86 分）與 SAI 審查 r3（90 分）評過，它們的發現由 Fix 6 處理 [reported：兩份報告第 1 行] |
 | **Fix 6**（`8283c8f`、`2b9832a`，收尾 `006cb64`） | 處理 Round 3 審查 c 的 M1、M2、L2～L8（L7 是文件更正），SAI 審查 r3 的 RT-SAI3-M1、L1～L5；記錄 Owner 決策 OD-16（通過門檻 >95）並登錄提議 PA-07（逐項見 §7 的兩張表） | 已推送；CI run 48995337119 success；審查 d（80 分）與 SAI 審查 r4（96 分）評過，它們的發現由 Fix 7 處理 [reported：兩份報告的分數表] |
-| **Fix 7**（兩個 commit：程式與測試 `9241fd4`、SAI 文件與本檔；最後一個改程式或 SAI 的 commit 見 §2） | 處理 Round 3 審查 d 的 H1、M1～M3、L1～L6、L11、L12（L4、L6 各只做一部分），SAI 審查 r4 的 L1～L6（逐項見 §7 的兩張表） | 已推送；CI 見 §2、§7；**待 Round 3 審查 e、SAI 審查 r5** |
+| **Fix 7**（三個 commit：程式與測試 `9241fd4`、SAI 文件與本檔 `0d1c23a`、Chrome 鍵盤 e2e 修正；最後一個改程式或 SAI 的 commit 見 §2） | 處理 Round 3 審查 d 的 H1、M1～M3、L1～L6、L11、L12（L4、L6 各只做一部分），SAI 審查 r4 的 L1～L6（逐項見 §7 的兩張表） | 已推送；CI 見 §2、§7；**待 Round 3 審查 e、SAI 審查 r5** |
 
 **Fix 4 逐項**（每列的 commit 訊息都有先紅紀錄 [reported]；標 [verified] 的是 Fix 4 之後的 SAI 修正與 Fix 5 親自核對；行號以註明的 commit 為準，之後可能偏移，以函式名為準）：
 
@@ -140,7 +140,7 @@
 
 ## 7. 最新測試結果、CI、審查分數與證據連結
 
-- **最後一個改程式或 SAI 的 commit 的 CI**：Fix 7 的第 2 個 commit 的 run（run id 與每個 job 的結果由 Fix 7 收尾的本檔 commit 補上；commit 自己量不到）。
+- **最後一個改程式或 SAI 的 commit 的 CI**：Fix 7 的第 3 個 commit 的 run（`0d1c23a` 的 run 49007372213 失敗，見 §2；run id 與每個 job 的結果由 Fix 7 收尾的本檔 commit 補上；commit 自己量不到）。
 - **CI run 48996476241**（`006cb64`，審查 d 與 SAI 審查 r4 審的 HEAD）：五個 job 都是 success；unit「2263 passed、51 skipped」、e2e「72 passed」[reported：roothinks-r3d §6]。
 - **CI run 48995337119**（`2b9832a`，Fix 6 最後一個改程式或 SAI 的 commit）**success**，五個 job 都是 success（job id 見 §2）；unit job log「2263 passed, 51 skipped」，e2e job log「72 passed」，dependency-audit 兩次 pip-audit 都是 “No known vulnerabilities found” [verified：`gh api .../actions/runs/48995337119/jobs` 與 job log]。
 - **CI run 48985790730**（`becc05e`，審查 c 與 SAI 審查 r3 審的 HEAD）：五個 job 都是 success [reported：roothinks-r3c、sai-roothinks-r3]。
