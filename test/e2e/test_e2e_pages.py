@@ -1,6 +1,7 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_pages.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 F4/F5/F6/F7/U4/U5；v1.1 本機 CDN 被擋時明講跳過哪幾項）
+# 建立時間: 2026-12-11 +08:00；版本: v1.2（Round 3 F4/F5/F6/F7/U4/U5；v1.1 本機 CDN 被擋時明講跳過哪幾項；
+#   v1.2 手機寬度的主要控制項檢查（不只看 scrollWidth）、更廣的內部用語清單）
 # 目的: 每個主要頁面在 1280×800 與 390×844 兩種寬度下：沒有左右捲動、沒有 JS 錯誤、axe-core 沒有 critical/serious；
 #   導覽列在兩種寬度都看得到文字標籤與研究進度；空狀態有下一步按鈕；非管理者開 /setup 看到的是說明頁不是 JSON。
 import time
@@ -20,6 +21,17 @@ PAGES = [
     ("setup", "/setup"),
 ]
 WIDTHS = [(1280, 800), (390, 844)]
+# 每頁在手機寬度一定要點得到的控制項（審查 r3a：只看 scrollWidth 抓不到被裁掉的區塊）。
+KEY_CONTROLS = {
+    "dashboard": ["#btn-create-project", ".navbar-toggler"],
+    "paq-formal": ["#panel-tax .panel-header", "#panel-cube .panel-header", "#panel-chat .panel-header"],
+    "paq-temp": ["#btn-tax-fresh", "#btn-run-cube", "#chat-input", "#panel-cube .panel-header", "#panel-chat .panel-header"],
+    "literature": [".navbar-toggler", "#paperSearchInput"],
+    "study": ["button[title='文獻選取']", "#btn-view-matrix"],
+    "manuscript": ["#chatInput", "#btnSend", "#btnSaveSection", "#editorCanvas"],
+    "submit": ["#submit-word-export"],
+    "setup": ["button[onclick='createConnection()']"],
+}
 
 
 @pytest.fixture(scope="module", params=WIDTHS, ids=lambda wh: f"{wh[0]}")
@@ -59,6 +71,28 @@ def test_page_is_usable_at_both_widths(wide_driver, site, name, path):
         assert not axe, f"{name} @ {width}: axe critical/serious：{axe}"
     elif B.REQUIRED:
         pytest.fail("必跑模式卻沒有 axe-core")
+
+
+@pytest.fixture(scope="module")
+def phone_driver(site):
+    drv = B.make_driver(390, 844)
+    B.login(drv, site)
+    yield drv
+    drv.quit()
+
+
+@pytest.mark.parametrize("name,path", PAGES, ids=[p[0] for p in PAGES])
+def test_key_controls_are_reachable_at_phone_width(phone_driver, site, name, path):
+    """F4：390 px 寬時，每頁的主要控制項在畫面寬度內、沒被 overflow:hidden 的外層裁掉、中心點沒被蓋住。
+    （WebKitGTK 最窄 447 px：用 B.emulate_width 把 <html> 限制在 390 px；CI 的 Chrome 是真的 390×844。）"""
+    drv = phone_driver
+    _open(drv, site, path)
+    gap = B.local_cdn_gap(drv)
+    if gap:
+        pytest.skip(f"{name}：{gap}")
+    width = B.emulate_width(drv, 390)
+    problems = B.key_controls_problems(drv, KEY_CONTROLS[name], width)
+    assert not problems, f"{name} 在寬度 {width} 有點不到的主要控制項：{problems}"
 
 
 def test_navbar_shows_labelled_steps_and_progress(wide_driver, site):

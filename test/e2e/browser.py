@@ -1,6 +1,7 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/browser.py
-# 建立時間: 2026-12-11 +08:00；版本: v1.1（Round 3 F2/F5/F6；v1.1 收集器缺席即失敗、CDN 被擋的本機模式）
+# 建立時間: 2026-12-11 +08:00；版本: v1.2（Round 3 F2/F5/F6；v1.1 收集器缺席即失敗、CDN 被擋的本機模式；
+#   v1.2 key_controls_problems：主要控制項在畫面內、沒被裁掉、沒被蓋住；emulate_width：WebKitGTK 的 390 px 模擬）
 # 模組定位: e2e 測試與截圖腳本共用的瀏覽器工具（不含測試本身）。
 # 主要責任:
 #   1. make_driver：依環境選瀏覽器。ROOTHINKS_E2E_BROWSER=webkitgtk|chrome；沒設時 CI 用 chrome，
@@ -219,6 +220,77 @@ def run_axe(drv, context=None):
             out.append({"id": v["id"], "impact": v["impact"], "help": v.get("help"),
                         "nodes": [n.get("target") for n in v.get("nodes", [])[:5]]})
     return out
+
+
+def emulate_width(drv, width):
+    """窄螢幕檢查用的寬度。Chrome（CI）能把可視區設成真的 390 px，直接回傳 innerWidth。
+    WebKitGTK 視窗最窄約 447 px：這時頁面的 media query 已經是窄螢幕版（< 768），再把 <html> 限制在 width px，
+    讓「控制項有沒有超出 390 px」照樣量得到（CSS 寬度模擬；最後判定以 CI 的真 390 為準）。"""
+    inner = drv.execute_script("return window.innerWidth")
+    if inner <= width + 1:
+        return inner
+    drv.execute_script(
+        "var s = document.getElementById('__rt_emulated_width') || document.createElement('style');"
+        "s.id = '__rt_emulated_width';"
+        "s.textContent = 'html{max-width:' + arguments[0] + 'px !important;}';"
+        "document.head.appendChild(s); window.dispatchEvent(new Event('resize'));", width)
+    return width
+
+
+KEY_CONTROL_JS = """
+var sels = arguments[0], W = arguments[1], H = window.innerHeight, out = [];
+function name(el) {
+  return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
+    (el.getAttribute('aria-label') ? '[' + el.getAttribute('aria-label') + ']' : '') +
+    ((el.innerText || el.value || '').trim() ? ' "' + (el.innerText || el.value).trim().slice(0, 20) + '"' : '');
+}
+sels.forEach(function (sel) {
+  var els = Array.prototype.filter.call(document.querySelectorAll(sel), function (e) {
+    var cs = getComputedStyle(e);
+    return e.getClientRects().length && cs.visibility !== 'hidden' && cs.display !== 'none';
+  });
+  if (!els.length) { out.push(sel + '：找不到看得見的元素'); return; }
+  els.slice(0, 4).forEach(function (el) {
+    // 只做「使用者自己捲得到」的捲動：overflow 為 auto／scroll 的外層、以及整頁的上下捲動。
+    // 不用 scrollIntoView：它連 overflow:hidden 的容器都會捲，會把「使用者捲不到」的問題藏起來。
+    for (var p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      var ps = getComputedStyle(p), rr = el.getBoundingClientRect(), pr = p.getBoundingClientRect();
+      if (/auto|scroll/.test(ps.overflowY)) p.scrollTop += (rr.top - pr.top) - Math.max(0, (pr.height - rr.height) / 2);
+      if (/auto|scroll/.test(ps.overflowX)) p.scrollLeft += (rr.left - pr.left) - Math.max(0, (pr.width - rr.width) / 2);
+    }
+    var rr0 = el.getBoundingClientRect();
+    // behavior instant：Bootstrap 在 :root 開了平滑捲動，不指定的話量到的是捲動前的位置。
+    window.scrollBy({top: rr0.top - Math.max(0, (H - rr0.height) / 2), left: 0, behavior: 'instant'});
+    var r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) { out.push(name(el) + '：大小是 0'); return; }
+    if (r.left < -1 || r.right > W + 1) {
+      out.push(name(el) + '：超出畫面寬度 ' + W + '（left=' + Math.round(r.left) + ', right=' + Math.round(r.right) + '）');
+      return;
+    }
+    for (var a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      var cs = getComputedStyle(a);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      var ar = a.getBoundingClientRect();
+      var cx = cs.overflowX !== 'visible' && (r.left < ar.left - 1 || r.right > ar.right + 1);
+      var cy = cs.overflowY !== 'visible' && (r.top < ar.top - 1 || r.bottom > ar.bottom + 1);
+      if (cx || cy) { out.push(name(el) + '：被外層 ' + name(a) + ' 裁掉（捲不到）'); return; }
+    }
+    var x = (Math.max(r.left, 0) + Math.min(r.right, W)) / 2, y = (Math.max(r.top, 0) + Math.min(r.bottom, H)) / 2;
+    var hit = document.elementFromPoint(x, y);
+    var ok = hit && (hit === el || el.contains(hit) || (hit.tagName === 'LABEL' && hit.control === el));
+    if (!ok) out.push(name(el) + '：中心點被 ' + (hit ? name(hit) : '（畫面外）') + ' 蓋住');
+  });
+});
+window.scrollTo({top: 0, left: 0, behavior: 'instant'});
+return out;
+"""
+
+
+def key_controls_problems(drv, selectors, width=None):
+    """主要控制項是否「真的點得到」：在可視區寬度內、沒被 overflow 隱藏的外層裁掉、中心點沒被別的東西蓋住。
+    只看 document.scrollWidth 抓不到「側欄在 overflow:hidden 的容器外」這種問題（審查 r3a H2／M1）。"""
+    w = width or drv.execute_script("return window.innerWidth")
+    return drv.execute_script(KEY_CONTROL_JS, list(selectors), w)
 
 
 def no_horizontal_scroll(drv):
