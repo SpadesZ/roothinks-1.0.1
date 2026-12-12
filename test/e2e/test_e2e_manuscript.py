@@ -172,3 +172,225 @@ def test_writing_task_draft_import_save_and_cite(site, driver):
     assert drv.execute_script("return document.getElementById('editorCanvas').innerText") == before, \
         "採用引用不應自動改動正文"
     B.assert_no_js_errors(drv, "寫作任務")
+
+
+# ---------------------------------------------------------------------------
+# Fix 7（Round 3 審查 d H1）：寫 → 存 → 放進全文 → 匯出 Word，只用鍵盤也走得完，而且 docx 裡是使用者眼前的新內容。
+# ---------------------------------------------------------------------------
+
+_CAPTURE_DOCX_JS = """
+window.__rtDocx = null;
+if (!window.__rtFetchWrapped) {
+    window.__rtFetchWrapped = true;
+    var orig = window.fetch;
+    window.fetch = function (url, opts) {
+        return orig.apply(this, arguments).then(function (res) {
+            if (String(url).indexOf('/manuscript/api/export/docx/') >= 0 && res.ok) {
+                res.clone().arrayBuffer().then(function (buf) {
+                    var bytes = new Uint8Array(buf), bin = '';
+                    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+                    window.__rtDocx = btoa(bin);
+                });
+            }
+            return res;
+        });
+    };
+}
+"""
+
+
+def _docx_text(drv, timeout=30):
+    """等 _CAPTURE_DOCX_JS 收到伺服器回的 .docx，回傳 word/document.xml 裡的純文字。"""
+    import base64
+    import io
+    import re
+    import zipfile
+    b64 = B.wait_for(drv, lambda d: d.execute_script("return window.__rtDocx"), timeout)
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(b64))) as z:
+        xml = z.read("word/document.xml").decode("utf-8")
+    return re.sub(r"<[^>]+>", "", xml)
+
+
+def _active(drv):
+    return drv.execute_script(
+        "var a = document.activeElement; if (!a) return '';"
+        "return (a.id ? '#' + a.id : a.tagName.toLowerCase()) + (a.getAttribute('data-card-action') ? '[' + a.getAttribute('data-card-action') + ']' : '')"
+        " + (a.className && typeof a.className === 'string' ? '.' + a.className.split(' ').join('.') : '')")
+
+
+def _tab_until(drv, predicate_js, what, limit=160, reverse=False):
+    """只按 Tab（或 Shift+Tab）直到焦點落在 predicate_js（以 el 為參數）為真的元素；到不了就失敗並說按了幾次。"""
+    from selenium.webdriver.common.action_chains import ActionChains
+    check = "var el = document.activeElement; return !!(el && (" + predicate_js + "));"
+    seen = []
+    for i in range(limit):
+        if drv.execute_script(check):
+            return i
+        chain = ActionChains(drv)
+        if reverse:
+            chain.key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT)
+        else:
+            chain.send_keys(Keys.TAB)
+        chain.perform()
+        time.sleep(0.05)
+        seen.append(_active(drv))
+    if drv.execute_script(check):
+        return limit
+    raise AssertionError(f"只用鍵盤按了 {limit} 次 {'Shift+' if reverse else ''}Tab 都到不了{what}；"
+                         f"焦點走過：{sorted(set(seen))[:60]}")
+
+
+def _press(drv, key):
+    from selenium.webdriver.common.action_chains import ActionChains
+    ActionChains(drv).send_keys(key).perform()
+
+
+def test_keyboard_only_write_save_push_export_puts_the_new_text_in_the_docx(site, driver):
+    """H1：章節卡片的「推送到全文」鍵盤到得了（不是只在滑鼠懸停時才出現），匯出的 docx 是剛寫、剛推送的內容。"""
+    drv = driver
+    B.login(drv, site)
+    _open_manuscript(drv, site)
+    B.wait_for(drv, lambda d: "合成摘要" in d.execute_script("return document.getElementById('editorCanvas').innerText"), 20)
+    drv.execute_script(_CAPTURE_DOCX_JS)
+    drv.execute_script("document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0);")
+    marker = "KBDONLY7731 鍵盤寫的新句子。"
+
+    # 寫：Tab 到章節編輯，插入點要在卡片內文裡（打的字才會被存、被放進全文），直接打字
+    _tab_until(drv, "el.id === 'editorCanvas' && (function () { var s = getSelection(); if (!s.rangeCount) return false;"
+                    " var n = s.getRangeAt(0).commonAncestorContainer; n = n.nodeType === 3 ? n.parentNode : n;"
+                    " return !!(n && n.closest && n.closest('#editorCanvas .card-content')); })()",
+               "章節編輯（插入點在卡片內文裡）")
+    _press(drv, marker)
+    B.wait_for(drv, lambda d: "KBDONLY7731" in d.execute_script("return document.getElementById('editorCanvas').innerText"), 10)
+
+    # 存：Tab 到「存成新版」，Enter
+    _tab_until(drv, "el.id === 'btnSaveSection'", "「存成新版」", reverse=True)
+    _press(drv, Keys.ENTER)
+    B.wait_for(drv, lambda d: "V0." in (d.find_element(By.ID, "saveStatus").text or ""), 20)
+
+    # 放進全文：章節卡片上的「推送到全文」要鍵盤到得了，而且看得到（不是 display:none／只在 hover 時出現）
+    _tab_until(drv, "el.matches && el.matches('#editorCanvas .editor-card [data-card-action=\"push\"]')", "章節卡片的「推送到全文」")
+    # 也不能是鍵盤陷阱：從卡片按鈕繼續按 Tab，要能離開章節編輯
+    _tab_until(drv, "!(el.closest && el.closest('#editorCanvas')) && el !== document.body", "章節編輯之後的元素（Tab 被困在章節編輯裡）", limit=12)
+    _tab_until(drv, "el.matches && el.matches('#editorCanvas .editor-card [data-card-action=\"push\"]')", "章節卡片的「推送到全文」",
+               reverse=True, limit=12)
+    visible = drv.execute_script(
+        "var el = document.activeElement, r = el.getBoundingClientRect(), cs = getComputedStyle(el.parentNode);"
+        "return r.width >= 24 && r.height >= 24 && cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.5")
+    assert visible, "「推送到全文」拿到焦點時看不到（小於 24 px 或被隱藏）"
+    _press(drv, Keys.ENTER)
+    B.wait_for(drv, lambda d: "KBDONLY7731" in d.execute_script("return document.getElementById('fusionCanvas').innerText"), 10)
+
+    # 另外一定要有一顆一直看得到的「放進全文」（觸控使用者沒有 hover）
+    always = drv.execute_script(
+        "var b = document.getElementById('btnPushToFusion'); if (!b) return null;"
+        "var r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden'")
+    assert always, "章節編輯的工具列沒有一直看得到的「放進全文」按鈕（#btnPushToFusion）"
+
+    # 匯出：Shift+Tab 回到「匯出 Word」，Enter。Abstract 已放進全文，提醒裡不能再說 Abstract 比全文新；
+    # 同一個合成站前面的測試存過 Discussion 卻沒放進全文，所以可能會提醒那一章——用鍵盤選「照目前全文匯出」。
+    _tab_until(drv, "el.id === 'btnExportWord'", "「匯出 Word」", reverse=True, limit=200)
+    _press(drv, Keys.ENTER)
+    B.wait_for(drv, lambda d: d.execute_script("return window.__rtDocx") or d.find_elements(By.CSS_SELECTOR, ".rt-dialog"), 20)
+    dialogs = drv.find_elements(By.CSS_SELECTOR, ".rt-dialog")
+    if dialogs:
+        assert "Abstract" not in dialogs[0].text, f"Abstract 已放進全文，提醒卻還說它比全文新：{dialogs[0].text!r}"
+        _tab_until(drv, "el.getAttribute('data-rt-choice') === 'as_is'", "提醒裡的「照目前全文匯出」", limit=6)
+        _press(drv, Keys.ENTER)
+    text = _docx_text(drv)
+    assert "KBDONLY7731" in text, f"匯出的 docx 沒有剛寫、剛推送的內容：{text[:300]!r}"
+    B.assert_no_js_errors(drv, "鍵盤寫→推送→匯出")
+
+
+def test_export_warns_when_a_section_is_newer_than_the_full_text_and_can_merge_first(site, driver):
+    """H1：章節存了新版卻還沒放進全文時，按「匯出 Word」要先提醒；選「先放進全文再匯出」，docx 裡就是新內容。"""
+    drv = driver
+    B.login(drv, site)
+    _open_manuscript(drv, site)
+    B.wait_for(drv, lambda d: "合成摘要" in d.execute_script("return document.getElementById('editorCanvas').innerText"), 20)
+    drv.execute_script(_CAPTURE_DOCX_JS)
+    # 這支測的是匯出前的提醒，不是鍵盤操作：用滑鼠的方式把插入點放進卡片內文尾端再打字
+    drv.execute_script(
+        "var c = document.querySelector('#editorCanvas .card-content'); c.scrollIntoView({block: 'center', behavior: 'instant'});"
+        "(c.getAttribute('tabindex') !== null ? c : document.getElementById('editorCanvas')).focus();"
+        "var r = document.createRange(); r.selectNodeContents(c); r.collapse(false);"
+        "var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);")
+    _press(drv, "STALE5512 還沒放進全文的新句子。")
+    B.wait_for(drv, lambda d: "STALE5512" in d.execute_script(
+        "return document.querySelector('#editorCanvas .card-content').innerText"), 10)
+    save = drv.find_element(By.ID, "btnSaveSection")
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", save)
+    save.click()
+    B.wait_for(drv, lambda d: "V0." in (d.find_element(By.ID, "saveStatus").text or ""), 20)
+    assert "STALE5512" not in drv.execute_script("return document.getElementById('fusionCanvas').innerText")
+
+    export = drv.find_element(By.ID, "btnExportWord")
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", export)
+    export.click()
+    dialog = B.wait_for(drv, lambda d: d.find_element(By.CSS_SELECTOR, ".rt-dialog[role=alertdialog]"), 10)
+    assert "全文" in dialog.text and "Abstract" in dialog.text, f"提醒沒有說出哪一章比全文新：{dialog.text!r}"
+    assert drv.execute_script("return window.__rtDocx") is None, "還沒回答提醒就已經匯出了"
+    merge = dialog.find_element(By.CSS_SELECTOR, "[data-rt-choice='merge']")
+    assert merge == drv.switch_to.active_element, "提醒的預設焦點應該在「先放進全文再匯出」"
+    merge.click()
+    text = _docx_text(drv)
+    assert "STALE5512" in text, f"選了「先放進全文再匯出」，docx 卻沒有新內容：{text[:300]!r}"
+    assert "STALE5512" in drv.execute_script("return document.getElementById('fusionCanvas').innerText")
+    B.assert_no_js_errors(drv, "匯出前提醒全文過舊")
+
+
+def _type_into_card(drv, text):
+    """把插入點放進章節卡片內文尾端（像滑鼠點進去那樣）再打字。"""
+    drv.execute_script(
+        "var c = document.querySelector('#editorCanvas .card-content'); c.scrollIntoView({block: 'center', behavior: 'instant'});"
+        "(c.getAttribute('tabindex') !== null ? c : document.getElementById('editorCanvas')).focus();"
+        "var r = document.createRange(); r.selectNodeContents(c); r.collapse(false);"
+        "var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);")
+    _press(drv, text)
+    B.wait_for(drv, lambda d: text.split()[0] in d.execute_script(
+        "return document.querySelector('#editorCanvas .card-content').innerText"), 10)
+
+
+def _ask_draft_and_import(drv, prompt):
+    before = len(drv.find_elements(By.CSS_SELECTOR, "#chatCanvas .draft-card-btn"))
+    box = drv.find_element(By.ID, "chatInput")
+    box.send_keys(prompt)
+    box.send_keys(Keys.ENTER)
+    B.wait_for(drv, lambda d: len(d.find_elements(By.CSS_SELECTOR, "#chatCanvas .draft-card-btn")) > before, 40)
+    btn = drv.find_elements(By.CSS_SELECTOR, "#chatCanvas .draft-card-btn")[-1]
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", btn)
+    btn.click()
+
+
+def _editor_text(drv):
+    return drv.execute_script("return document.getElementById('editorCanvas').innerText")
+
+
+def test_importing_an_ai_draft_never_silently_wipes_unsaved_section_text(site, driver):
+    """M1：章節裡有還沒存成新版的文字時，「放進章節編輯」要先問（預設插在游標處），取代之後也要能復原。"""
+    drv = driver
+    B.login(drv, site)
+    _open_manuscript(drv, site)
+    B.wait_for(drv, lambda d: "合成摘要" in _editor_text(d), 20)
+    _set_drafter_section(drv, "abstract")
+    _type_into_card(drv, "UNSAVED8841 我還沒存的段落。")
+
+    _ask_draft_and_import(drv, "請幫我改寫摘要")
+    dialog = B.wait_for(drv, lambda d: d.find_element(By.CSS_SELECTOR, ".rt-dialog[role=alertdialog]"), 10)
+    assert "UNSAVED8841" in _editor_text(drv), "還沒回答就已經清掉了使用者的文字"
+    insert = dialog.find_element(By.CSS_SELECTOR, "[data-rt-choice='insert']")
+    assert insert == drv.switch_to.active_element, "預設應該是「插在游標處」（不會丟掉文字的那一個）"
+    insert.click()
+    B.wait_for(drv, lambda d: "Perovskite films" in _editor_text(d), 10)
+    assert "UNSAVED8841" in _editor_text(drv), "選了「插在游標處」，原本的文字卻不見了"
+
+    # 取代也可以，但取代後要能一鍵復原
+    _ask_draft_and_import(drv, "請再給我一版摘要")
+    dialog = B.wait_for(drv, lambda d: d.find_element(By.CSS_SELECTOR, ".rt-dialog[role=alertdialog]"), 10)
+    dialog.find_element(By.CSS_SELECTOR, "[data-rt-choice='replace']").click()
+    B.wait_for(drv, lambda d: "UNSAVED8841" not in _editor_text(d), 10)
+    undo = B.wait_for(drv, lambda d: [b for b in d.find_elements(By.CSS_SELECTOR, "[data-rt-notice] .rt-notice-actions button")
+                                      if "復原" in b.text], 10)[0]
+    undo.click()
+    B.wait_for(drv, lambda d: "UNSAVED8841" in _editor_text(d), 10)
+    B.assert_no_js_errors(drv, "匯入 AI 草稿不丟未存文字")

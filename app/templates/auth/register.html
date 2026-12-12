@@ -4,7 +4,7 @@
 {#
   檔案路徑: app/templates/auth/register.html
   產生時間: 2026-07-26 00:40 +08:00
-  版本: v2.0
+  版本: v2.1（20261212 Fix 7 L1：失敗時保留 Email，錯誤放在出錯的欄位旁並設 aria-invalid／aria-describedby）
   模組定位:
     使用者註冊頁面，AUTH_MODE=session 下可自行建立帳號。
   主要責任: 宣告可存取的頁面結構、表單/狀態容器與靜態資源接線；不承擔授權判斷。
@@ -33,34 +33,46 @@
                 <i class="bi bi-person-plus text-info me-2"></i>建立帳號
             </h4>
 
-            {% if error %}
-            <div class="alert alert-danger py-2">{{ error }}</div>
+            {# Fix 7 L1：錯誤放在出錯的欄位旁；沒有對應欄位時才放頁首。 #}
+            {% if error and not error_field %}
+            <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
             {% endif %}
+            {% macro field_state(name, hint_id) -%}
+            {%- set ids = ((hint_id ~ ' ') if hint_id else '') ~ ((name ~ '-error') if error_field == name else '') -%}
+            {%- if error_field == name %} aria-invalid="true"{% endif %}{% if ids.strip() %} aria-describedby="{{ ids.strip() }}"{% endif -%}
+            {%- endmacro %}
+            {% macro field_error(name) -%}
+            {%- if error_field == name %}<div id="{{ name }}-error" class="invalid-feedback d-block" role="alert">{{ error }}</div>{% endif -%}
+            {%- endmacro %}
 
             <form method="POST" action="{{ url_for('auth.register') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <div class="mb-3">
                     <label for="email" class="form-label fw-semibold">Email</label>
-                    <input type="text" id="email" name="email" class="form-control"
-                           autocomplete="email" required autofocus
+                    <input type="text" id="email" name="email" class="form-control{% if error_field == 'email' %} is-invalid{% endif %}"{{ field_state('email', 'email-hint') }}
+                           autocomplete="email" required {% if not error_field or error_field == 'email' %}autofocus{% endif %}
+                           value="{{ email or '' }}"
                            maxlength="254"
                            placeholder="you@example.com"
                            pattern="[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}">
-                    <div class="form-text">請使用 Email 作為登入帳號。</div>
+                    <div id="email-hint" class="form-text">請使用 Email 作為登入帳號。</div>
+                    {{ field_error('email') }}
                 </div>
 
                 <div class="mb-3">
                     <label for="password" class="form-label fw-semibold">密碼</label>
-                    <input type="password" id="password" name="password" class="form-control"
-                           autocomplete="new-password" required minlength="8">
-                    <div class="form-text">至少 8 個字元。</div>
+                    <input type="password" id="password" name="password" class="form-control{% if error_field == 'password' %} is-invalid{% endif %}"{{ field_state('password', 'password-hint') }}
+                           autocomplete="new-password" required minlength="8" {% if error_field == 'password' %}autofocus{% endif %}>
+                    <div id="password-hint" class="form-text">至少 8 個字元。</div>
+                    {{ field_error('password') }}
                 </div>
 
                 <div class="mb-3">
                     <label for="confirm_password" class="form-label fw-semibold">確認密碼</label>
-                    <input type="password" id="confirm_password" name="confirm_password" class="form-control"
-                           autocomplete="new-password" required minlength="8">
+                    <input type="password" id="confirm_password" name="confirm_password" class="form-control{% if error_field == 'confirm_password' %} is-invalid{% endif %}"{{ field_state('confirm_password', '') }}
+                           autocomplete="new-password" required minlength="8" {% if error_field == 'confirm_password' %}autofocus{% endif %}>
+                    {{ field_error('confirm_password') }}
                 </div>
 
                 <button type="submit" class="btn btn-success w-100 mt-1">

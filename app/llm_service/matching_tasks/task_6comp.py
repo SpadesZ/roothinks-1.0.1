@@ -128,12 +128,17 @@ class Comparator:
 
         if not success:
             logger.warning("[Task6] provider failed for %s", target_pkg['id'])
+            # Fix 7（r3d M2）：沒設定模型時，每格都要說出原因與下一步，不是只寫「模型比較失敗」。
+            from app.errors import LLM_NOT_CONFIGURED_MESSAGE, is_llm_not_configured
+            not_configured = is_llm_not_configured(response_text)
             # 字面統計只作診斷，不進維度正規化或聲稱可作科學比較。
             return {
-                "error": "provider_failed", "status": "failed", "quality_mode": "heuristic",
+                "error": "llm_not_configured" if not_configured else "provider_failed",
+                "status": "failed", "quality_mode": "heuristic",
                 "target_paper_id": target_pkg['id'], "target_paper_title": target_pkg.get('title'),
-                "comparison_points": [], "analysis": "模型比較失敗；僅有字元數診斷，不能作為研究結論。",
-                "reason": "模型比較失敗",
+                "comparison_points": [],
+                "analysis": LLM_NOT_CONFIGURED_MESSAGE if not_configured else "模型比較失敗；僅有字元數診斷，不能作為研究結論。",
+                "reason": LLM_NOT_CONFIGURED_MESSAGE if not_configured else "模型比較失敗",
                 "diagnostics": {"baseline_chars": len(base_pkg.get('text', '')),
                                 "target_chars": len(target_pkg.get('text', ''))},
                 "prompt_meta": meta,

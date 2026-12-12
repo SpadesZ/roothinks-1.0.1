@@ -14,6 +14,7 @@ import time
 
 import pytest
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 
 import browser as B
 
@@ -143,7 +144,15 @@ def test_study_empty_hint_is_not_cut_off_when_the_paper_sidebar_is_open(driver):
 def _empty_hint_check(drv, site):
     _open(drv, site, "/study?pid={pid}")
     B.wait_for(drv, lambda d: d.execute_script("return !!(window.studyCore && window.studyView)"), 30)
-    _click(drv, drv.find_element(By.CSS_SELECTOR, "#sidebar-pane .sidebar-mini button[title='文獻選取']"))
+    # Fix 7（r3d L11）：側欄只有圖示，提示不能只叫人「按左側『文獻選取』」；提示裡要有一個看得到、能用鍵盤按的按鈕直接打開它。
+    opener = [b for b in drv.find_elements(By.CSS_SELECTOR, "#matrixContainer .matrix-placeholder-hint button")
+              if b.is_displayed()]
+    assert opener, "空狀態提示只有文字，沒有可以直接打開「文獻選取」的按鈕（側欄只有圖示）"
+    assert "文獻選取" in opener[0].text, opener[0].text
+    opener[0].send_keys(Keys.ENTER)
+    B.wait_for(drv, lambda d: d.execute_script(
+        "var s = document.getElementById('sidebar-pane'); var t = document.getElementById('tab-papers');"
+        "return !!(s && !s.classList.contains('collapsed') && t && t.classList.contains('active'))"), 10)
     time.sleep(1)
     box = drv.execute_script(
         "var h = document.querySelector('#matrixContainer .matrix-placeholder-hint');"
@@ -213,6 +222,40 @@ def test_literature_library_titles_are_readable_at_phone_width(site):
         assert min(cells) >= 200, f"手機寬度 {width} 時文獻標題欄只有 {cells} px（標題會一個字一行）"
         problems = B.key_controls_problems(drv, ["#libraryTableBody .lib-pick", "#libraryTableBody .btn-group button"], width)
         assert not problems, f"手機寬度 {width} 時文獻庫的勾選或決策按鈕點不到：{problems}"
+        assert B.no_horizontal_scroll(drv), "文獻頁在手機寬度會左右捲動"
+    finally:
+        drv.quit()
+
+
+def test_literature_step4_fits_a_phone_width(site):
+    """Fix 7（審查 r3d M3）：390 px 寬時，步驟 4（解析與翻譯全文）的工具列與文件表不能一字一行、不能左右捲、刪除鈕不能被切掉。"""
+    drv = B.make_driver(390, 844)
+    try:
+        B.login(drv, site)
+        _open(drv, site, "/literature?pid={pid}", settle=2.5)
+        gap = B.local_cdn_gap(drv)
+        if gap:
+            pytest.skip(gap)
+        width = B.emulate_width(drv, 390)
+        B.wait_for(drv, lambda d: d.find_elements(By.CSS_SELECTOR, "#pipelineTableBody .btn-outline-danger"), 20)
+        time.sleep(0.5)
+        m = drv.execute_script("""
+            var card = document.getElementById('step4-parse');
+            var wrap = card.querySelector('.table-responsive');
+            var btns = Array.from(card.querySelectorAll('.card-body > div:first-child > .btn'));
+            var ids = Array.from(card.querySelectorAll('#pipelineTableBody tr td:nth-child(2) > div:first-child'));
+            return {
+                cardOverflow: card.scrollWidth - card.clientWidth,
+                tableOverflow: wrap ? wrap.scrollWidth - wrap.clientWidth : 0,
+                toolbarButtons: btns.map(function (b) { return [b.innerText.trim(), Math.round(b.getBoundingClientRect().height)]; }),
+                idWidths: ids.map(function (d) { return Math.round(d.getBoundingClientRect().width); })
+            };""")
+        assert m["cardOverflow"] <= 1 and m["tableOverflow"] <= 1, f"手機寬度 {width} 時步驟 4 要左右捲動：{m}"
+        tall = [b for b in m["toolbarButtons"] if b[1] > 44]
+        assert not tall, f"手機寬度 {width} 時步驟 4 工具列的按鈕被擠成好幾行（一字一行）：{tall}"
+        assert m["idWidths"] and min(m["idWidths"]) >= 150, f"手機寬度 {width} 時文件名稱欄只有 {m['idWidths']} px（一字一行）"
+        problems = B.key_controls_problems(drv, ["#pipelineTableBody .btn-outline-danger", "#pipelineTableBody .btn-trigger-ai"], width)
+        assert not problems, f"手機寬度 {width} 時步驟 4 的操作按鈕點不到：{problems}"
         assert B.no_horizontal_scroll(drv), "文獻頁在手機寬度會左右捲動"
     finally:
         drv.quit()

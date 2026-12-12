@@ -1,6 +1,6 @@
 // Roothinks source maintenance contract
 // 檔案路徑: app/static/js/rt_ui.js
-// 建立時間: 2026-12-11 +08:00；版本: v1.4（Fix 6 r3c L4：頁面可用 <body data-rt-notice-placement="bottom-start"> 讓提示預設出現在左下角，不蓋住頁首的「目前研究」；手機寬度左下角提示讓出右下角浮動鈕；v1.3 r3b L10：同一區最多 3 條提示，舊的先移掉；v1.2 r3a L3：notify 可選 placement:'bottom-start'，不蓋住右上角的操作按鈕；v1.1 載入時即注入樣式）
+// 建立時間: 2026-12-11 +08:00；版本: v1.5（Fix 7 r3d H1／M1：RtUI.choose 多選一對話框，例如「先放進全文再匯出／照目前全文匯出／取消」；r3d L3：對話框與 Bootstrap modal 關閉後焦點回到觸發的按鈕（WebKit 用滑鼠按按鈕不會給焦點，所以另記最後按到的元素）；v1.4 Fix 6 r3c L4：頁面可用 <body data-rt-notice-placement="bottom-start"> 讓提示預設出現在左下角，不蓋住頁首的「目前研究」；手機寬度左下角提示讓出右下角浮動鈕；v1.3 r3b L10：同一區最多 3 條提示，舊的先移掉；v1.2 r3a L3：notify 可選 placement:'bottom-start'，不蓋住右上角的操作按鈕；v1.1 載入時即注入樣式）
 // 模組定位: 全站共用的非阻塞提示、確認對話框與長任務進度面板（window.RtUI）。
 // 主要責任:
 //   1. RtUI.notify(message, level, opts)：取代 alert()。浮動提示條（沿用 manuscript_wsui.js 的
@@ -11,8 +11,15 @@
 //      opts.danger 時確認鈕為紅色，opts.confirmLabel 寫出動作（例如「刪除」）。
 //      RtUI.prompt(message, opts) → Promise<string|null>：取代 prompt()；同一個對話框加一個有 label 的輸入框，
 //      Enter＝確定、Esc＝取消（回傳 null）。
+//      RtUI.choose(message, {choices:[{value,label,primary,danger}], defaultValue}) → Promise<value|null>：
+//      同一個對話框，多個寫出動作的按鈕（data-rt-choice＝value）＋「取消」（回傳 null）；焦點預設在 defaultValue。
+//   2b. 沒設定 AI 模型（LLM_NOT_BOUND／SECRET_CONFIG_ERROR／伺服器的「還沒有設定模型」）：notify 收到這類訊息時，
+//      整段換成看得懂、不叫人重試的說明；頁面有 <meta name="rt-can-setup" content="1">（系統管理者）時加「前往模型設定」。
+//      RtUI.isLlmNotConfigured(text)、RtUI.llmNotConfiguredText() 給不經 notify 的地方（對話紀錄、矩陣）用。
 //   3. RtUI.progress(opts)：長任務進度面板（步驟名稱、第 n/N、已用時間、取消按鈕）。
 //   4. RtUI.emptyState(opts)：空狀態（說明這裡會出現什麼 + 一個下一步按鈕）。
+//   5. 焦點歸還（r3d L3）：任何 Bootstrap modal（包括用 JS new bootstrap.Modal().show() 開的）關閉後，
+//      焦點回到開它的按鈕；RtUI.returnFocusTarget() 給需要自己歸還焦點的程式用。
 // 上下游: 每個頁面在 _header.html／manuscript_workspace.html 載入本檔；各模組 JS 呼叫 window.RtUI。
 // 維護邊界:
 //   - 訊息一律用 textContent（訊息常含伺服器回來的檔名、標題、錯誤內容）；不接受 HTML。
@@ -86,11 +93,30 @@
 
     var MAX_NOTICES = 3;
 
+    // Fix 7（審查 r3d M2）：沒設定模型是設定問題，重試不會成功；和 app/errors.py 的 LLM_NOT_CONFIGURED_MESSAGE 同義。
+    var LLM_NOT_CONFIGURED = /LLM_NOT_BOUND|SECRET_CONFIG_ERROR|has no LLM binding|還沒有設定模型/;
+    function canSetup() {
+        var m = document.querySelector('meta[name="rt-can-setup"]');
+        return !!(m && m.getAttribute('content') === '1');
+    }
+    function isLlmNotConfigured(text) { return LLM_NOT_CONFIGURED.test(String(text == null ? '' : text)); }
+    function llmNotConfiguredText() {
+        return '這個 AI 功能還沒有設定模型，所以現在不能用；重試也不會成功。'
+            + (canSetup() ? '請到「模型設定」替它選一個模型。' : '請系統管理者到「模型設定」替它選一個模型。');
+    }
+
     function notify(message, level, opts) {
         var text = String(message == null ? '' : message).trim();
         if (!text) return null;
         if (typeof level === 'object' && level) { opts = level; level = null; }
         opts = opts || {};
+        if (isLlmNotConfigured(text)) {
+            text = llmNotConfiguredText();
+            level = 'danger';
+            opts = Object.assign({}, opts);
+            delete opts.action;
+            if (canSetup()) opts.action = { label: '前往模型設定', onClick: function () { window.location.href = '/setup'; } };
+        }
         level = level || opts.level || inferLevel(text);
         ensureStyle();
         var cls = ({ success: 'alert-success', warning: 'alert-warning', danger: 'alert-danger' })[level] || 'alert-info';
@@ -133,11 +159,39 @@
 
     var FOCUSABLE = 'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])';
 
+    // r3d L3：關閉對話框後要把焦點還給「開它的那顆按鈕」。document.activeElement 不一定是它：
+    // WebKit（Safari）用滑鼠按按鈕時不會把焦點放到按鈕上，activeElement 仍是 body。所以另記最後一次按到的可聚焦元素。
+    var lastPressed = null;
+    var canListen = typeof document.addEventListener === 'function';  // 單元測試的假 DOM 沒有事件
+    if (canListen) document.addEventListener('pointerdown', function (ev) {
+        var t = ev.target && ev.target.closest ? ev.target.closest(FOCUSABLE) : null;
+        if (t) lastPressed = t;
+    }, true);
+    function returnFocusTarget() {
+        var a = document.activeElement;
+        if (a && a !== document.body && a !== document.documentElement) return a;
+        return (lastPressed && lastPressed.isConnected) ? lastPressed : null;
+    }
+    // Bootstrap 只替 data-bs-toggle 開的 modal 歸還焦點；JS 開的（例如 PAQ 的「轉成正式研究」）關掉後焦點掉到 body。
+    if (canListen) document.addEventListener('show.bs.modal', function (ev) {
+        var m = ev.target;
+        if (m && !m.__rtReturnFocus) m.__rtReturnFocus = ev.relatedTarget || returnFocusTarget();
+    });
+    if (canListen) document.addEventListener('hidden.bs.modal', function (ev) {
+        var m = ev.target, t = m && m.__rtReturnFocus;
+        if (m) m.__rtReturnFocus = null;
+        if (!t || !t.isConnected || typeof t.focus !== 'function') return;
+        var a = document.activeElement;
+        if (!a || a === document.body || a === document.documentElement || m.contains(a)) {
+            try { t.focus(); } catch (e) { /* 元素可能已隱藏 */ }
+        }
+    });
+
     function confirmDialog(message, opts) {
         opts = opts || {};
         ensureStyle();
         return new Promise(function (resolve) {
-            var previous = document.activeElement;
+            var previous = returnFocusTarget();
             var back = document.createElement('div');
             back.className = 'rt-dialog-backdrop';
             var box = document.createElement('div');
@@ -172,13 +226,27 @@
             cancel.className = 'btn btn-outline-secondary';
             cancel.textContent = opts.cancelLabel || '取消';
             cancel.setAttribute('data-rt-dialog', 'cancel');
-            var ok = document.createElement('button');
-            ok.type = 'button';
-            ok.className = 'btn ' + (opts.danger ? 'btn-danger' : 'btn-primary');
-            ok.textContent = opts.confirmLabel || '確定';
-            ok.setAttribute('data-rt-dialog', 'confirm');
             acts.appendChild(cancel);
-            acts.appendChild(ok);
+            var ok = null, choiceButtons = [];
+            if (Array.isArray(opts.choices) && opts.choices.length) {
+                opts.choices.forEach(function (c) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'btn ' + (c.danger ? 'btn-outline-danger' : (c.primary ? 'btn-primary' : 'btn-outline-primary'));
+                    b.textContent = c.label;
+                    b.setAttribute('data-rt-choice', String(c.value));
+                    b.addEventListener('click', function () { done(c.value); });
+                    acts.appendChild(b);
+                    choiceButtons.push({ value: c.value, el: b });
+                });
+            } else {
+                ok = document.createElement('button');
+                ok.type = 'button';
+                ok.className = 'btn ' + (opts.danger ? 'btn-danger' : 'btn-primary');
+                ok.textContent = opts.confirmLabel || '確定';
+                ok.setAttribute('data-rt-dialog', 'confirm');
+                acts.appendChild(ok);
+            }
             box.appendChild(h);
             box.appendChild(p);
             if (input) box.appendChild(input);
@@ -195,7 +263,7 @@
                 resolve(value);
             }
             function onKey(ev) {
-                if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(input ? null : false); return; }
+                if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done((input || choiceButtons.length) ? null : false); return; }
                 if (ev.key === 'Tab') {
                     var items = Array.prototype.slice.call(box.querySelectorAll(FOCUSABLE));
                     if (!items.length) return;
@@ -205,11 +273,16 @@
                 }
             }
             document.addEventListener('keydown', onKey, true);
-            cancel.addEventListener('click', function () { done(input ? null : false); });
-            ok.addEventListener('click', function () { done(input ? input.value : true); });
-            back.addEventListener('mousedown', function (ev) { if (ev.target === back) done(input ? null : false); });
-            // 危險動作預設把焦點放在「取消」，避免一個 Enter 就刪掉東西。
-            if (input) { input.focus(); input.select(); } else { (opts.danger ? cancel : ok).focus(); }
+            var dismissed = (input || choiceButtons.length) ? null : false;
+            cancel.addEventListener('click', function () { done(dismissed); });
+            if (ok) ok.addEventListener('click', function () { done(input ? input.value : true); });
+            back.addEventListener('mousedown', function (ev) { if (ev.target === back) done(dismissed); });
+            // 危險動作預設把焦點放在「取消」，避免一個 Enter 就刪掉東西；多選一時放在 defaultValue（呼叫端選不會丟資料的那一個）。
+            if (input) { input.focus(); input.select(); }
+            else if (choiceButtons.length) {
+                var pick = choiceButtons.filter(function (c) { return c.value === opts.defaultValue; })[0];
+                (pick ? pick.el : cancel).focus();
+            } else { (opts.danger ? cancel : ok).focus(); }
         });
     }
 
@@ -344,8 +417,17 @@
             if (!opts.title) opts.title = '請輸入';
             return confirmDialog(message, opts);
         },
+        choose: function (message, opts) {
+            opts = Object.assign({}, opts || {});
+            if (!opts.title) opts.title = '請選擇';
+            return confirmDialog(message, opts);
+        },
         progress: progress,
         emptyState: emptyState,
+        isLlmNotConfigured: isLlmNotConfigured,
+        canSetup: canSetup,
+        returnFocusTarget: returnFocusTarget,
+        llmNotConfiguredText: llmNotConfiguredText,
         _inferLevel: inferLevel
     };
     // 模板裡直接寫的 .rt-empty／:focus-visible 也要有樣式，所以載入時就注入一次。

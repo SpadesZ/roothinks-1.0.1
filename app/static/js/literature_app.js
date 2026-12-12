@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/literature_app.js
-//路徑(app/static/js/literature_app.js) #版本 v4.6-ParseSync（Fix 6／r3c M2：解析狀態變了就重讀文獻庫；v4.5 r3a M3：空清單中文說明、篇數用中文） #更版時間 20261212
+//路徑(app/static/js/literature_app.js) #版本 v4.7-PhoneStep4（Fix 7／r3d M3：步驟 4 每格帶 data-label，手機寬度改成卡片；r3d L5：非系統管理者不讀主機資訊；r3d L3：刪除後焦點回到步驟 4 標題；v4.6 Fix 6／r3c M2：解析狀態變了就重讀文獻庫；v4.5 r3a M3：空清單中文說明、篇數用中文） #更版時間 20261212
 
 /**
  * Roothinks Literature Application Logic (Merged v3.8)
@@ -55,6 +55,8 @@ window.literatureApp = {
     },
 
     loadSystemProfile: function() {
+        // Fix 7（r3d L5）：主機資訊只給系統管理者；其他人不要求，免得每次開頁都在主控台留一個 403。
+        if (window.RtUI && typeof window.RtUI.canSetup === 'function' && !window.RtUI.canSetup()) return;
         fetch('/api/literature/system_profile')
             .then(res => res.json())
             .then(data => {
@@ -406,7 +408,15 @@ window.literatureApp = {
         .then(({ status, data }) => {
             if(data.status === 'success') {
                 RtUI.notify('文件已刪除');
-                this.loadPipelineTable();
+                // r3d L3：被刪的那一列（和它的刪除鈕）不見了，焦點不能掉到 body；放回步驟 4 的標題，鍵盤使用者從這裡繼續。
+                Promise.resolve(this.loadPipelineTable()).finally(() => {
+                    const active = document.activeElement;
+                    if (active && active !== document.body && active.isConnected) return;
+                    const title = document.querySelector('#step4-parse h2');
+                    if (!title) return;
+                    title.setAttribute('tabindex', '-1');
+                    title.focus();
+                });
             } else if (status === 403) {
                 RtUI.notify('只有專案 owner 可以刪除文件（會一併刪除原始 PDF，無法復原）。');
             } else {
@@ -709,7 +719,7 @@ window.literatureApp = {
             return;
         }
 
-        fetch(`/api/literature/status/${encodeURIComponent(pid)}`)
+        return fetch(`/api/literature/status/${encodeURIComponent(pid)}`)
             .then(async (res) => {
                 let data = null;
                 try {
@@ -1118,14 +1128,14 @@ window.literatureApp = {
 
             html += `
             <tr>
-                <td></td>
-                <td>${renderIdentity(p)}</td>
-                <td>
+                <td class="pipeline-spacer"></td>
+                <td data-label="文件">${renderIdentity(p)}</td>
+                <td data-label="處理進度">
                     <div class="pipeline-progress">
                         ${renderMilestones(p)}
                     </div>
                 </td>
-                <td>
+                <td data-label="目前狀態">
                     <div class="d-flex gap-1 flex-wrap">
                         <span class="badge ${
                             status === 'ready_B' ? 'bg-success' :
@@ -1139,8 +1149,8 @@ window.literatureApp = {
                     ${status === 'failed' ? '<div class="small text-danger mt-1 rt-failed-hint">沒有解析完成。可以按「重跑解析」再試；一直失敗請聯絡管理者。</div>' : ''}
                     ${renderUsage(p.llm_usage)}
                 </td>
-                <td>
-                    <div class="d-flex gap-2">
+                <td data-label="操作">
+                    <div class="d-flex gap-2 pipeline-actions">
                         ${actionBtn}
                         <button class="btn btn-sm btn-outline-dark" onclick="literatureApp.editor.openSplitView('${p.paper_id}', 1, 'text_1')" title="人工修正"><i class="bi bi-pencil"></i></button>
                         <button class="btn btn-sm btn-outline-danger" onclick="literatureApp.deletePaper('${p.paper_id}')" title="刪除文件"><i class="bi bi-trash"></i></button>

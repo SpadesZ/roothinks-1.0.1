@@ -6,7 +6,7 @@
   維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
   驗證: python -m pytest test/integration_smoke/test_routes_smoke.py -q；再以登入後瀏覽器檢查對應頁面。
 #}
-{# 路徑(app/templates/study.html) 版本(v2.7) 更版時間(20261212；v2.7 窄螢幕側欄改滿版面板，審查 r3a H2)
+{# 路徑(app/templates/study.html) 版本(v2.8) 更版時間(20261212；v2.8 Fix 7：空狀態提示有直接打開文獻選取的按鈕（r3d L11）、模型未設定時矩陣顯示說明（r3d M2）；v2.7 窄螢幕側欄改滿版面板，審查 r3a H2)
 [MVP+Prototype Handoff Header]
 本模板目前定位為 MVP/Prototype 實作；非最終產品級設計。
 對應規劃檔：CHANGE_PLAN_STUDY_FLOWB_2026-04-20.md
@@ -138,9 +138,9 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
          看起來就像「CSS 改了但沒生效」。 #}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/study.css') }}?v=1.5">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/study_matrix.css') }}?v=1.3">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
-    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" crossorigin="anonymous"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" integrity="sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV" crossorigin="anonymous">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" integrity="sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"></script>
 </head>
 <body>
 
@@ -301,7 +301,8 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
             <div id="matrixContainer" class="matrix-container flex-grow-1" tabindex="0" role="region" aria-label="比較矩陣">
                 <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted">
                     <i class="bi bi-table display-1 opacity-25" aria-hidden="true"></i>
-                    <p class="mt-3 matrix-placeholder-hint">還沒有比較矩陣。按左側「文獻選取」，勾選至少 2 篇已解析的文獻，再按「生成比較矩陣」。</p>
+                    {# Fix 7（r3d L11）：左側欄只有圖示，所以提示裡直接放一個打開「文獻選取」的按鈕，並畫出同一個圖示。 #}
+                    <p class="mt-3 matrix-placeholder-hint">還沒有比較矩陣。先<button type="button" class="btn btn-link p-0 align-baseline fw-semibold" onclick="window.studyView.toggleSidebar('tab-papers')"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>打開文獻選取</button>（也就是左側的 <i class="bi bi-check2-square" aria-hidden="true"></i> 圖示），勾選至少 2 篇已解析的文獻，再按「生成比較矩陣」。</p>
                 </div>
             </div>
 
@@ -407,7 +408,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
 <script src="{{ url_for('static', filename='js/study_core.js') }}?v=3.6"></script>
 <script src="{{ url_for('static', filename='js/study_chat.js') }}?v=2.0"></script>
 <script src="{{ url_for('static', filename='js/study_evidence.js') }}?v=1.2"></script>
-<script src="{{ url_for('static', filename='js/study_matrix_view.js') }}?v=1.7"></script>
+<script src="{{ url_for('static', filename='js/study_matrix_view.js') }}?v=1.8"></script>
 
 <script>
     // 全局錯誤捕捉

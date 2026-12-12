@@ -383,6 +383,9 @@ def _cube_failure(raw):
     if text.startswith('Missing taxonomy'):
         return ('incomplete', 400,
                 '三個軸都要至少有一個分類標籤，才能生成研究立方體。請先完成「步驟 1：研究分類軸」。')
+    from app.errors import LLM_NOT_CONFIGURED_MESSAGE, is_llm_not_configured
+    if is_llm_not_configured(text):   # Fix 7（r3d M2）：沒設定模型，重試不會成功
+        return ('not_configured', 503, LLM_NOT_CONFIGURED_MESSAGE)
     if text.startswith('LLM Error'):
         return ('provider', 502,
                 'AI 服務這次沒有回應或連不上。請稍後再按一次「生成研究立方體」；一直發生的話，請管理者檢查 AI 連線設定。')

@@ -79,6 +79,64 @@ def test_confirm_dialog_is_keyboard_operable(logged_in, site):
     assert drv.switch_to.active_element.get_attribute("id") == "e2e-opener", "關閉確認框後焦點沒有回到原本的按鈕"
 
 
+def _active_desc(drv):
+    return drv.execute_script(
+        "var a = document.activeElement; if (!a || a === document.body) return 'body';"
+        "return (a.id ? '#' + a.id : a.tagName.toLowerCase()) + ' ' + (a.getAttribute('title') || a.textContent || '').trim().slice(0, 30);")
+
+
+def test_focus_returns_to_the_button_after_a_mouse_opened_dialog_is_cancelled(logged_in, site):
+    """Fix 7（r3d L3）：用滑鼠按「刪除文件」或「轉成正式研究」，再用滑鼠按取消，焦點要回到原本的按鈕，不能掉到 body。
+    WebKit（Safari）用滑鼠按按鈕時不會把焦點放到按鈕上，所以只記 document.activeElement 不夠。"""
+    drv = logged_in
+    _open(drv, site, "/literature?pid={pid}")
+    trash = B.wait_for(drv, lambda d: next((b for b in d.find_elements(By.CSS_SELECTOR, "#step4Toolbar ~ * button[title='刪除文件'], button[title='刪除文件']")
+                                           if b.is_displayed()), None), 30)
+    _click(drv, trash)
+    _dialog(drv)
+    _click(drv, drv.find_element(By.CSS_SELECTOR, "[data-rt-dialog=cancel]"))
+    B.wait_for(drv, lambda d: not d.find_elements(By.CSS_SELECTOR, "[role=alertdialog]"), 5)
+    time.sleep(0.3)
+    assert drv.execute_script("return document.activeElement === arguments[0]", trash), (
+        f"取消刪除後焦點沒有回到「刪除文件」：{_active_desc(drv)}")
+
+    _open(drv, site, "/paq/{temp}")
+    promote = B.wait_for(drv, lambda d: d.find_element(By.CSS_SELECTOR, "button[onclick='openPromoteModal()']"), 20)
+    _click(drv, promote)
+    cancel = B.wait_for(drv, lambda d: next((b for b in d.find_elements(By.CSS_SELECTOR, "#promoteModal .modal-footer button[data-bs-dismiss=modal]")
+                                            if b.is_displayed()), None), 10)
+    time.sleep(0.4)  # 等 Bootstrap 的淡入結束，再按取消
+    _click(drv, cancel)
+    B.wait_for(drv, lambda d: not d.find_element(By.ID, "promoteModal").is_displayed(), 10)
+    time.sleep(0.4)
+    assert drv.execute_script("return document.activeElement === arguments[0]", promote), (
+        f"取消轉正後焦點沒有回到「轉成正式研究」：{_active_desc(drv)}")
+    B.assert_no_js_errors(drv)
+
+
+def test_focus_lands_on_the_step_4_title_after_a_paper_is_deleted(driver):
+    """Fix 7（r3d L3）：確認刪除後，那一列和它的刪除鈕都不見了，焦點不能掉到 body。
+    用自己的全新合成站（會真的刪掉一份文件，不影響同模組其他測試）。"""
+    info, proc = B.start_server()
+    try:
+        B.login(driver, info)
+        driver.get(info["url"] + f"/literature?pid={info['pid']}")
+        trash = B.wait_for(driver, lambda d: next((b for b in d.find_elements(By.CSS_SELECTOR, "button[title='刪除文件']")
+                                                  if b.is_displayed()), None), 30)
+        before = len(driver.find_elements(By.CSS_SELECTOR, "button[title='刪除文件']"))
+        _click(driver, trash)
+        _dialog(driver)
+        _click(driver, driver.find_element(By.CSS_SELECTOR, "[data-rt-dialog=confirm]"))
+        B.wait_for(driver, lambda d: len(d.find_elements(By.CSS_SELECTOR, "button[title='刪除文件']")) < before, 20)
+        time.sleep(0.5)
+        assert driver.execute_script(
+            "var a = document.activeElement; return !!(a && a.closest && a.closest('#step4-parse') && a.matches('h2'))"), (
+            f"刪除文件後焦點沒有放回步驟 4：{_active_desc(driver)}")
+        B.assert_no_js_errors(driver)
+    finally:
+        B.stop_server(proc)
+
+
 def _rows(drv):
     return drv.execute_script(
         "return Array.from(document.querySelectorAll('#libraryTableBody tr.lib-row')).map(r => [r.dataset.entry, r.dataset.status])")

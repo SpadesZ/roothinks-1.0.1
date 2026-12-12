@@ -1,6 +1,6 @@
 # 檔案路徑: app/auth/routes.py
 # 產生時間: 2026-07-26 00:35 +08:00
-# 版本: v2.1（20261212 Round 3 U4：登入失敗保留已輸入的 Email 與 next）
+# 版本: v2.2（20261212 Fix 7 L1：註冊失敗保留 Email、錯誤標在出錯的欄位；v2.1 Round 3 U4：登入失敗保留已輸入的 Email 與 next）
 # 模組定位:
 #   Auth blueprint 路由：HTML 表單（register/login/logout/account）
 #   與 JSON API（/api/auth/login, /api/auth/logout, /api/auth/me）。
@@ -140,19 +140,21 @@ def register():
         return redirect(url_for("main.index"))
 
     error = None
+    error_field = None  # Fix 7 L1：錯誤顯示在哪一欄旁邊
+    email_raw = ""
     if request.method == "POST":
         email_raw = (request.form.get("email") or "").strip()
         password = request.form.get("password") or ""
         confirm = request.form.get("confirm_password") or ""
 
         if not is_valid_email(email_raw):
-            error = EMAIL_FORMAT_ERROR
+            error, error_field = EMAIL_FORMAT_ERROR, "email"
         elif password != confirm:
-            error = "兩次密碼不一致。"
+            error, error_field = "兩次密碼不一致。", "confirm_password"
         elif len(password) < _PASSWORD_MIN_LEN:
-            error = f"密碼至少需 {_PASSWORD_MIN_LEN} 個字元。"
+            error, error_field = f"密碼至少需 {_PASSWORD_MIN_LEN} 個字元。", "password"
         elif User.find_by_email(email_raw) is not None:
-            error = f"Email「{User.normalize_email(email_raw)}」已被使用。"
+            error, error_field = f"Email「{User.normalize_email(email_raw)}」已被使用。", "email"
         else:
             email = User.normalize_email(email_raw)
             # username 不再由使用者輸入；以 email 前綴產生顯示名並自動去重。
@@ -165,7 +167,8 @@ def register():
             flash("註冊成功，歡迎！", "success")
             return redirect(url_for("main.index"))
 
-    return render_template("auth/register.html", error=error)
+    # 失敗時把 Email 放回表單（密碼一律不放回）；樣板會 escape。
+    return render_template("auth/register.html", error=error, error_field=error_field, email=email_raw[:254])
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])

@@ -71,3 +71,23 @@ def test_placeholder_secret_key_rejected_outside_development(monkeypatch, tmp_pa
     from app import create_app
     with pytest.raises(RuntimeError, match="placeholder"):
         create_app({"TESTING": True})
+
+
+def test_system_profile_is_for_system_admins_only(app):
+    """Fix 7（r3d L5）：/api/literature/system_profile 會透露主機的 CPU 限制與工作數，一般登入者不能讀；系統管理者可以。"""
+    from app import db
+    from app.models import User
+    with app.app_context():
+        admin = User(username="r0admin", email="r0admin@test.local", system_role="admin")
+        admin.set_password("password123")
+        db.session.add(admin)
+        db.session.commit()
+    member = app.test_client()
+    member.post("/auth/login", data={"email": "r0user@test.local", "password": "password123"})
+    r = member.get("/api/literature/system_profile")
+    assert r.status_code == 403, f"一般使用者讀到了主機資訊：{r.status_code} {r.get_data(as_text=True)[:200]}"
+    assert b"cpu_limit" not in r.data
+    boss = app.test_client()
+    boss.post("/auth/login", data={"email": "r0admin@test.local", "password": "password123"})
+    ok = boss.get("/api/literature/system_profile")
+    assert ok.status_code == 200 and ok.get_json()["status"] == "success"

@@ -917,10 +917,21 @@ def get_sections(pid):
             'label': s.section_name,
             'is_fixed': bool(s.is_fixed),
             'order_index': int(s.order_index),
+            # Fix 7（審查 r3d H1）：匯出 Word 前，前端用它判斷全文裡的某一章是不是比已存的最新版舊。
+            'latest_ver': _latest_section_ver(pid, s.section_key),
         }
         for s in rows
     ]
     return jsonify({'ok': True, 'sections': payload})
+
+
+def _latest_section_ver(pid, section_key):
+    try:
+        versions = ManuscriptIO.list_block_versions(pid, section_key)
+    except Exception:
+        logger.warning("[sections] 讀章節版本失敗 pid=%s section=%s", pid, section_key, exc_info=True)
+        return None
+    return versions[0]['ver'] if versions else None
 
 
 @bp.route('/api/sections/<pid>', methods=['POST'])

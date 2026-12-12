@@ -79,3 +79,15 @@ def test_editor_and_owner_can_still_edit_chapter_structure(app):
         resp = client.post(f"/manuscript/api/sections/{PID}", json={"sections": sections})
         assert resp.status_code == 200, resp.get_data(as_text=True)
         assert f"extra_{who}" in _keys(client)
+
+
+def test_sections_list_reports_each_sections_latest_saved_version(app):
+    """Fix 7（審查 r3d H1）：匯出 Word 前要知道全文裡哪一章比已存的最新版舊；章節清單帶每章的最新版號（沒存過是 None）。"""
+    from app.core_pro.manuscript.manuscript_io import ManuscriptIO
+    with app.app_context():
+        ManuscriptIO.save_block_version(PID, "abstract", "T", "<p>v1</p>", updated_by="ow")
+        ManuscriptIO.save_block_version(PID, "abstract", "T", "<p>v2</p>", updated_by="ow")
+    resp = _client(app, "ow").get(f"/manuscript/api/sections/{PID}")
+    by_id = {s["id"]: s for s in resp.json["sections"]}
+    assert by_id["abstract"].get("latest_ver") == "0.2", by_id["abstract"]
+    assert by_id["introduction"].get("latest_ver", "missing") is None, by_id["introduction"]

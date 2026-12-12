@@ -68,6 +68,14 @@ def slow_site():
     B.stop_server(proc)
 
 
+@pytest.fixture(scope="module")
+def unbound_site():
+    """剛裝好、還沒替任何功能設定模型的系統（假 LLM 回 LLM_NOT_BOUND，和真的 dispatcher 相同）。"""
+    info, proc = B.start_server(extra_env={"E2E_FAKE_LLM": "unbound"})
+    yield info
+    B.stop_server(proc)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield

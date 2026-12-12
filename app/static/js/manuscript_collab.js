@@ -64,6 +64,8 @@ class ManuCollab {
             const exportButton=document.getElementById('btnExportWord');
             if(exportButton){exportButton.disabled=!readPaper;exportButton.title=readPaper?'匯出 Word':'限定作者只可讀指定章節，沒有全文匯出權限';}
             if(this.app.fusionCanvas)this.app.fusionCanvas.setAttribute('contenteditable',writePaper?'true':'false');
+            const pushAll=document.getElementById('btnPushToFusion');
+            if(pushAll){pushAll.disabled=!writePaper;pushAll.title=writePaper?'把章節編輯的內容放進全文（取代全文裡同一章）':'你的角色不能改全文';}
             this._renderRoleBadge();
             this.refreshLock();
             this.refreshCommentBadge();

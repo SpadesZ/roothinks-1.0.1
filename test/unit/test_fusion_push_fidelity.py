@@ -52,8 +52,11 @@ def _push_to_fusion_body_expression() -> str:
     src = _read(SOED)
     # 錨在**方法定義**上，不是方法名字：`cardActionPushToFusion` 的第一個出現
     # 位置其實是卡片工具列的 onclick 字串（約 L252），從那裡開窗口永遠找不到本體。
-    m_def = re.search(r"^\s*cardActionPushToFusion\s*\([^)]*\)\s*\{", src, re.M)
-    assert m_def, "manuscript_soed.js 找不到 cardActionPushToFusion 的方法定義"
+    # Fix 7（r3d H1）：卡片的「推送到全文」與工具列的「放進全文」共用 `_pushCardToFusion(card)`，
+    # 寫進 .fusion-body 的那一行搬到這個共用方法；先找它，舊版沒有時才找 cardActionPushToFusion 本體。
+    m_def = (re.search(r"^\s*_pushCardToFusion\s*\([^)]*\)\s*\{", src, re.M)
+             or re.search(r"^\s*cardActionPushToFusion\s*\([^)]*\)\s*\{", src, re.M))
+    assert m_def, "manuscript_soed.js 找不到 _pushCardToFusion／cardActionPushToFusion 的方法定義"
     start = m_def.start()
     # 只在該函式往後的一小段窗口內找，避免抓到別的函式的同名指派。
     window = src[start:start + 2000]

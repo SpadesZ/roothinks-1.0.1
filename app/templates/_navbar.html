@@ -1,6 +1,6 @@
 {# Roothinks source maintenance contract
   檔案路徑: app/templates/_navbar.html
-  版本: v2.1（20261212，r3a L2：跳到主要內容的連結；v2.0 Round 3 U4/U5）
+  版本: v2.2（20261212 Fix 7 L2：登入後的頁面顯示並消耗 flash；v2.1 r3a L2：跳到主要內容的連結；v2.0 Round 3 U4/U5）
   模組定位: Flask/Jinja 呈現層；全站唯一一份導覽列（_header.html 與 manuscript_workspace.html 都 include 本檔）。
   主要責任:
     1. 五個研究步驟（1 定題目 → 5 投稿）在任何寬度都有文字標籤；小螢幕收進可展開選單。
@@ -135,4 +135,20 @@
         </div>
     </div>
 </nav>
+{# Fix 7 L2：登入後的頁面（dashboard 等）原本不顯示 flash，「註冊成功，歡迎！」會留到登出後的登入頁。
+   只在已登入時顯示；未登入的登入頁仍由 auth/login.html 自己顯示（例如「已登出。」）。 #}
+{% if current_user.is_authenticated %}
+{% with rt_flashes = get_flashed_messages(with_categories=true) %}
+{% if rt_flashes %}
+<div class="container-fluid px-3" data-rt-flash>
+    {% for cat, m in rt_flashes %}
+    <div class="alert alert-{{ {'success': 'success', 'warning': 'warning', 'danger': 'danger', 'error': 'danger'}.get(cat, 'info') }} alert-dismissible fade show py-2 mb-2" role="status">
+        {{ m }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉這則訊息"></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+{% endif %}
 <script src="{{ url_for('static', filename='js/nav_progress.js') }}?v=1.1" defer></script>

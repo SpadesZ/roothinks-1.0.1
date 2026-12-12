@@ -1,7 +1,8 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/e2e_server.py
 # 建立時間: 2026-12-11 +08:00；版本: v1.2（Round 3 F1/F2/U3；v1.1 拿掉 CDN 改道、加假 LLM 呼叫紀錄；
-#   v1.2 起草／立方體的假模型、第二位成員 reader、稿件裡夾帶標籤的合成內容）
+#   v1.2 起草／立方體的假模型、第二位成員 reader、稿件裡夾帶標籤的合成內容；
+#   v1.3 Fix 7 r3d M2：E2E_FAKE_LLM=unbound 時假 LLM 回「沒綁模型」，和真的 dispatcher 一字不差）
 # 模組定位: 瀏覽器 e2e 測試與截圖用的離線合成站。真的 create_app、真的路由與 session 登入、CSRF 開著；
 #   只有 LLM 在 dispatcher 這一層換成假的（不連任何供應商）。資料全部在新的暫存目錄，不碰 repo 的 data/。
 # 主要責任:
@@ -9,6 +10,8 @@
 #      已納入文獻、證據段落、稿件章節；v1.1 起兩篇已納入文獻有合成的已解析全文，Study 比較可以真的跑）。
 #   2. 假的 LLM：LlmDispatcher.execute 依 task_id 回固定格式的 JSON；E2E_FAKE_LLM_DELAY 秒（預設 0）
 #      之內每 0.05 秒看一次 cancel_event，讓「停止／取消」可以被測到。
+#      E2E_FAKE_LLM=unbound：每個任務都回真的 dispatcher 在「這個任務沒綁模型」時的同一組回傳值（AppError LLM_NOT_BOUND），
+#      用來看剛裝好、還沒設定模型的系統在畫面上說什麼（不連任何供應商）。
 #   3. 第一行輸出 JSON（url、pid、root），之後以 socketio.run 服務到行程結束。
 #   4. GET /__e2e/fake_llm_log：假 LLM 被呼叫的紀錄（task_id、結果 done／cancelled），讓測試確認「停止」真的
 #      傳到後端的模型呼叫。只有這支測試站有，正式 app 沒有這條路由。
@@ -149,6 +152,12 @@ def fake_execute(self, task_id, text, images=None, max_retries=1, cancel_event=N
                  use_cache=True):
     entry = {"task_id": task_id, "result": "running", "had_cancel_event": cancel_event is not None}
     FAKE_LOG.append(entry)
+    if os.environ.get("E2E_FAKE_LLM") == "unbound":
+        # 與 llm_dispatcher.LlmDispatcher.execute 的「沒有綁定」分支相同的回傳值。
+        from app.errors import AppError, ErrorCode, ErrorSeverity
+        err = AppError(ErrorCode.LLM_NOT_BOUND, f"Task '{task_id}' has no LLM binding.", ErrorSeverity.USER_ACTION_REQUIRED)
+        entry["result"] = "unbound"
+        return False, {"error_code": err.code.value}, str(err)
     end = time.monotonic() + FAKE_DELAY
     while time.monotonic() < end:
         if cancel_event is not None and cancel_event.is_set():

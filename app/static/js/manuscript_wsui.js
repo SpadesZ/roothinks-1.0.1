@@ -467,6 +467,35 @@ class ManuUI {
         const fusionCanvas = this.app.fusionCanvas;
         if (!fusionCanvas) return;
 
+        // NOTE(Fix 7 / r3d H1) 匯出只送全文（2C）。章節存了新版卻還沒放進全文時，舊版會安靜地匯出舊內容；
+        //   這裡先檢查，讓使用者選「先放進全文再匯出／照目前全文匯出／取消」。
+        if (this.app.soed && this.app.soed.fusionFreshness && window.RtUI && RtUI.choose) {
+            const fresh = await this.app.soed.fusionFreshness();
+            if (fresh.open.length || fresh.saved.length) {
+                const lines = [];
+                if (fresh.open.length) {
+                    lines.push(`章節編輯裡的「${fresh.open.map(x => x.label).join('、')}」和全文不一樣（還沒放進全文）。`);
+                }
+                fresh.saved.forEach((x) => {
+                    lines.push(x.fusion
+                        ? `「${x.label}」已存到 ${x.latest}，全文裡還是 ${x.fusion}。`
+                        : `「${x.label}」有存檔（${x.latest}），但全文裡沒有這一章。`);
+                });
+                if (fresh.saved.length) lines.push('沒開在章節編輯的章節，要先在章節編輯打開它，再按「放進全文」。');
+                lines.push('匯出 Word 只會匯出全文目前的內容。');
+                const choices = [];
+                if (fresh.open.length) choices.push({value: 'merge', label: '先放進全文再匯出', primary: true});
+                choices.push({value: 'as_is', label: '照目前全文匯出'});
+                const choice = await RtUI.choose(lines.join(' '), {
+                    title: '全文不是最新的',
+                    choices,
+                    defaultValue: fresh.open.length ? 'merge' : null,
+                });
+                if (!choice) return;
+                if (choice === 'merge') this.app.soed.pushAllToFusion({quiet: true});
+            }
+        }
+
         const rawText = (fusionCanvas.innerText || '').trim();
         const cleanText = rawText.replace(/(?:來自 2B 的段落將會依序插入於此處|從「章節編輯」推送的段落會依序出現在這裡)\.\.\./g, '').trim();
         if (!cleanText) {

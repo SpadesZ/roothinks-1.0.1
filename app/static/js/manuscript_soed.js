@@ -6,9 +6,12 @@
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/manuscript_soed.js
 //路徑(./app/static/js/manuscript_soed.js)
-//版本 v1.4 (Round 3 r3a H1: chat/draft/system text rendered as text; stored editor HTML sanitized)
+//版本 v1.5 (Fix 7 r3d H1/M1: card actions keyboard/touch reachable, push-all, full-text freshness check; AI draft import asks before touching unsaved text)
 //更版時間 20261212
 // inner comment: 保留 v1.0 全量代碼與防呆邏輯。本版變更：
+//   [v1.5] 審查 r3d H1：卡片內文可用 Tab 進入（tabindex=0）、卡片動作一直顯示（manuscript.css）；
+//     pushAllToFusion()（工具列「放進全文」）與 fusionFreshness()（匯出前檢查全文是否比章節舊）。
+//     審查 r3d M1：importToEditor 遇到章節裡已有文字時先問「插在游標處／取代／取消」（預設插入），取代後可「復原」。
 //   [v1.4] 審查 r3a H1：addBubble／addDraftCard／addCard／addSystemMessage／typing 指示一律用文字節點，
 //     對話紀錄重播（chat_history）同一條路；章節（2B）與全文（2C）的 HTML 放進畫布前經 RtSafeHtml.sanitize。
 //   [R6] 2B 存檔按鈕不再用 800ms 計時器假裝成功：成功只認伺服器 save_ack（同章節、同 req_token），
@@ -210,23 +213,104 @@ class ManuSoed {
         if (!content || content.includes('bi-arrow-left') || content.includes('恢復 2A') || content.includes('恢復 AI 起草')) {
             console.error("[logic violation] prevented copying non-academic metadata.");
             RtUI.notify("錯誤：系統攔截了非草稿內容。請點擊草稿桌布（黃底區塊）中的藍色按鈕。");
-            return;
+            return Promise.resolve(null);
         }
         const currentSection = this.app.drafterTargetSection.value;
-        // [v2.0] 使用者主動把 2A 草稿放進畫布：作廢在途切章回應，
-        // 否則稍晚到達的 block_loaded 會把剛複製過來的草稿換成舊版本。
-        this._cancelPendingSectionSwitch();
-        this.app.selectedSections = new Set([currentSection]);
-        this.app.ui.updateDropdownLabel();
-
-        // 專注模式：如果傳入的是實體圖片標籤，保留並附加；若是文字則清空舊畫布
+        // 圖片：一律附加成新卡片，不動既有文字。
         if (content.includes('<img src=')) {
+            this._cancelPendingSectionSwitch();
             this.insertEditorCard(content, currentSection);
-        } else {
-            this.app.editorCanvas.innerHTML = '';
-            this.app.editorCanvas.focus();
-            this.insertEditorCard(content, currentSection);
+            return Promise.resolve('append');
         }
+        // NOTE(Fix 7 / r3d M1) 舊版在這裡直接 editorCanvas.innerHTML = ''：章節裡還沒存成新版的文字
+        //   一按「放進章節編輯」就不見，Ctrl+Z 也救不回來（innerHTML 不進復原堆疊）。
+        //   現在：畫布裡有文字就先問；同一章預設「插在游標處」（不會丟任何字），取代之後提供「復原」。
+        const cards = Array.from(this.app.editorCanvas.querySelectorAll('.editor-card'));
+        const hasText = cards.some(c => String((c.querySelector('.card-content') || {}).innerText || '').trim().length > 0);
+        const sameCard = cards.find(c => c.getAttribute('data-section') === currentSection) || null;
+        let ask = Promise.resolve('replace');
+        if (hasText && window.RtUI && RtUI.choose) {
+            const target = this._sectionLabel(currentSection);
+            if (sameCard) {
+                ask = RtUI.choose(`章節編輯裡的「${target}」已經有文字（可能還沒存成新版）。要把 AI 草稿插在游標處，還是取代目前的內容？`, {
+                    title: '放進章節編輯',
+                    choices: [
+                        {value: 'insert', label: '插在游標處', primary: true},
+                        {value: 'replace', label: '取代目前內容', danger: true},
+                    ],
+                    defaultValue: 'insert',
+                });
+            } else {
+                const showing = cards.map(c => this._sectionLabel(c.getAttribute('data-section') || 'general')).join('、');
+                ask = RtUI.choose(`章節編輯目前是「${showing}」。放進「${target}」的 AI 草稿會換掉畫面上的文字；已存的版本不受影響，還沒存的文字可以在下一步按「復原」拿回來。`, {
+                    title: '放進章節編輯',
+                    choices: [{value: 'replace', label: `換成「${target}」的草稿`, primary: true}],
+                    defaultValue: 'replace',
+                });
+            }
+        }
+        return ask.then((choice) => {
+            if (!choice) return null;   // 取消：什麼都不動
+            // [v2.0] 使用者主動把 2A 草稿放進畫布：作廢在途切章回應，
+            // 否則稍晚到達的 block_loaded 會把剛複製過來的草稿換成舊版本。
+            this._cancelPendingSectionSwitch();
+            const before = {html: this.app.editorCanvas.innerHTML, sections: new Set(this.app.selectedSections)};
+            if (choice === 'insert' && sameCard) {
+                this._insertIntoCard(sameCard, content);
+                this.scheduleAutosave();
+            } else {
+                this.app.selectedSections = new Set([currentSection]);
+                this.app.ui.updateDropdownLabel();
+                this.app.editorCanvas.innerHTML = '';
+                this.app.editorCanvas.focus();
+                this.insertEditorCard(content, currentSection);
+            }
+            if (hasText) this._offerImportUndo(before, choice);
+            return choice;
+        });
+    }
+
+    /** 把（過濾過的）草稿插在卡片內文的插入點；插入點不在這張卡片裡就接在內文尾端。 */
+    _insertIntoCard(card, content) {
+        const body = card.querySelector('.card-content');
+        if (!body) return;
+        const safe = window.RtSafeHtml.sanitize(content);
+        const selection = window.getSelection();
+        let range = null;
+        if (selection && selection.rangeCount > 0 && body.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+            range = selection.getRangeAt(0);
+        }
+        if (!range) {
+            range = document.createRange();
+            range.selectNodeContents(body);
+            range.collapse(false);
+        }
+        const frag = range.createContextualFragment(safe);
+        range.deleteContents();
+        range.insertNode(frag);
+        this.updateWordCount();
+    }
+
+    /** 匯入改動了畫布後的「復原」：把畫布與目前章節放回匯入前的樣子（innerHTML 不進瀏覽器的 Ctrl+Z 堆疊）。 */
+    _offerImportUndo(before, choice) {
+        if (!window.RtUI) return;
+        const msg = choice === 'insert' ? '已把 AI 草稿插進章節編輯。' : '已用 AI 草稿取代章節編輯的內容。';
+        RtUI.notify(msg, 'success', {
+            timeout: 20000,
+            action: {
+                label: '復原',
+                onClick: () => {
+                    this._cancelPendingSectionSwitch();
+                    this.app.selectedSections = before.sections;
+                    this.app.ui.updateDropdownLabel();
+                    this.app.editorCanvas.innerHTML = window.RtSafeHtml.sanitize(before.html);
+                    this.updateWordCount();
+                    if (this.app.collab) this.app.collab.refreshLock();
+                    this.scheduleAutosave();
+                    RtUI.notify('已復原放進草稿之前的內容。', 'info');
+                },
+            },
+        });
     }
 
     /**
@@ -260,7 +344,7 @@ class ManuSoed {
         const sectionLabel = this._esc(this._sectionLabel(sectionId));
         const cardHtml = `
             <div class="editor-card animate__animated animate__fadeInUp" data-section="${this._esc(sectionId)}" contenteditable="false">
-                <div class="badge bg-secondary mb-2">${sectionLabel}</div>
+                <div class="badge bg-secondary mb-2 card-section-badge">${sectionLabel}</div>
                 <div class="card-actions">
                     <button type="button" data-card-action="push" title="推送到全文" aria-label="推送到全文"><i class="bi bi-arrow-left-circle-fill text-primary" aria-hidden="true"></i></button>
                     <button type="button" data-card-action="save" title="儲存這段（建立新版本）" aria-label="儲存這段"><i class="bi bi-floppy" aria-hidden="true"></i></button>
@@ -824,6 +908,83 @@ class ManuSoed {
      */
     cardActionPushToFusion(btn) {
         const card = btn.closest('.editor-card');
+        this._pushCardToFusion(card);
+
+        const icon = btn.querySelector('i');
+        icon.classList.replace('bi-arrow-left-circle-fill', 'bi-check-circle-fill');
+        icon.classList.replace('text-primary', 'text-success');
+        setTimeout(() => {
+            icon.classList.replace('bi-check-circle-fill', 'bi-arrow-left-circle-fill');
+            icon.classList.replace('text-success', 'text-primary');
+        }, 1200);
+        if (window.RtUI) RtUI.notify(`已把「${this._sectionLabel(card.getAttribute('data-section') || 'general')}」放進全文。要保留這個全文，記得存全文新版。`, 'success');
+    }
+
+    /**
+     * 工具列「放進全文」（Fix 7 / r3d H1）：把章節編輯裡每一張卡片推進全文。
+     * 一直看得到、鍵盤與觸控都按得到；卡片上的箭頭按鈕做的是同一件事，只是一次一章。
+     * @returns {string[]} 推進去的章節名稱
+     */
+    pushAllToFusion(opts = {}) {
+        const cards = Array.from(this.app.editorCanvas ? this.app.editorCanvas.querySelectorAll('.editor-card') : []);
+        const labels = [];
+        cards.forEach((card) => {
+            this._pushCardToFusion(card);
+            labels.push(this._sectionLabel(card.getAttribute('data-section') || 'general'));
+        });
+        if (!opts.quiet && window.RtUI) {
+            if (labels.length) RtUI.notify(`已把「${labels.join('、')}」放進全文。要保留這個全文，記得存全文新版。`, 'success');
+            else RtUI.notify('章節編輯裡還沒有內容可以放進全文。請先選一個章節開始寫。', 'warning');
+        }
+        return labels;
+    }
+
+    /** 比對用：可見文字（收斂空白）＋圖片數。HTML 字串會因序列化方式不同而不同，所以不直接比。 */
+    _fusionFingerprint(html) {
+        const box = document.createElement('div');
+        box.innerHTML = window.RtSafeHtml.sanitize(html || '');
+        return String(box.textContent || '').replace(/\s+/g, ' ').trim() + '|img:' + box.querySelectorAll('img').length;
+    }
+
+    /**
+     * 全文（2C）是不是最新的（Fix 7 / r3d H1）。匯出 Word 只送全文；這裡找出兩種會讓匯出拿到舊內容的情況：
+     *   open：章節編輯裡開著、但內容和全文那一章不同（含全文還沒有這一章）。可以一鍵放進全文再匯出。
+     *   saved：沒開在章節編輯、但已存的最新版和全文那一章記的來源版本不同，或有存檔卻完全不在全文裡。
+     *          要使用者先開那一章再放進全文（這裡沒有它的內容）。
+     * 章節清單與最新版號來自 /manuscript/api/sections（取不到時只檢查 open）。
+     */
+    async fusionFreshness() {
+        const open = [], saved = [];
+        const openIds = new Set();
+        Array.from(this.app.editorCanvas ? this.app.editorCanvas.querySelectorAll('.editor-card') : []).forEach((card) => {
+            const body = card.querySelector('.card-content');
+            const id = card.getAttribute('data-section') || 'general';
+            openIds.add(id);
+            if (!body || !String(body.innerText || '').trim()) return;
+            const block = this._findFusionBlock(id);
+            const fusionBody = block ? (block.querySelector('.fusion-body') || block) : null;
+            if (!fusionBody || this._fusionFingerprint(fusionBody.innerHTML) !== this._fusionFingerprint(body.innerHTML)) {
+                open.push({id, label: this._sectionLabel(id)});
+            }
+        });
+        try {
+            const res = await fetch(`/manuscript/api/sections/${encodeURIComponent(this.app.pid)}`);
+            const data = res.ok ? await res.json() : null;
+            ((data && data.sections) || []).forEach((sec) => {
+                if (!sec.latest_ver || openIds.has(sec.id)) return;
+                const block = this._findFusionBlock(sec.id);
+                const fusionVer = block ? (block.getAttribute('data-src-ver') || '') : '';
+                if (!block) saved.push({id: sec.id, label: sec.label || this._sectionLabel(sec.id), latest: sec.latest_ver, fusion: null});
+                else if (fusionVer && fusionVer !== sec.latest_ver) {
+                    saved.push({id: sec.id, label: sec.label || this._sectionLabel(sec.id), latest: sec.latest_ver, fusion: fusionVer});
+                }
+            });
+        } catch (e) { /* 取不到章節清單：只回報 open（不猜） */ }
+        return {open, saved};
+    }
+
+    _pushCardToFusion(card) {
+        if (!card) return;
         // [v0.6 修正] 改為 innerHTML，確保推入 2C 時圖片不會消失
         const content = card.querySelector('.card-content').innerHTML;
         const section = card.getAttribute('data-section') || 'general';
@@ -846,14 +1007,6 @@ class ManuSoed {
             const verTag = block.querySelector('.fusion-src-ver');
             if (verTag) verTag.textContent = srcVer ? `章節第 ${srcVer} 版` : '未存檔';
         }
-
-        const icon = btn.querySelector('i');
-        icon.classList.replace('bi-arrow-left-circle-fill', 'bi-check-circle-fill');
-        icon.classList.replace('text-primary', 'text-success');
-        setTimeout(() => {
-            icon.classList.replace('bi-check-circle-fill', 'bi-arrow-left-circle-fill');
-            icon.classList.replace('text-success', 'text-primary');
-        }, 1200);
     }
 
     /**
@@ -1557,7 +1710,13 @@ class ManuSoed {
             this.activeJobId = null;
             this._setJobControls(false);
             this.removeTypingIndicator();
-            this.addSystemMessage(`AI 這次沒有完成：${data.message || '原因不明'}。你的訊息已保留，可以再送一次。`);
+            if (window.RtUI && RtUI.isLlmNotConfigured(data.message)) {
+                // Fix 7（r3d M2）：沒設定模型不是暫時故障，不叫人「再送一次」；管理者在提示上有「前往模型設定」。
+                this.addSystemMessage(`AI 這次沒有完成：${RtUI.llmNotConfiguredText()}你的訊息已保留。`);
+                RtUI.notify(data.message);
+            } else {
+                this.addSystemMessage(`AI 這次沒有完成：${data.message || '原因不明'}。你的訊息已保留，可以再送一次。`);
+            }
         });
         this.app.socket.on('job_cancelled', (data) => {
             if (this.activeJobId && data.job_id !== this.activeJobId) return;
@@ -1974,6 +2133,34 @@ class ManuSoed {
                 else if (act === 'save') this.app.cardActionSave(btn);
                 else if (act === 'context') this.app.cardActionContext(btn);
             });
+            // Fix 7（r3d H1）：用 Tab 進到章節編輯（#editorCanvas）時，插入點常落在卡片外（卡片前、徽章上），
+            // 打的字不會進到要存、要放進全文的 .card-content。鍵盤進來（不是滑鼠點的）而插入點不在任何卡片內文時，
+            // 把插入點放到第一張卡片內文的尾端。卡片內文刻意不加 tabindex：它不是獨立的編輯根，
+            // 給它焦點會讓焦點跳回畫布，Tab 在畫布與卡片按鈕之間繞圈（鍵盤陷阱）。
+            this.app.editorCanvas.addEventListener('pointerdown', () => { this._lastPointerDown = Date.now(); }, true);
+            this.app.editorCanvas.addEventListener('focus', () => {
+                if (Date.now() - (this._lastPointerDown || 0) < 800) return;
+                const canvas = this.app.editorCanvas;
+                const body = canvas.querySelector('.editor-card .card-content');
+                if (!body || body.getAttribute('contenteditable') === 'false') return;
+                const selection = window.getSelection();
+                if (!selection) return;
+                if (selection.rangeCount > 0) {
+                    const node = selection.getRangeAt(0).commonAncestorContainer;
+                    const el = node && node.nodeType === 3 ? node.parentNode : node;
+                    if (el && el.closest && el.closest('#editorCanvas .card-content')) return;
+                }
+                const range = document.createRange();
+                range.selectNodeContents(body);
+                range.collapse(false);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            });
+        }
+        const pushAll = document.getElementById('btnPushToFusion');
+        if (pushAll && !pushAll._rtBound) {
+            pushAll._rtBound = true;
+            pushAll.addEventListener('click', () => this.pushAllToFusion());
         }
         this.app.btnSend.onclick = () => this.sendUserMessage();
         if (this.app.btnCancelJob) {
@@ -2132,7 +2319,7 @@ class ManuSoed {
             } else if(d.type === 'sheet') {
                 this.addCard(d.type, d.content, `Generated ${d.type}`);
             } else if(d.type==='error') {
-                this.addSystemMessage(`AI 這次沒有完成：${d.content}`);
+                this.addSystemMessage(`AI 這次沒有完成：${window.RtUI && RtUI.isLlmNotConfigured(d.content) ? RtUI.llmNotConfiguredText() : d.content}`);
             } else {
                 this.addBubble('ai', typeof d.content === 'object' ? JSON.stringify(d.content) : d.content);
             }

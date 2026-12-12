@@ -2,7 +2,7 @@
 # 上下游: Literature routes/runner 呼叫本層，讀寫 data/<pid>/literature、EvidenceSegment 與 LLM task，結果回到 Literature UI。
 # 檔案路徑: roothinks/app/core_pro/literature/literature_routes.py
 # 產生時間: 2026-07-05 03:30 +08:00
-# 版本: v3.6
+# 版本: v3.7（20261212 Fix 7 r3d L5：system_profile 只給系統管理者）
 # 模組定位:
 #   Literature 主藍圖入口與共用依賴註冊(ACL、lazy loader、執行器);
 #   統一註冊 context/batch/context-chain/debug 子路由;
@@ -51,6 +51,7 @@ from app.security import (
     enforce_project_ownership,
     get_acl_context,
     load_json_locked,
+    require_system_admin,
     safe_join_under,
     validate_id,
     write_json_locked,
@@ -1634,6 +1635,10 @@ def literature_page():
 
 @literature_bp.route('/api/literature/system_profile', methods=['GET'])
 def system_profile():
+    # Fix 7（r3d L5）：回應含主機 CPU 限制與工作數，只給系統管理者；一般使用者的頁面不需要這些。
+    denied = require_system_admin()
+    if denied is not None:
+        return denied
     requested_workers = max(1, int(os.environ.get("LITERATURE_MAX_WORKERS", "1")))
     effective_workers = cap_worker_count(requested_workers)
     return jsonify(

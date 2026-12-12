@@ -623,6 +623,9 @@
                         }
                         core.cacheMatrix(res.data, res.matrix_id || null);
                         this.render(res.data, window.studyView);
+                        // Fix 7（r3d M2）：沒設定模型時每格都會寫原因；另外提示一次（系統管理者有「前往模型設定」）。
+                        const notConfigured = res.data.comparisons.find(c => c && window.RtUI && RtUI.isLlmNotConfigured(c.reason || c.analysis || c.error));
+                        if (notConfigured) RtUI.notify(notConfigured.reason || notConfigured.analysis);
                         core.currentLoadedMatrixId = res.matrix_id || null;
                         core.currentLoadedMatrixName = (res.display_name || '').trim() || core.currentLoadedMatrixId || '';
                         core.loadMatrixHistory();

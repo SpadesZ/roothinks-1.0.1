@@ -3,7 +3,7 @@
 # 驗證: python -m pytest test/unit tests -q
 # 檔案路徑: app/errors.py
 # 產生時間: 2026-07-04 18:50 +08:00
-# 版本: v0.1
+# 版本: v0.2（Fix 7 r3d M2：沒設定模型時給使用者看的訊息 LLM_NOT_CONFIGURED_MESSAGE 與判斷函式）
 # 模組定位:
 #   Roothinks 中央錯誤分類模組，提供可被 API、背景任務、LLM dispatcher 與
 #   Context Chain 共用的結構化錯誤碼。
@@ -57,3 +57,23 @@ class AppError(Exception):
             "message": self.message,
             "severity": self.severity.value,
         }
+
+
+# Fix 7（審查 r3d M2）：剛裝好、還沒替功能設定模型時，畫面曾直接顯示
+# 「LLM_NOT_BOUND: Task 'task_1paqswot' has no LLM binding.」還建議「稍後再試」。
+# 這是設定問題，重試不會成功；給使用者看的一律用下面這句（前端 rt_ui.js 用同一句，
+# 系統管理者另外會看到「前往模型設定」按鈕）。內部代碼只進 log 與回傳值的 error_code。
+LLM_CONFIG_ERROR_CODES = frozenset({ErrorCode.LLM_NOT_BOUND.value, ErrorCode.SECRET_CONFIG_ERROR.value})
+LLM_NOT_CONFIGURED_MESSAGE = (
+    "這個 AI 功能還沒有設定模型，所以現在不能用；重試也不會成功。"
+    "請系統管理者到「模型設定」替它選一個模型。"
+)
+_LLM_NOT_CONFIGURED_MARKERS = (
+    ErrorCode.LLM_NOT_BOUND.value, ErrorCode.SECRET_CONFIG_ERROR.value, "has no LLM binding", "還沒有設定模型",
+)
+
+
+def is_llm_not_configured(message) -> bool:
+    """錯誤訊息（或 error_code）是不是「這個功能沒設定模型／金鑰設定壞了」這一類（重試不會好）。"""
+    text = str(message or "")
+    return any(marker in text for marker in _LLM_NOT_CONFIGURED_MARKERS)

@@ -1,6 +1,6 @@
 # 檔案路徑: app/llm_service/llm_dispatcher.py
 # 產生時間: 2026-07-04 19:10 +08:00
-# 版本: v0.10（use_cache=False 讓實驗量測不被回應快取吃掉；v0.9 逐次 attempt 記帳、單層重試）
+# 版本: v0.11（Fix 7 r3d M2：沒綁模型時回 LLM_NOT_CONFIGURED_MESSAGE，代碼只進 log 與 error_code；v0.10 use_cache=False 讓實驗量測不被回應快取吃掉；v0.9 逐次 attempt 記帳、單層重試）
 # 更新時間: 2026-12-11 +08:00
 # 模組定位:
 #   LLM task dispatcher：Task ID -> binding -> bus -> provider。
@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 from app.llm_service.llm_model import LLMModel
 from app.llm_service.llm_bus import LlmBus
-from app.errors import AppError, ErrorCode, ErrorSeverity
+from app.errors import AppError, ErrorCode, ErrorSeverity, LLM_NOT_CONFIGURED_MESSAGE
 from app.services.llm_response_cache import (
     build_llm_cache_key,
     is_llm_cache_enabled,
@@ -85,7 +85,9 @@ class LlmDispatcher:
                     f"Task '{task_id}' has no LLM binding.",
                     ErrorSeverity.USER_ACTION_REQUIRED,
                 )
-                return False, {"error_code": err.code.value}, str(err)
+                # Fix 7（r3d M2）：內部代碼與任務 id 只進 log；回傳給畫面的是看得懂、不叫人重試的說明。
+                _LOGGER.warning("[LlmDispatcher] %s", err)
+                return False, {"error_code": err.code.value, "task_id": task_id}, LLM_NOT_CONFIGURED_MESSAGE
             
             conn_id = binding['connection_id']
 

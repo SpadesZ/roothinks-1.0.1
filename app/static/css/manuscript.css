@@ -7,8 +7,9 @@
  * 驗證: python -m pytest test/integration_smoke/test_routes_smoke.py -q；再以登入後瀏覽器檢查對應頁面。
  */
 /* #路徑(./app/static/css/manuscript.css) */
-/* #版本 v1.4 (Round 3: narrow-screen stacked panels, wrapping toolbar) */
-/* #更版時間 20261211 */
+/* #版本 v1.5 (Fix 7 r3d H1: editor-card actions always visible, not hover-only) */
+/* #更版時間 20261212 */
+/* v1.4 (Round 3: narrow-screen stacked panels, wrapping toolbar) */
 
 html,
 body.manuscript-page {
@@ -237,11 +238,21 @@ body.manuscript-page:has(#scientificPanel.show) .offcanvas-backdrop { z-index: 1
     background-color: #fff;
 }
 
+/* Fix 7（審查 r3d H1）：卡片動作（推送到全文、儲存這段、引用到 AI 對話）一直顯示。
+   舊版 display:none 只在 :hover 時出現：鍵盤（display:none 的按鈕不在 Tab 順序裡）與觸控（沒有 hover）都按不到，
+   於是「寫 → 放進全文 → 匯出 Word」對這些使用者走不完，匯出拿到的是舊全文。
+   卡片上方留 44px 給徽章與動作列，動作列不會蓋住內文第一行。 */
+.editor-card { padding-top: 44px; }
+.editor-card > .card-section-badge {
+    position: absolute;
+    top: 10px;
+    left: 15px;
+}
 .editor-card .card-actions {
     position: absolute;
     top: 5px;
     right: 5px;
-    display: none;
+    display: flex;
     gap: 5px;
     background: rgba(255,255,255,0.95);
     border: 1px solid #dee2e6;
@@ -250,7 +261,6 @@ body.manuscript-page:has(#scientificPanel.show) .offcanvas-backdrop { z-index: 1
     z-index: 10;
 }
 
-.editor-card:hover .card-actions { display: flex; }
 
 .editor-card .card-actions button {
     border: none;
@@ -266,9 +276,16 @@ body.manuscript-page:has(#scientificPanel.show) .offcanvas-backdrop { z-index: 1
     transition: all 0.2s;
 }
 
-.editor-card .card-actions button:hover {
+.editor-card .card-actions button:hover,
+.editor-card .card-actions button:focus-visible {
     background: #e9ecef;
     color: #0d6efd;
+}
+
+.editor-card .card-actions button:focus-visible,
+.editor-card .card-content:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: 2px;
 }
 
 .editor-card .card-content {

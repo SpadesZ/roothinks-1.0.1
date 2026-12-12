@@ -104,7 +104,17 @@ def test_populated_data_directory_is_refused(tmp_path, layout, expected):
     assert reason is None if expected is None else expected in reason
 
 
-def test_symlinked_data_and_real_databases_are_refused(tmp_path):
+def _non_temporary_dir():
+    """一個存在、有內容、又不在 /tmp 底下的目錄（Python 標準函式庫）。
+    Fix 7 L6：原本用 repo 的 docs/ 與 checkout 當工作目錄，checkout 放在 /tmp 時判斷會反過來。"""
+    stdlib = Path(os.__file__).resolve().parent
+    assert not guard._is_temporary(str(stdlib)) and any(stdlib.iterdir())
+    return stdlib
+
+
+def test_symlinked_data_and_real_databases_are_refused(tmp_path, monkeypatch):
+    # 相對路徑的 sqlite URL 以目前目錄解讀；固定在非暫存目錄，結果才不受 checkout 位置影響。
+    monkeypatch.chdir(_non_temporary_dir())
     volume = tmp_path / 'volume'
     volume.mkdir()
     os.symlink(volume, tmp_path / 'data')
@@ -115,7 +125,7 @@ def test_symlinked_data_and_real_databases_are_refused(tmp_path):
     assert guard.populated_data_reason(empty, {'DATABASE_URL': 'sqlite+pysqlite:///data/roothinks.db'}) is not None
     assert guard.populated_data_reason(empty, {'DATABASE_URL': f'sqlite:///{tmp_path}/test.db'}) is None
     assert guard.populated_data_reason(empty, {'DATABASE_URL': 'sqlite://'}) is None
-    research = ROOT / 'docs'
+    research = _non_temporary_dir()
     assert guard.populated_data_reason(empty, {'DATA_ROOT': str(research)}) is not None
 
 
