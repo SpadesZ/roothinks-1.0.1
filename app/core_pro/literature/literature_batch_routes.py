@@ -26,6 +26,21 @@ from app.security import build_lock_path
 from werkzeug.exceptions import Conflict
 
 
+_IMAGE_MAGIC = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"BM", b"II*\x00", b"MM\x00*")
+
+
+def _looks_like_pdf(head: bytes) -> bool:
+    """PDF 檔頭 `%PDF-` 要出現在前 1024 位元組內（PDF 1.7 附錄 H 的實作慣例）。"""
+    return b"%PDF-" in (head or b"")[:1024 + 5]
+
+
+def _looks_like_image(head: bytes) -> bool:
+    head = head or b""
+    if any(head.startswith(m) for m in _IMAGE_MAGIC):
+        return True
+    return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+
+
 def _sha256_hex(handle):
     """生產 Dockerfile 是 Python 3.10；hashlib.file_digest 要 3.11 才有。"""
     digest = hashlib.sha256()
@@ -111,6 +126,18 @@ def register_batch_routes(literature_bp, deps):
 
             if not (is_pdf or is_image):
                 return jsonify({"status": "error", "message": "Unsupported file type. Please upload PDF or image."}), 400
+
+            # R3b M2 附註：只看副檔名與 mimetype 會讓內容不是 PDF 的 fake.pdf「上傳成功」並可送解析。
+            # 依內容判斷（PDF 規格允許檔頭前最多 1024 位元組的雜訊）。
+            head = file.stream.read(1024 + 8)
+            file.stream.seek(0)
+            content_ok = _looks_like_pdf(head) if is_pdf and not is_image else (
+                _looks_like_image(head) or (is_pdf and _looks_like_pdf(head)))
+            if not content_ok:
+                kind = "PDF" if is_pdf else "圖片"
+                return jsonify({"status": "error", "message":
+                                f"這個檔案的內容不是 {kind}（只有副檔名像）。請上傳論文的 PDF 檔，"
+                                "或 PNG／JPEG／TIFF 等圖片。"}), 400
 
             raw_paper_id = os.path.splitext(filename)[0].replace(" ", "_")
             raw_paper_id = re.sub(r"[^A-Za-z0-9_.-]+", "_", raw_paper_id)[:110]
@@ -322,7 +349,14 @@ def register_batch_routes(literature_bp, deps):
                                 if pipeline:
                                     pipeline.run_pipeline(target_pid, pid_paper, pdf_path)
                                 else:
+                                    # R3b M2：不能只寫日誌就 continue —— 那會讓狀態停在 analyzing，
+                                    # 畫面永遠「解析中」、按停止後永遠「正在停止…」。標成失敗並寫白話原因。
                                     deps.logger.error(f"[{pid_paper}] CV Pipeline not available")
+                                    deps._update_paper_status(
+                                        target_pid, pid_paper, deps.Paper.STATUS_FAILED,
+                                        "解析元件目前無法啟動（伺服器上的文字辨識模型沒有載入），這篇沒有解析。"
+                                        "請稍後按「重跑解析」再試；一直失敗請聯絡管理者。",
+                                    )
                                     continue
                             else:
                                 deps.logger.info(f"[{pid_paper}] Step 1: Skipped (OCR already done)")
