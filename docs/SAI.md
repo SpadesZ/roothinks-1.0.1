@@ -3,6 +3,10 @@
 更新日期：2026-11-02（R7）。本文件是 SAI 的**唯一維護入口**：說明產品願景、目前真實狀態、未完成事項、路線圖與發佈邊界。
 不另立 SAI_v1.3、SAI_FINAL 等競爭文件。
 
+> **2026-12-12 起（依 Owner 治理規則 OD-12）**：動態進度的唯一入口是 repo 根目錄的 [PROJECT_STATE.md](../PROJECT_STATE.md)。
+> 本檔保留規格權威：§0 版本登錄、§1 願景、§2 狀態標記、§4 限制、§5 路線、§6 規則、§8 提議修訂。
+> §3 是 R7（2026-11-02）時點的進度紀錄，不再更新。商用等級修訂 v1.2.0 是**提議稿**（§8 PA-05），未經 Owner 核准前不是規範。
+
 ## 0. 文件權威與版本關係（不變）
 
 | 文件 | 角色 | 狀態 |
@@ -11,7 +15,9 @@
 | [v1.1.1 修訂條款](spec/roothinks_SAI_v1.1.1_2026-10-24.md) | 三種研究流程、P0-AUT 身分與權限、COC-05、REL-05、SCI-BASE | 規範，已核准 |
 | [v1.1.2 科學完整性建議](spec/roothinks_SAI_v1.1.2_2026-10-24.md) | SCI-ADV：科學比較只作建議，不阻擋寫作／保存／匯出；I09 評估補充 | 規範，已核准 |
 | [驗收矩陣](ACCEPTANCE_MATRIX.md) | 逐需求的證據、SHA、限制 | 隨證據更新 |
+| [v1.2.0 商用等級修訂（提議稿）](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) | 商用等級驗收納入 SAI、架構與契約整理、NOUS Track 1 實驗候選、需求對照與文件權威表 | **提議（PA-05）；未啟用，等 Owner Gate** |
 | 本文件 §8「提議修訂」 | 實作中發現需要改契約之處 | **待 Owner 核准；未核准前不是規範** |
+| [PROJECT_STATE.md](../PROJECT_STATE.md) | 唯一動態進度入口（分支、SHA、CI、審查、待辦、交接） | 每次重大變更後更新；不是規範 |
 
 - 原始基底：`C:\Users\Franky Kuo\Desktop\ai-system\文件\roothinks_SAI_v1.0.1.pdf`（2026-07-08，17 頁，原件保留）。
 - 規格程式基線：`76edddf`。`main` 目前為 `9655546`（2026-10-02），**以下所有 SAI v1.1.x 工作都不在 `main`**（2026-10-26 以 `git merge-base --is-ancestor` 逐一核對）。
@@ -56,6 +62,8 @@ RootThinks 的目標是一個**整合的人機協作科學研究工作區**：AI
 | RELEASED | 已合併進 `main` **且**部署；分支測試通過不算 |
 
 ## 3. 目前實作狀態（2026-11-02，R7）
+
+> 時點紀錄（R7，2026-11-02），不再更新。之後的進度（含商用等級分支 `claude/commercial-grade-20261211`）見 [PROJECT_STATE.md](../PROJECT_STATE.md)。
 
 全部位於隔離分支上，**沒有任何一項是 RELEASED**。`main` 仍是 `9655546`。
 
@@ -233,7 +241,8 @@ R7 完整回歸：**1,819 通過／50 略過／0 失敗**（Python 3.12，程式
 
 ## 7. 接手
 
-最新工程狀態、環境與指令見 [接手文件](engineering/CLOUD_PRIMARY_HANDOFF.md)。
+接手順序：本檔（含有效規格與 §8 提議）→ [PROJECT_STATE.md](../PROJECT_STATE.md)（目前狀態與交接）→ 核對分支與 SHA → 待決的 Owner 決策與寫入權 → 程式、測試、證據 → 下一個授權的工作。
+[接手文件](engineering/CLOUD_PRIMARY_HANDOFF.md) 是 R7 時點的歷史紀錄。
 
 ## 8. 提議修訂（待 Owner 核准；未核准前不是規範）
 
@@ -245,3 +254,4 @@ Study R2–R4 實作時發現下列契約需要明確化或修改。程式已在
 | PA-02 | v1.1.2 SCI-ADV §2（文字對齊不是科學證明） | 把「引文在原文中找到」（`quote_match`／`text_match`）與「引文支持陳述」（`claim_support`）定為兩個欄位；後者只能由研究者設定並記錄設定者；禁止用「verified／已驗證」描述引文比對；比對不得改變科學記號（不用 NFKC）；同段多處無法唯一定位時不得給精確位置 | 落實既有原則的資料契約 |
 | PA-03 | v1.1.0 COL-03（可分辨誰的意見、誰可確認） | Study 證據筆記只有作者能直接改寫與請求審閱；其他成員提出只追加的建議，由作者接受或不採用；被取代的內容保留在修訂紀錄 | 改版前 editor 可覆寫 owner 已接受的解讀 |
 | PA-04 | P0-AUT（HTTP DELETE → owner） | 無法復原的刪除不論用哪個 HTTP 方法都比照 DELETE：刪除論文（含原始 PDF）只限 owner；Study 對話只限建立者或 owner，沒有建立者紀錄的舊對話只限 owner | R4 寫入矩陣：editor 可用 POST 刪除論文與 owner 的對話，繞過 DELETE → owner 的規則 |
+| PA-05 | 全體（新增 v1.2.0，不改 v1.1.x 條款） | 把商用等級驗收（G1–G11、R0／R1／R2、U1–U7、F1–F8、Round 3 評分）與 Owner 決策 OD-01～OD-12（OD-11 屬 ASR，不適用）納入 SAI；整理架構、資料契約、科學不變條件、安全、發佈關卡、禁止行為與啟用程序；NOUS PTSC Track 1（EXP-PTSC-T1-001）列為實驗性科學候選，Track 2 與 NOUS Core 維持 HOLD。全文：[v1.2.0 提議稿](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) | Owner 2026-12-12 治理規則；商用等級條件原本只在專案外，Round 2／3 沒有進 repo |

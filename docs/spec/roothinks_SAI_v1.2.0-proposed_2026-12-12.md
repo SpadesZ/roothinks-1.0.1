@@ -1,0 +1,342 @@
+# Roothinks SAI v1.2.0（提議稿）：商用等級修訂
+
+> **狀態：PROPOSED（提議）— 未啟用，等待 Owner Gate。**
+> 本檔是 [docs/SAI.md](../SAI.md) §8「提議修訂」PA-05 的全文。未經 Owner 明確核准前，**不是規範**，
+> 不改變 v1.1.0／v1.1.1／v1.1.2 的任何條款，也不啟用任何新的科學機制、實驗或執行期需求。
+> 規範仍以 SAI.md §0 列為「凍結」或「規範，已核准」的文件為準。
+
+## 0. 文件控制
+
+| 項目 | 內容 |
+|---|---|
+| 提議版本 | v1.2.0（提議稿，2026-12-12） |
+| 前一版 | v1.1.2（[科學完整性建議](roothinks_SAI_v1.1.2_2026-10-24.md)），承接凍結的 [v1.1.0](roothinks_SAI_v1.1.0_2026-10-23.md) 與 [v1.1.1](roothinks_SAI_v1.1.1_2026-10-24.md)。三份都**不改**。 |
+| 提議者 | SAI agent（依 Owner 2026-12-12 07:54Z 治理規則 OD-12） |
+| 規格基準 SHA | 規格檔最後變更於 `a0f0c32`（`git log -1 -- docs/spec docs/SAI.md`）。v1.1.0／v1.1.1／v1.1.2 的 blob：`0650fc330713`／`46c4b75d98bc`／`75b9e3195080`。 |
+| 適用分支 | `claude/commercial-grade-20261211`（起點 `codex/integration-hotfix-r7-20261102` @ `a0f0c32`） |
+| Owner 核准 | **未核准** |
+| 動態進度 | 不寫在本檔。唯一動態入口是 repo 根目錄的 [PROJECT_STATE.md](../../PROJECT_STATE.md)。 |
+
+### 0.1 各部分的啟用狀態
+
+| 部分 | 狀態 | 說明 |
+|---|---|---|
+| v1.1.0、v1.1.1、v1.1.2 的需求與驗收案例 | **已核准架構規範**（沿用，不改） | 實作與證據在 [驗收矩陣](../ACCEPTANCE_MATRIX.md)。其中矩陣標 TESTED 的列，是「已核准且有可執行測試」的部分；這**不等於** RELEASED（SAI.md §2）。 |
+| SAI.md §8 PA-01～PA-04 | **提議**（沿用，狀態不變） | 程式已在隔離分支實作；未核准前不是規範。 |
+| 本檔 §9 的商用等級驗收條件（G1–G11、R0／R1／R2、U1–U7、F1–F8、Round 3 評分） | **提議納入 SAI**；在商用等級循環中**已依 Owner 決策運作** | 這些條件由 Owner 決策 OD-04、OD-07、OD-08、OD-09、OD-10 要求訂立，審查者已在用。本檔只提議把它們正式納入 SAI；在 Owner 核准前，它們的約束力來自那些 Owner 決策，不是來自 SAI。 |
+| 本檔 §3～§8、§10～§14 整理的架構、契約、不變條件、關卡、禁止行為 | **提議** | 大部分是把已核准文件、Owner 決策與已合入分支的設計寫成一處。逐條來源寫在各節。 |
+| NOUS PTSC Track 1：EXP-PTSC-T1-001 | **實驗性科學候選**（未啟用） | 見 §15。只有假 provider 與合成資料跑過；真實 provider run 需要 Owner Gate。 |
+| NOUS PTSC Track 2、NOUS Core、PTSC C／D 組 | **延後（HOLD）** | Owner 的 NOUS PTSC v0.2.1 決策。 |
+| 「PROJECT_STATE.md 為唯一動態進度入口」 | **依 OD-12 即時生效的文件結構**（不是規範條款） | Owner 規則第 4、8 點要求立即建立。SAI.md §3 保留為 R7（2026-11-02）時點的進度紀錄；§4 限制清單仍有效。 |
+
+---
+
+## 1. 產品願景與商業定位
+
+- **願景（沿用，已核准）**：SAI.md §1。RootThinks 是整合的人機協作科學研究工作區；AI 幫研究者理解、質疑、比較與發展想法，
+  **科學判斷與決定權永遠在人**。§1 列的「最終產品的樣子」六點（可追溯、標示清楚、會重新核對、研究者自主、隱私與分工、可重現可量測）不變。
+- **平台定位（Owner 決策 OD-02，2026-12-11）**：root 系列是一套「像人腦一樣分工」的 AI 平台，賣的是可驗證的 AI。
+  NOUS 是核心規則；Dev Triangle MCP 是中樞神經；**Roothinks 是研究大腦，也是 NOUS 的實驗室**；ASR 是聽覺；Rootmedicals 是醫療旗艦。
+- **品質目標（OD-01）**：做到商用等級的品質。商業授權與實際商業上線**不在範圍**，等 Owner 提出再處理
+  （例如 NLLB 權重的 CC-BY-NC-4.0 授權，見 SAI.md §4，列為延後）。
+
+## 2. 產品範圍與支援的能力
+
+五個模組依序是 PAQ → Literature → Study → Manuscript → Submit，加上共用的 LLM 層（Owner 2026-12-11 說明；程式
+`app/core_pro/workflow_status.py` 的 `MODULE_ORDER = ("paq", "literature", "study", "manuscript", "submit")`）。
+
+| 模組 | 能力（摘要；細節以 v1.1.x 需求 ID 為準） | 主要需求 ID |
+|---|---|---|
+| PAQ | 研究問題建模：三軸、分類、AI 產生的研究空間（先預覽再取代，Round 3 U6） | RES-01、UX-01 |
+| Literature | 搜尋（Crossref、OpenAlex、arXiv、PubMed）、上傳 PDF、Flow A／Flow B 解析、翻譯、篩選（鍵盤快速篩選）、可停止的解析與翻譯 | UX-02～UX-05、RES-04、REL-01 |
+| Study | 伺服器錨點的解釋／批判、研究者接受的證據筆記、多篇比較矩陣（缺資料不排名）、可停止的比較 | RES-02、RES-03、RES-05、COC-01、SCI-ADV |
+| Manuscript | 帶出處的寫作、段落出處、科學建議只提示不阻擋、版本 | COC-03～COC-08、SCI-ADV |
+| Submit | 投稿就緒檢查、DOCX 匯出（`app/core_pro/manuscript/manuscript_docx.py`） | SUB-01、SUB-02 |
+| 共用 LLM 層 | 調度、用量帳本、單層重試、取消、不可信資料包裝、模型綁定 | GOV-02、R1-1～R1-4、R2-1～R2-3 |
+| 協作與權限 | 獨立、選用教授、團隊三流程；角色與章節權限 | P0-AUT、COL-01～COL-03、GOV-01 |
+| NOUS 實驗室 | Track 1 控制層與 EXP-PTSC-T1-001 框架（實驗性，未接產品流程） | R1-5、R1-6、R2-6 |
+
+**不在範圍**（沿用 G11 與 OD-01）：真實 provider 的實驗 run、臨床或專家評估、GPU 量測、負載與長時間測試、備份還原演練、
+完整的使用者帳號／SSO／RBAC、商業授權與上線。
+
+## 3. 系統架構與模組邊界
+
+（以下已在 `a730263` 的程式中核對，路徑可直接查。）
+
+- **應用程式**：Flask ＋ Socket.IO（`main.py`、`app/__init__.py`）。正式映像以 gunicorn（eventlet）啟動，預設 1 個 worker（`Dockerfile`）。
+- **模組**：`app/core_pro/{paq,literature,study,manuscript}`；Submit 路由在 `app/routes.py`（`/submit`），Word 匯出在
+  `app/core_pro/manuscript/manuscript_docx.py`。工作流狀態只讀各模組產物，不替使用者啟動工作（`app/core_pro/workflow_status.py`）。
+- **共用 LLM 層** `app/llm_service/`：
+  - `llm_dispatcher.py`（唯一調度入口，寫帳本、控制重試）、`llm_bus.py`（舊路徑相容）、`adapter/`（google、openai、openrouter、stub）；
+  - `llm_usage.py`（每次 provider attempt 一筆帳）、`llm_cancellation.py`、`llm_pricing.py`、`llm_model.py`（模型綁定，`task_id`）；
+  - `untrusted.py`（外部文字包裝與中和）、`ptsc_bridge.py`（實驗框架接帳本與 dispatcher）；
+  - `matching_tasks/`：各模組的 LLM 任務（`task_1paqswot`、`task_2cubegen`、`task2A_paqchat`、`task_3search`、`task_3a_litchat`、
+    `task_3bc_scout`、`task_4cv`、`task_5b_reflow`、`task_5interpret`、`task_6comp`、`task_7qachat`、`task_8drafter`、`task_9visioner`、`task_xtabulator`）。
+- **NOUS Track 1 控制層** `app/orchestration/`：checkpoint、controller、policy、budget、signals、`ptsc_t1.py`。
+  **只被 `app/llm_service/ptsc_bridge.py` 匯入，沒有接到任何產品流程**（`grep -rl app.orchestration app` 核對）。
+- **協作與權限**：`app/auth/`、`app/mentor/`、`app/project_portfolio/`、`app/security.py`。
+- **邊界規則**：
+  1. 所有 provider 呼叫經 dispatcher（或 `ledger_direct_call`），不得在調度層之外直接呼叫 adapter（R2-2，`test_llm_direct_calls_ledger.py`）。
+  2. 放進 prompt 的外部文字一律經 `untrusted.py` 包裝（R1-4、R2-3）。
+  3. 執行期資料寫在 `DATA_ROOT`，不寫 repo 的 `data/`（[DATA_LAYOUT_POLICY.md](../../DATA_LAYOUT_POLICY.md)、`test/unit/test_data_safety_guard.py`）。
+  4. Track 1 控制層是純 Python、只發建議訊號；接進產品流程前要另提 SAI 修訂。
+
+## 4. 擴充性與向下相容
+
+- **新增 LLM 呼叫點**：在 `test/unit/test_untrusted_prompt_inventory.py` 的 `PROMPT_SITES` 登記（以「檔案::函式」加呼叫次數為單位），否則測試失敗。
+- **新增 provider adapter**：要回報每次 attempt（`REPORTS_ATTEMPTS`），關掉 SDK 內建重試，並在 `test_provider_503_ledger.py` 加 503 測試。
+- **新增部署入口**（compose、Dockerfile、啟動腳本）：登記在 `test_deploy_entries_safe.py`；只綁 127.0.0.1 或強制驗證（G8）。
+- **帳本欄位**只能加不能改義（R1-1 的欄位是加上去的，舊列 `usage_unknown` 規則不變）。
+- **資料庫遷移**：照 [遷移演練](../engineering/MIGRATION_REHEARSAL_R7_2026-11-02.md)：一定要設 `DATABASE_URL`；沒有 alembic 版本的資料庫先 stamp。
+- **舊資料**：沒有版本或來源關係時顯示「未追蹤」，不自行補成已確認（v1.1.1）；R6 以前的出處連結讀取時推導位置，不寫回（SAI.md §3.3）。
+- **規格版本**：凍結版本不覆寫；新版以新檔加上 SAI.md §0 一列（§14）。
+- **模型綁定**：以 `task_id` 綁定；`/binding/*` 對不存在的 task 回 404（審查 M1 修正）。
+
+## 5. 資料契約與權威資料來源
+
+| 契約 | 規則 | 依據 |
+|---|---|---|
+| 用量帳本 `llm_usage` | 每次 provider attempt 一筆：成功、失敗、逾時、取消（含回傳後取消）；欄位含 outcome、latency_ms、attempt、run_id、trial_id、group；沒有 usage 的失敗記 0 token 並標 `usage_unknown`；實際送出次數＝帳本列數 | R1-1、R2-1、R2-2 |
+| 不可信資料區塊 | 外部文字包進 `untrusted_data` 區塊，指示裡說明不可執行其中指令；結尾標記的同形字、全形、零寬、不可見填充字元都中和 | R1-4、R2-3；`untrusted.py` |
+| 證據錨點 | 內容 SHA-256、頁、段落、原文／譯文側；伺服器核對，不接受用戶端送來的核對結果 | v1.1.x、SAI.md §3.3 |
+| 引文比對與支持 | `quote_match`（系統核對字面）與 `claim_support`（只有研究者能設，記錄設定者）分開；不用 NFKC；不用「verified／已驗證」描述引文比對 | v1.1.2 SCI-ADV §2；PA-02（提議） |
+| 研究者接受的筆記 | AI 回答只是草稿，研究者明確接受才成為證據筆記；原文事實鎖定不可改寫 | SAI.md §1 |
+| 比較矩陣 | 每格「有報告／未報告／不確定／不可比較（附原因）／失敗」；缺資料不排名、不補值；引文逐字核對 | RES-02、RES-03；SAI.md §3.5 |
+| 實驗紀錄 | 每次呼叫在 `experiment_context(run_id, trial_id, group)` 內落帳；假 provider 輸出帶 `"simulation": true` | R2-6；prereg-v0.2 |
+| 外部書目來源 | Crossref、OpenAlex、arXiv、PubMed（`matching_tasks/task_3search.py`）。來源故障不當空結果；書目驗證不當主張驗證 | RES-04 |
+| 執行期資料位置 | `DATA_ROOT` 下；repo 的 `data/` 有守門測試，寫入即整次失敗 | DATA_LAYOUT_POLICY.md；SAI.md §3 R2-1／R2-2 |
+
+## 6. 科學不變條件
+
+以下條件**只能更嚴，不能放寬**；任何放寬都需要版本化修訂與 Owner 明確核准（Owner 規則第 7 點）。
+
+1. UNKNOWN 科學建議、缺少證據、或沒有教授，**都不能阻擋**研究者寫作、保存或匯出（SAI.md §1；v1.1.1；v1.1.2 SCI-ADV §1）。
+2. 「在原文中找到」永遠不等於「支持論點」（SCI-ADV §2；PA-02）。
+3. 原文、機器翻譯、AI 解讀、研究者假說、研究者的支持判斷五種內容在畫面、匯出、研究紀錄都分開標示（SAI.md §1）。
+4. 科學推論品質、Study 真模型回答品質、翻譯品質目前是 **NOT MEASURED** 或**未通過**；不得對外宣稱科學驗證（SAI.md §4、§5 階段 4）。
+5. 量測前先預先登記；看結果後不改門檻；負結果保留（FAILED RESEARCH，SAI.md §2）。sealed holdout 未開封前不得開封。
+6. 假 provider 或合成資料的數字只證明工具接通，不是任何模型或機制的證據（prereg-v0.2「重要限制」）。
+7. 比較不排名缺資料的項目，不合併不相容條件的數字（RES-03）。
+8. 實驗各組保留一致的安全規則、工具權限與驗證；不得降低基準組安全線製造優勢（NOUS PTSC v0.2.1 §3）。
+
+## 7. 安全、隱私、授權與治理
+
+- **身分與權限**：v1.1.1 P0-AUT（學術身分、專案權限、系統管理分離）、COL-01（頁面／API／Socket／匯出／模型請求一致守住角色與章節）、
+  GOV-01（管理 API 只給授權管理者）。熱修 H1–H10 已含在起點 `a0f0c32`（SAI.md §3）。
+- **部署預設安全**（R0-1、R2-4、G8）：網址 token 預設關閉（`API_QUERY_TOKEN_ALLOWED=0`）；所有模式都要真的 `SECRET_KEY`／`FERNET_KEY`，拒絕範本值與弱金鑰；
+  `docker-compose.yml` 寫死 production、`AUTH_MODE=session`；開發設定只在明確指定的 `docker-compose.dev.yml`；`deploy_preflight.py` 擋自動載入的 override 檔。
+- **LLM 安全**：外部文字包成不可信資料（§5）；CSRF 失敗不導向外站（R2-7）。
+- **前端安全**（F7）：使用者與模型輸出都要跳脫；HTML 與 client bundle 不放密鑰；有 CSP。**目前 CSP 仍允許 `'unsafe-inline'`**，見 PROJECT_STATE.md 待辦。
+- **資料**：測試只用合成或獲授權樣本；不提交 `.env`、`data/`、執行期資料庫、論文、log、模型檔、`.codegraph/`（[AGENTS.md](../../AGENTS.md)）。
+- **歷史暴露**：舊日誌外洩與網址 token 的過去暴露**未知**，處理方式由 Owner 決定（SAI.md §3.1、§4）。
+
+## 8. 實作階段與相依
+
+| 階段 | 內容 | 前置 | 狀態來源 |
+|---|---|---|---|
+| R 堆疊（既有，已核准路線） | SAI.md §5 的 H、H+、0～5 | 見 SAI.md §5 | SAI.md §3（R7 時點） |
+| CG-P0 安全 | R0-1、R0-2 | — | PROJECT_STATE.md §3 |
+| CG-P1 NOUS 實驗地基 | R1-1～R1-7 | CG-P0 | 同上 |
+| CG-R2 獨立審查修正 | G6–G11、R2-1～R2-7、審查 F1–F12 | CG-P1；獨立審查 | 同上 |
+| CG-R3 前端與 UX | U1–U7、F1–F8 | CG-R2 | 同上 |
+| CG-R3 評分循環 | 全新獨立審查者，依 Round 3 評分，連續兩位 >90 且無 Critical／High；每 repo 最多 5 輪 | CG-R3 修正完成 | 同上 |
+| Owner audit | Owner 送外部（GPT）audit | 評分循環通過 | — |
+| 合併與發佈 | 照 §11 發佈關卡；與 SAI.md §5 的 H／H+／階段 1 對齊方式由 Owner 決定（見 §18 C-01） | Owner audit；Owner 決定 | — |
+| EXP-PTSC-T1-001 真實 run | 見 §15 | Owner Gate；prereg 升版 | — |
+
+累積原則（OD-04）：每個 phase 做完先審，審過才往下；下一個 phase 要連同前面的一起再審（G5）。
+
+## 9. 量化驗收條件（以 ID 參照，不複製內文）
+
+| 條件組 | 權威位置 |
+|---|---|
+| v1.1.x 需求與案例（UX、COC、RES、COL、SUB、REL、GOV、P0-AUT、SCI-BASE、SCI-ADV、T01–T15） | [驗收矩陣](../ACCEPTANCE_MATRIX.md)「需求覆蓋」與「執行案例」 |
+| 商用等級 G1–G5、Phase 0 R0-1／R0-2、Phase 1 R1-1～R1-7 | [ACCEPTANCE_CRITERIA.md](../commercial-grade/ACCEPTANCE_CRITERIA.md) 開頭各節 |
+| Round 2：G6–G11、R2-1～R2-7、Round 2 評分 | 同檔「Round 2」節（2026-12-12 從專案外的原文一字不改搬入 repo） |
+| Round 3：U1–U7、F1–F8、Round 3 評分（含前端與 UX 25 分） | 同檔「Round 3」節（同上） |
+| EXP-PTSC-T1-001 的假說、指標、Kill／Defer 條件 | [prereg.md](../../experiments/EXP-PTSC-T1-001/prereg.md)（prereg-v0.2，草案） |
+
+同一份檔案裡出現 Round 1、Round 2 兩套評分權重時，**以 Round 3 為準**（Round 3 節明寫「取代 Round 2 的權重」）。
+同檔也列了其他三個系統的條件（D、A、M 開頭），對 Roothinks 不適用。
+
+## 10. 獨立審查與評分
+
+- 審查者必須是**全新、獨立**的 agent，不能是做事的同一個 session（OD-07）。審查規則：專案外 `root-phases/reviewer-rules.md`（流程性，不是驗收條件）。
+- 每位審查者打 100 分（OD-08）；Round 3 權重：功能 30、安全／隱私 20、前端與 UX 25、測試品質 15、部署／CI 5、文件誠實 5。
+  有 Critical 上限 60，有 High 上限 80；主要流程走不完或令人困惑視為 High；審查者要自己跑真畫面並截圖（OD-09、OD-10）。
+- **通過**：連續兩位不同的全新審查者都 >90 且無 Critical／High。每 repo 最多 5 輪，第 5 輪仍不到就停下回報卡點。
+- **舊分數作廢**：Round 2 標準下的分數（89、94）不計入 Round 3 的「連續兩位」。
+- 通過後由 Owner 送外部 audit（OD-08），用 [AUDIT_PROMPT.md](../commercial-grade/AUDIT_PROMPT.md)。
+
+## 11. 發佈與部署關卡
+
+1. **RELEASED 的定義不變**：已合併進 `main` **且**部署；分支測試通過不算（SAI.md §2）。
+2. 合併前：§10 評分循環通過；Owner audit 完成；Owner 明確核准合併（OD-05：先不合併，Owner 先 audit）。
+3. CI 在要合併的 SHA 上五個 job 全綠：security-regressions、unit、e2e（Chrome，`ROOTHINKS_REQUIRE_E2E=1`）、frontend-js、dependency-audit。
+4. 把 e2e（與其他 job）設為 `main` 的必要狀態檢查——**這是 Owner 的 repo 設定動作**；目前 `main` 沒有分支保護。
+5. 正式站 VM 搬遷照 [commercial-grade HANDOFF §5](../commercial-grade/HANDOFF.md)：備份、搬 override 設定、真金鑰、Compose ≥ 2.24、`deploy_preflight.py` 通過、回滾步驟。
+6. SAI.md §3.1「發佈前仍需 Owner 完成」五項仍有效（HTTPS、admin 帳號、暴露調查、token 輪替、舊稿件清理）。
+7. 資料庫遷移照 §4；正式資料副本**尚未演練**。
+
+## 12. Owner 決策
+
+**已核准**（原文與日期在專案外 `root-phases/sai/OWNER_DECISIONS.md`，以下是對 Roothinks 有效的部分）：
+
+| ID | 日期（UTC） | 決策 |
+|---|---|---|
+| OD-01 | 2026-12-11 | 做到商用等級品質；授權與上線之後再說 |
+| OD-02 | 2026-12-11 | 平台定位；Roothinks＝研究大腦＋NOUS 實驗室 |
+| OD-03 | 2026-12-11 | Rootmedicals 放最後（跨系統順序） |
+| OD-04 | 2026-12-11 | 分 phase，先訂驗收條件；每 phase 自審，下一 phase 連同前面一起再審 |
+| OD-05 | 2026-12-11 | 報告與 handoff 放 GitHub；不合併，Owner 先 audit |
+| OD-06 | 2026-12-11 | 雲端工作機可安裝 repo 列出的套件 |
+| OD-07 | 2026-12-11 | 審查由全新獨立 agent 做 |
+| OD-08 | 2026-12-11 | 打分循環（>90 換下一位，連續兩位 >90 才算） |
+| OD-09 | 2026-12-11 | 產品驗收從使用者角度看真畫面，參考同類產品 |
+| OD-10 | 2026-12-11 | 前端驗收和後端一樣重要 |
+| OD-12 | 2026-12-12 | SAI 為單一真實來源、PROJECT_STATE.md、改進待辦、Owner Gate |
+| NOUS PTSC v0.2.1 | 2026-11-21 | Track 1＝GO（研究候選）；Track 2＝HOLD；NOUS Core＝HOLD |
+| 既有 | 2026-10 | v1.1.0 凍結；v1.1.1、v1.1.2 核准（SAI.md §0） |
+
+（OD-11 是 ASR repo 的決策，不適用於本 repo。）
+
+**待決定**：PA-01～PA-04（SAI.md §8）、**本提議 PA-05 的啟用**、§18 的未解衝突、PROJECT_STATE.md §8 列的事項。
+
+## 13. 明確禁止的行為
+
+1. 不得合併、推到 `main`、部署、輪替正式憑證；不得開 PR，除非 Owner 要求（OD-05；SAI.md §5）。
+2. 不得自行啟用任何 SAI 提議、科學機制或實驗；不得把提議寫成規範（Owner 規則第 2、7 點）。
+3. 不得在看到失敗結果後降低驗收條件或科學門檻；不得刪除、跳過或放寬既有測試來通過（G3；Owner 規則第 7 點）。
+4. 不得在沒有證據時宣稱 PASS；不得把模擬或合成資料的數字當成效果證據（§6）。
+5. 不得自己審自己的工作（OD-07）。
+6. 不得呼叫真實 provider 跑實驗或花錢，除非 Owner Gate 通過；測試只用假 provider。
+7. 不得提交 `.env`、`data/`、執行期資料庫、論文、log、模型檔、`.codegraph/`、金鑰或真實個資（AGENTS.md）。
+8. 不得繞過被擋的網路主機（例如把 CDN 改導到本機副本來「通過」測試——Fix 3 已移除，並有測試防止回來）。
+9. 不得未經 Owner 授權下載新模型或加入新相依做科學實驗（例如 Gate D 的 spaCy，SAI.md §4）。
+10. 不得讓 AI 回答自動成為研究者筆記，不得讓科學建議阻擋寫作、保存或匯出，不得對缺資料排名（§6）。
+11. 不得改寫凍結的規格版本與歷史負結果。
+
+## 14. 規格版本與啟用程序
+
+1. **提議**：新修訂寫成 `docs/spec/roothinks_SAI_v<版本>-proposed_<日期>.md`，在 SAI.md §8 加一列（PA-xx），§0 加一列標「提議」。
+   每個修訂寫明：前一版、提議內容、理由與證據、影響的需求與介面、相容與遷移影響、影響的測試與驗收條件、Owner 核准與啟用狀態（Owner 規則第 7 點；本檔 §19）。
+2. **Owner Gate**：只有 Owner 能核准。核准要在 repo 留下紀錄（Owner 的原話、日期、核准範圍；可以只核准部分）。
+3. **啟用**：核准後以一個 commit 把檔案 `git mv` 成 `roothinks_SAI_v<版本>_<核准日期>.md`、檔頭狀態改為「規範，已核准」並寫明核准範圍，
+   更新 SAI.md §0 與 §8，並在 PROJECT_STATE.md §1 記錄新的規格 SHA。git 歷史保留提議稿。
+4. **執行**：已核准但還沒有測試的需求，標「已核准、未執行」；有測試在 CI 跑的才算「可執行」；合併並部署才算 RELEASED。
+5. **衝突處理**：輔助文件和有效 SAI 衝突時，以有效 SAI 與 SAI.md §0 為準；回報衝突，不自行選一種解釋（§18）。
+6. 實作和有效 SAI 不同時，當成缺陷或待實作需求，除非有核准的例外（Owner 規則第 6 點）。
+
+## 15. 實驗性科學候選：NOUS PTSC Track 1（EXP-PTSC-T1-001）
+
+- **狀態**：實驗性科學候選，**未啟用**。Owner 的 NOUS PTSC v0.2.1：Track 1＝GO（核准為研究候選），Track 2 與 NOUS Core＝HOLD。
+- **已有**：`app/orchestration/`（checkpoint_id、state_version、過期訊號丟棄、Quarantine／Conflict／Early-Abort 只能是建議、
+  每片段介入上限、冷卻、總預算、取消已計費 token、超限訊號延後）；E／A／B／B+／B+Delayed 五組框架；帳本接線；真實 provider 模式（`--provider llm --confirm-real-provider`）；
+  prereg-v0.2（含 Incorrect-Hypothesis Contamination 與 Specialization Retention）。
+- **沒有**：任何真實 provider run、真實任務集與人工標註、樣本數／檢定力規則；C／D 組不在範圍。控制層沒有接到產品流程。
+- **啟動真實 run 的前置**（全部需要 Owner）：Owner Gate；在 `/llm` 綁定 `ptsc_t1`；確認費率表；真實任務集與標註（含錯誤假說）；
+  樣本數規則；K4 門檻（暫定 0.05）定案；prereg 升版並在收資料前提交。
+- **Kill／Defer** 依 prereg 與 NOUS PTSC v0.2.1 §5；結果（含負結果）寫進 PROJECT_STATE.md §9。
+- 把 Track 1 接進產品流程，或把它升為 NOUS 核心必備機制，都需要新的 SAI 修訂與 Owner 核准。
+
+## 16. 需求對照表
+
+狀態欄：**SAI 狀態**＝已核准／提議／延後／實驗（Owner 決策另列）。**執行狀態**的標記：[verified] 本次核對、[reported] 來自報告（註明哪份）。
+審查發現的 F 編號和前端條件 F1–F8 同名，表中把獨立審查的發現寫成 AUD-F1～AUD-F12。
+
+| 需求／條件 | ID 數 | 規範位置 | SAI 狀態 | 執行狀態 | 證據 |
+|---|---|---|---|---|---|
+| UX-01～UX-06 | 6 | v1.1.0 §7.1 | 已核准 | UX-02、UX-03 已實作並測；其餘矩陣標「未執行」[reported：驗收矩陣] | ACCEPTANCE_MATRIX「需求覆蓋」 |
+| COC-01～COC-08 | 8 | v1.1.0 §7.2、v1.1.1 | 已核准 | COC-03、COC-05 已驗；COC-01、02、04 部分；06～08 未執行 [reported：驗收矩陣] | 同上 |
+| RES-01～RES-05 | 5 | v1.1.0 §7.3 | 已核准 | 矩陣標「未執行」；R7 矩陣（SAI.md §3.5）涵蓋 RES-02／03 的流程，但矩陣列未更新 [reported] | 同上；SAI.md §3.5 |
+| COL-01～COL-03 | 3 | v1.1.0、v1.1.1 | 已核准 | COL-01、COL-02 已驗指定通道；COL-03 未執行 [reported] | 同上 |
+| SUB-01、SUB-02 | 2 | v1.1.0 | 已核准 | 矩陣標「未執行」；Round 3 投稿頁有就緒檢查並指向 Word 匯出 [reported：Fix 3] | 同上；`test/e2e/test_e2e_flows.py` |
+| REL-01～REL-06 | 6 | v1.1.0、v1.1.1 | 已核准 | REL-01、03、04、05、06 部分已驗；REL-02 未執行 [reported] | 同上 |
+| GOV-01、GOV-02 | 2 | v1.1.0 | 已核准 | GOV-01 已實作並測；GOV-02 未執行（R1-1 帳本是其部分基礎）[reported] | 同上 |
+| P0-AUT、三種研究流程 | 2 | v1.1.1 | 已核准 | 已實作，負向測試與真瀏覽器 [reported] | 同上 |
+| SCI-BASE、SCI-ADV | 2 | v1.1.1、v1.1.2 | 已核准 | 已實作並測；科學品質**未通過** [reported] | SAI.md §3、§4 |
+| 驗收案例 T01～T15 | 15 | v1.1.0 / 矩陣 | 已核准 | 見矩陣各案例 | ACCEPTANCE_MATRIX「執行案例」 |
+| NOTE-001～NOTE-040 | 40 | docs/NOTES.md | 既有決策紀錄（沿用） | 程式 `NOTE(NOTE-NNN)` 要能對到條目 | docs/NOTES.md |
+| PA-01～PA-04 | 4 | SAI.md §8 | 提議 | 程式已在分支實作 [reported] | SAI.md §8 |
+| PA-05（本檔） | 1 | 本檔 | 提議 | — | 本檔 |
+| G1～G5 | 5 | ACCEPTANCE_CRITERIA | 提議納入（運作中） | Round 2 第二位審查者判定達成 [reported：reviews/roothinks-r2]；G4：CI run 48955097118 五個 job 全綠 [verified：gh api] | ci.yml；CI |
+| G6～G11 | 6 | 同上 Round 2 | 提議納入（運作中） | 全部達成 [reported：roothinks-r2，94 分，舊標準] | `test_deploy_entries_safe.py`、`test_ci_workflow.py` |
+| R0-1、R0-2 | 2 | 同上 Phase 0 | 提議納入（運作中） | 達成（R0-2 的正式 debug 模式在 R2-4 關閉）[reported：roothinks-r1/r2] | `test_env_flags.py`、`test_url_credentials.py`、`test_input_safety.py`、`test_security_r0_flask.py`、`test_dev_mode_protections.py` |
+| R1-1～R1-7 | 7 | 同上 Phase 1 | 提議納入（運作中） | 達成 [reported：roothinks-r2] | `test_llm_attempt_ledger.py`、`test_untrusted_prompt_wrapping.py`、`test_orchestration_track1.py`、`test_ptsc_t1_harness.py` |
+| R2-1～R2-7 | 7 | 同上 Round 2 | 提議納入（運作中） | 達成 [reported：roothinks-r2] | `test_provider_503_ledger.py`、`test_translator_single_request_chain.py`、`test_untrusted_prompt_inventory.py`、`test_dev_mode_protections.py`、`test_study_cancel_e2e.py`、`test_ptsc_ledger_and_deferral.py`、`test_csrf_redirect.py`、`test_llm_direct_calls_ledger.py` |
+| AUD-F1～F8、F10～F12 | 11 | 獨立審查（專案外 audit-work/roothinks.md）→ R2 條件 | 提議納入（經 R2 條件） | 已修 [reported：roothinks-r2] | 同上；REPORT「Roothinks Round 2」表 |
+| AUD-F9（google-generativeai 停止支援） | 1 | 同上 | 延後 | 未修，理由在 REPORT §5 [reported] | `app/llm_service/adapter/llm_google.py` |
+| Round 2 審查 #1：M1、L1～L5 | 6 | reviews/roothinks-r1 | 提議納入（運作中） | 已修，第二位審查者核對 [reported：roothinks-r2] | `test_ptsc_real_mode_bindable.py`、`test_untrusted_homoglyph_property.py`、`test_verify_fresh_bootstrap_keys.py`、`test_py312_lock.py` |
+| Round 2 審查 #2：L1～L5 | 5 | reviews/roothinks-r2 | 提議納入（運作中） | 已修（`dd54f72`、`539040e`、`99c2a94`），**尚未經審查** [reported：commit 訊息] | 同上 commit |
+| U1～U7 | 7 | ACCEPTANCE_CRITERIA Round 3 | 提議納入（運作中） | 已做，**Round 3 評分未開始**；U2 文件已有，但其中要採用的 20 項做法 8 項未做、8 項部分 [reported：Fix 3 報告] | UX_TASKS.md、UX_BENCHMARK.md |
+| F1～F8（前端） | 8 | 同上 | 提議納入（運作中） | 已做，未評分；F7 部分（CSP 仍有 `'unsafe-inline'`）；F2 部分（部分流程無 e2e）[reported：Fix 3] | `test/e2e/`、`test/js/`；CI e2e job |
+| Round 3 評分規則 | 1 | 同上 | 提議納入（運作中） | 未開始 | — |
+| Fix 3 留下的缺口（CSP、e2e 必要檢查、e2e 覆蓋缺口、對標未做項、建立表單中英混雜、註冊頁不保留輸入、焦點測試未證明先紅、樣式截圖只在 CI artifact） | 8 | PROJECT_STATE.md §6、§10 | 提議（待辦） | 未做 [reported：Fix 3] | fix 3 報告 |
+| EXP-PTSC-T1-001 | 1 | 本檔 §15；prereg.md | 實驗 | 只有模擬 [verified：prereg 檔頭] | `experiments/EXP-PTSC-T1-001/` |
+| NOUS Track 2、NOUS Core、PTSC C／D 組 | 3 | NOUS PTSC v0.2.1 | 延後（HOLD） | 不實作 | — |
+| Gate D、Study 真模型評估、真引擎翻譯品質、Python 3.12 正式遷移、NLLB 商業授權 | 5 | SAI.md §4、§5 | 延後 | BLOCKED／NO-GO／DEFERRED [reported：SAI.md] | SAI.md §4、§5 |
+| OD-01～OD-10、OD-12 | 11 | §12 | Owner 決策（已核准） | — | 專案外 OWNER_DECISIONS.md |
+
+**數量**（以 ID 計，共 190）：已核准 51（需求 36＋案例 15）；Owner 決策 11；既有決策紀錄 40；
+提議 78（PA 5、商用等級條件與評分 43、審查發現 22、Fix 3 缺口 8）；延後 9；實驗 1。
+
+## 17. 文件權威表
+
+「規範」＝約束實作；「輔助」＝說明、程序或證據，與規範衝突時以規範為準；「歷史」＝時點紀錄，不再更新。
+標為輔助或歷史的檔案，檔頭加了一行權威說明（唯一的修改）。
+
+| 文件 | 權威 | 理由 |
+|---|---|---|
+| docs/SAI.md | 規範（入口與登錄表） | 唯一 SAI 入口；§0 是版本登錄表，§8 是提議清單。§3 改為 R7 時點紀錄 |
+| docs/spec/roothinks_SAI_v1.1.0_2026-10-23.md（與 PDF） | 規範（凍結） | 原規格 |
+| docs/spec/roothinks_SAI_v1.1.1_2026-10-24.md | 規範（已核准） | 修訂條款 |
+| docs/spec/roothinks_SAI_v1.1.2_2026-10-24.md | 規範（已核准） | 科學完整性建議 |
+| docs/spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md | 提議 | 本檔；未核准前不是規範 |
+| PROJECT_STATE.md | 唯一動態進度入口 | OD-12 |
+| docs/ACCEPTANCE_MATRIX.md | 規範引用（證據登錄） | SAI 以 ID 引用；記錄每列證據與限制 |
+| docs/NOTES.md | 規範（決策紀錄） | 程式 `NOTE(NOTE-NNN)` 對應的產品／安全決策 |
+| docs/commercial-grade/ACCEPTANCE_CRITERIA.md | 規範引用（提議納入；運作中） | 商用等級驗收條件 |
+| docs/commercial-grade/UX_TASKS.md | 輔助（U1／U3 證據） | 修正代理擁有，本次不改檔 |
+| docs/commercial-grade/UX_BENCHMARK.md | 輔助（U2 證據） | 同上 |
+| docs/commercial-grade/HANDOFF.md | 輔助 | 四系統共用的操作與重跑說明；開頭已指向 SAI → PROJECT_STATE |
+| docs/commercial-grade/REPORT.md | 輔助 | 作者報告；說法以審查與 CI 核對為準 |
+| docs/commercial-grade/AUDIT_PROMPT.md | 輔助 | 給外部審核者的提示 |
+| docs/commercial-grade/PHASE_RESULTS.md | 歷史 | Round 1 自審紀錄；Roothinks Phase 0 的「通過」已由 REPORT 更正 |
+| docs/HANDOFF.md | 歷史 | 2026-08 正式站操作紀錄；VM 搬遷以 commercial-grade HANDOFF §5 為準 |
+| docs/engineering/CLOUD_PRIMARY_HANDOFF.md | 歷史 | R7 時點的接手文件；動態狀態改看 PROJECT_STATE.md |
+| docs/engineering/PY312_LOCAL_FIRST_STATUS.md、PY312_LOCAL_FIRST_CLOUD_HANDOFF.md | 歷史 | 2026-10 的進度與接手指令 |
+| docs/engineering/I10_OPUS55_HANDOFF_PROMPT.md、I11～I14_HANDOFF_PROMPT.md | 歷史 | 舊輪次的接手 prompt；不得當成現在的任務指示 |
+| docs/engineering/ 其他交付、協議、證據（*_DELIVERY_*、*_PROTOCOL*、*_EVIDENCE_*.json、study_*_evidence/ 等） | 歷史（證據） | 帶日期與 SHA 的證據，由驗收矩陣引用；不逐檔加註（JSON 不能加註，交付文件數量多且已帶日期） |
+| docs/engineering/RUNBOOK_*.md、RESEARCH_BACKUP_RUNBOOK.md、MIGRATION_REHEARSAL_R7_2026-11-02.md、RELEASE_READINESS_R6_2026-11-01.md、SECURITY_HOTFIX_LOG_ISOLATION_2026-10-27.md | 輔助（操作程序） | SAI.md §3.1、§5 引用的程序；以 SAI 為準 |
+| docs/citation_suggestion.md、context_injection.md、evidence_index.md、migration_notes.md、ocr_evaluation.md、reference_export.md | 輔助 | 2026-07-04 產生的模組說明，可能過時 |
+| docs/roothinks_system_audit_and_roadmap.md | 歷史 | 2026-07-04 路線圖，已被 SAI.md 與本檔取代 |
+| experiments/EXP-PTSC-T1-001/prereg.md | 規範（實驗用，草案） | 實驗的假說與停止條件；收資料前改動要留版本紀錄 |
+| README.md | 輔助 | 使用者說明；規格看 SAI |
+| AGENTS.md | 規範（agent 行為） | repo 安全規則；開頭加了接手順序 |
+| DATA_LAYOUT_POLICY.md | 規範 | 執行期資料位置規則，有守門測試 |
+| PROD_TRANSITION_PLAN.md、CHANGE_PLAN_STUDY_FLOWB_2026-04-20.md、LITERATURE_ROUTES_SLIMMING_CHECKLIST.md | 歷史 | 2026-04 的規劃文件 |
+
+## 18. 未解衝突（回報，不自行選擇）
+
+| 編號 | 衝突 | 涉及文件 | 需要誰決定 |
+|---|---|---|---|
+| C-01 | SAI.md §5 的發佈順序是「熱修先進 main（H）→ 整合分支發佈 R 堆疊（H+）→ 階段 0 獨立審查」；商用等級分支直接建在整合分支 `a0f0c32` 上、另有自己的審查循環。商用等級分支合併時是取代 H＋H+＋階段 1，還是在它們之後，沒有寫明 | SAI.md §5；REPORT；HANDOFF | Owner |
+| C-02 | 起點 `a0f0c32` 含 PA-01～PA-04 的實作（R4 起），但這些仍是「提議」。合併商用等級分支等於把未核准的提議帶進 `main`，除非先核准或排除 | SAI.md §8 | Owner |
+| C-03 | U3 要求截圖存在專案外 `root-review/ux/roothinks/`；有樣式的權威截圖只在 CI artifact（保存 30 天）；本機那份沒有樣式且早於最後兩個 commit。綁定的驗收證據不在 repo，而且會過期 | ACCEPTANCE_CRITERIA U3；UX_TASKS；Owner 治理規則第 1 點 | Owner（是否把截圖或其雜湊放進 repo 或長期存放處） |
+| C-04 | REPORT.md §1、§6 說 Round 3 的 commit「在本機、未推送」，並指向不存在的「Roothinks Round 3」一節；實際已推送，CI run 48955097118 全綠。HANDOFF §3 的 2157 也過時 | REPORT；HANDOFF | 文件擁有者更正（G9）；本次只加權威註記 |
+| C-05 | PHASE_RESULTS 把 Roothinks Phase 0 記為「自審通過」，REPORT 更正為 R0-2 當時未達成；依規定 PHASE_RESULTS 不改 | PHASE_RESULTS；REPORT | 已標 PHASE_RESULTS 為歷史；不需決定 |
+| C-06 | README 說 Python 3.10+、依據「SAI v1.1.0」；SAI.md 與 CI 以 Python 3.12 為開發基線，有效規格是 v1.1.0＋v1.1.1＋v1.1.2 | README；SAI.md §3；ci.yml | 文件擁有者 |
+| C-07 | Fix 3 報告寫 run 48952086819 是「e2e failure（3 failed）」，GitHub API 回報該 run 的 conclusion 是 `cancelled` | Fix 3 報告；GitHub | 只是證據紀錄差異 |
+| C-08 | 同一份 ACCEPTANCE_CRITERIA 的「F」同時指獨立審查發現與前端條件；本檔用 AUD-F 區分 | ACCEPTANCE_CRITERIA；REPORT | 建議 Owner 接受 AUD-F 命名 |
+
+## 19. 本修訂的變更紀錄（Owner 規則第 7 點要求的欄位）
+
+| 欄位 | 內容 |
+|---|---|
+| 前一版 | v1.1.2（v1.1.0 凍結＋v1.1.1＋v1.1.2） |
+| 提議的變更 | 1）把商用等級驗收（G1–G11、R0／R1／R2、U1–U7、F1–F8、Round 3 評分）與相關 Owner 決策正式納入 SAI；2）寫明架構、資料契約、科學不變條件、安全、階段、發佈關卡、禁止行為與啟用程序；3）把 NOUS PTSC Track 1 列為實驗性科學候選；4）PROJECT_STATE.md 為唯一動態進度入口（依 OD-12 即時生效的文件結構）；5）文件權威表與需求對照表 |
+| 理由與證據 | Owner 治理規則（2026-12-12 07:54Z）；商用等級條件原本只在專案外的 `root-phases/acceptance-criteria.md`，Round 2／3 沒有進 repo；SAI.md §3 停在 R7（2026-11-02） |
+| 影響的需求與介面 | 不改任何 v1.1.x 條款；不改程式或 API |
+| 相容與遷移 | 無資料或 API 遷移。文件結構：SAI.md §3 改為時點紀錄；§7 指向 PROJECT_STATE.md |
+| 影響的測試與驗收條件 | 無測試改動；ACCEPTANCE_CRITERIA.md 補入 Round 2、Round 3 原文（一字不改），沒有放寬或改寫任何條件 |
+| Owner 核准與啟用狀態 | **未核准，未啟用**（PA-05） |
