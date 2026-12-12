@@ -137,7 +137,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
     {# 改 study.css 一定要一起 bump 這個版號，否則瀏覽器吃舊樣式表，
          看起來就像「CSS 改了但沒生效」。 #}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/study.css') }}?v=1.4">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/study_matrix.css') }}?v=1.1">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/study_matrix.css') }}?v=1.2">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" crossorigin="anonymous"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
@@ -404,10 +404,10 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
 </script>
 <script src="{{ url_for('static', filename='js/study_split_prefs.js') }}?v=1.0"></script>
 <script src="{{ url_for('static', filename='js/study_view.js') }}?v=4.4"></script>
-<script src="{{ url_for('static', filename='js/study_core.js') }}?v=3.4"></script>
+<script src="{{ url_for('static', filename='js/study_core.js') }}?v=3.5"></script>
 <script src="{{ url_for('static', filename='js/study_chat.js') }}?v=2.0"></script>
 <script src="{{ url_for('static', filename='js/study_evidence.js') }}?v=1.2"></script>
-<script src="{{ url_for('static', filename='js/study_matrix_view.js') }}?v=1.6"></script>
+<script src="{{ url_for('static', filename='js/study_matrix_view.js') }}?v=1.7"></script>
 
 <script>
     // 全局錯誤捕捉

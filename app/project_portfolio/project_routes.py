@@ -16,6 +16,7 @@ Project Routes (v0.8)
 [v0.6 Update]:
 1. 重構 /delete/<pid> 路由，實作 Cascade Delete (串聯刪除)，先清除 PaqSurvey/MetadataIndex 關聯，再刪除實體資料夾。
 """
+import unicodedata
 import logging
 
 from flask import Blueprint, request, jsonify, current_app, g
@@ -85,10 +86,17 @@ PROJECT_NAME_REQUIRED = "專案名稱為必填"
 
 
 def _clean_project_name(value):
-    """專案名稱的後端正規化：非字串視為沒填；去掉前後空白（含全形空白，和前端 String.trim 一致）。"""
+    """專案名稱的後端正規化：非字串視為沒填；去掉前後空白（含全形空白，和前端 String.trim 一致）。
+
+    R3b L4：只有零寬字元（U+200B、U+2060、U+FEFF 等 Unicode 格式字元 Cf）的名稱看起來是空白，
+    str.strip() 卻不會去掉，會建立出沒有名字的研究；這類名稱一律視為沒填。
+    """
     if not isinstance(value, str):
         return ""
-    return value.strip()
+    cleaned = value.strip()
+    if not "".join(ch for ch in cleaned if unicodedata.category(ch) != "Cf").strip():
+        return ""
+    return cleaned
 
 
 @bp.route('/create', methods=['POST'])

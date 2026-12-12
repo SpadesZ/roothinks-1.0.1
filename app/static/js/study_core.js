@@ -578,7 +578,7 @@ class StudyCore {
                 this.currentLoadedMatrixName = (res.display_name || '').trim() || this.currentLoadedMatrixId || '';
                 this.loadMatrixHistory();
                 if (res.matrix_id && res.saved) {
-                    this.showToast(`矩陣已保存 (${res.matrix_id})`, 'success');
+                    this.showToast('比較表已保存，之後可在「比較紀錄」再打開。', 'success');
                 }
                 if (window.studyView && typeof window.studyView.setDisplayMode === 'function') {
                     window.studyView.setDisplayMode('matrix');

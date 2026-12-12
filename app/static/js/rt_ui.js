@@ -1,6 +1,6 @@
 // Roothinks source maintenance contract
 // 檔案路徑: app/static/js/rt_ui.js
-// 建立時間: 2026-12-11 +08:00；版本: v1.2（r3a L3：notify 可選 placement:'bottom-start'，不蓋住右上角的操作按鈕；v1.1 載入時即注入樣式）
+// 建立時間: 2026-12-11 +08:00；版本: v1.3（r3b L10：同一區最多 3 條提示，舊的先移掉；v1.2 r3a L3：notify 可選 placement:'bottom-start'，不蓋住右上角的操作按鈕；v1.1 載入時即注入樣式）
 // 模組定位: 全站共用的非阻塞提示、確認對話框與長任務進度面板（window.RtUI）。
 // 主要責任:
 //   1. RtUI.notify(message, level, opts)：取代 alert()。浮動提示條（沿用 manuscript_wsui.js 的
@@ -80,6 +80,8 @@
         return 'info';
     }
 
+    var MAX_NOTICES = 3;
+
     function notify(message, level, opts) {
         var text = String(message == null ? '' : message).trim();
         if (!text) return null;
@@ -115,7 +117,10 @@
         close.style.cssText = 'position:absolute;top:6px;right:8px;font-size:0.7rem;';
         close.addEventListener('click', function () { bar.remove(); });
         bar.appendChild(close);
-        host(opts.placement).appendChild(bar);
+        var h = host(opts.placement);
+        h.appendChild(bar);
+        // R3b L10：提示條不能一直疊下去蓋住頁面上的按鈕；同一區最多留 MAX_NOTICES 條，先移掉最舊的。
+        while (h.children.length > MAX_NOTICES) h.removeChild(h.children[0]);
         var ttl = opts.timeout != null ? opts.timeout : ((level === 'success' || level === 'info') ? 6000 : 0);
         if (opts.action && ttl) ttl = Math.max(ttl, 10000);
         if (ttl) setTimeout(function () { bar.remove(); }, ttl);

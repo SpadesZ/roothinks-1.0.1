@@ -1587,7 +1587,7 @@ class ManuSoed {
                 if (Number.isInteger(data.draft_rev)) this._draftRevMap[data.section] = data.draft_rev;
                 delete this._draftConflicts[data.section];
                 if(this.app.saveStatus) {
-                    this.app.saveStatus.innerText = data.msg + " @ " + new Date().toLocaleTimeString();
+                    this.app.saveStatus.innerText = data.msg + " @ " + new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
                 }
                 // [v1.8] 版號由伺服器決定，存檔完成才知道實際號碼。
                 this.renderSectionVersions(data.versions, data.ver);

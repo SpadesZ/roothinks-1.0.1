@@ -280,9 +280,10 @@ def _server_error(msg: str = "Internal server error", status: int = 500):
 
 def _cpu_choices():
     logical = max(1, int(os.cpu_count() or 1))
-    choices = [{"value": "auto", "label": f"Auto (use all {logical} cores)"}]
+    # R3b L3：選項給使用者看，用白話中文（value 不變）。
+    choices = [{"value": "auto", "label": f"自動（用全部 {logical} 個核心）"}]
     for i in range(1, logical + 1):
-        choices.append({"value": str(i), "label": f"{i} cores"})
+        choices.append({"value": str(i), "label": f"{i} 個核心"})
     return choices
 
 
@@ -302,7 +303,7 @@ def _normalize_cpu_cores(raw_value):
 
 def _worker_choices():
     logical = max(1, int(os.cpu_count() or 1))
-    return [{"value": str(i), "label": f"{i} worker"} for i in range(1, logical + 1)]
+    return [{"value": str(i), "label": f"同時解析 {i} 篇"} for i in range(1, logical + 1)]
 
 
 def _normalize_page_workers(raw_value):

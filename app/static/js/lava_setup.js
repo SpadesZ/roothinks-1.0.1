@@ -422,9 +422,9 @@ function loadRuntimeCpuSettings() {
 
             const cpu = cpuRes.cpu_limit || {};
             info.innerHTML = `
-                <span class="badge text-bg-light me-2">設定的 CPU 上限：${cpu.requested ?? '-'}</span>
+                <span class="badge text-bg-light me-2">設定的 CPU 上限：${cpu.requested ? cpu.requested : '自動'}</span>
                 <span class="badge text-bg-light me-2">邏輯核心：${cpu.logical ?? '-'}</span>
-                <span class="badge text-bg-light me-2">實體核心：${cpu.physical ?? '-'}</span>
+                <span class="badge text-bg-light me-2">實體核心：${cpu.physical ? cpu.physical : '不明'}</span>
                 <span class="badge text-bg-success me-2">實際使用 CPU：${cpu.effective ?? '-'}</span>
                 <span class="badge text-bg-info">實際同時解析篇數：${workerRes.effective_workers ?? '-'}</span>
             `;

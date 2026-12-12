@@ -38,6 +38,8 @@
             {# [perm] 模組連結依角色顯示。限定編輯(coauthor)只該看到撰寫。
                這裡只是「不顯示」，真正的把關在 app/__init__.py 的 _auth_guard 模組守衛。
                Round 3：步驟一律帶文字（不再 d-none d-lg-inline 只剩圖示），旁邊的狀態點由 nav_progress.js 填。 #}
+            {# R3b L6：沒登入（登入頁）不顯示研究步驟：按了只會被導回登入。 #}
+            {% if config.AUTH_MODE != 'session' or current_user.is_authenticated %}
             <ol class="rt-steps list-unstyled d-flex flex-column flex-lg-row align-items-lg-center gap-1 gap-lg-2 mb-2 mb-lg-0 me-auto"
                 aria-label="研究步驟與進度">
                 {% if can_show_module('paq') %}
@@ -71,6 +73,7 @@
                 </a></li>
                 {% endif %}
             </ol>
+            {% endif %}
 
             <div class="d-flex flex-wrap align-items-center gap-2">
                 {% if show_setup and can_show_module('setup') %}

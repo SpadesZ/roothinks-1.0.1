@@ -118,7 +118,7 @@
             return `<div class="card mb-2 shadow-sm border-0" data-paper="${esc(s.paper_id)}" data-segs="${esc(segs)}">
                 <div class="card-body p-2">
                     <div class="fw-bold small">${esc(s.title || s.paper_id)}</div>
-                    <div class="text-muted" style="font-size:0.72rem;">score ${Number(s.score || 0).toFixed(3)} · ${esc(s.paper_id)}</div>
+                    <div class="text-muted" style="font-size:0.72rem;">相關度 ${Math.round(Number(s.score || 0) * 100)}%</div>
                     ${snips}
                     <div class="d-flex gap-2 mt-2">
                         <button class="btn btn-xs btn-success py-0 px-2 cit-accept"><i class="bi bi-check-lg"></i> 採用</button>
