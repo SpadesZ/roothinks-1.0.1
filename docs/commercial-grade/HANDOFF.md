@@ -8,18 +8,18 @@
 
 ## 1. 現在的狀態
 
-- Phase 0～4 全部自審通過，最終累積重審結果在 `PHASE_RESULTS.md` 最後一節。
+- Phase 0～4 全部自審通過，最終累積重審結果在 `PHASE_RESULTS.md` 最後一節（歷史；Round 2／3 的審查結果見各 repo 的 PROJECT_STATE 或報告，Roothinks 見 `PROJECT_STATE.md` §7）。
 - 四個 repo 的工作都在分支 `claude/commercial-grade-20261211`，**都沒有合併**。
 - 擁有者 rickiekuo 要先 audit。**不要合併、不要推到 main 或預設分支。**
 - 沒有開 PR。要不要開 PR，或要不要合併，由擁有者決定。
-- Roothinks（2026-12-12，Fix 5）：Round 3 審查 b 與 SAI 審查 r2 的發現已處理，逐項見 `PROJECT_STATE.md` §7；下一步是全新的 Round 3 審查 c 與 SAI 審查 r3。本機跑瀏覽器測試的方法（WebKitGTK＋xvfb、CDN 被擋時的說明）見下面第 3 節與 `PROJECT_STATE.md` §13。
+- Roothinks：目前的輪次、最後一個改程式或 SAI 的 commit、CI 與下一步都只看 `PROJECT_STATE.md`（§2、§5、§7）；本檔不再寫會過時的輪次。通過門檻依 Owner 決策 OD-16 是連續兩位不同的全新審查者各自 >95 且無 Critical／High（程式審查與 SAI 稽核都一樣）。本機跑瀏覽器測試的方法（WebKitGTK＋xvfb、CDN 被擋時的說明）見下面第 3 節與 `PROJECT_STATE.md` §13。
 
 | 系統 | Repo | 比較的起點 | 分支最新 |
 |---|---|---|---|
-| Roothinks | SpadesZ/roothinks-1.0.1 | `codex/integration-hotfix-r7-20261102` (a0f0c32) | 見 git log（Fix 5 後：`388badf`；以 `PROJECT_STATE.md` §2 為準） |
+| Roothinks | SpadesZ/roothinks-1.0.1 | `codex/integration-hotfix-r7-20261102` (a0f0c32) | 以 `PROJECT_STATE.md` §2 為準 |
 | Dev Triangle MCP | SpadesZ/dev-triangle-mcp | `main` (10368d6) | 見 git log |
-| ASR | LAVA-Cowork/LAVASR | `main` (ee94334) | 見 git log |
-| Rootmedicals | LAVA-Cowork/rootmedicals | `main` (aa28f18) | 見 git log |
+| ASR | 已依 OD-11、OD-13 搬到 SpadesZ/asr-container-run（不再改 LAVA-Cowork/LAVASR） | `main` (ee94334) | 見該 repo |
+| Rootmedicals | 已依 OD-13、OD-14 搬到 SpadesZ/rootmedicals-a（不再改 LAVA-Cowork/rootmedicals） | `main` (aa28f18) | 見該 repo |
 
 參考：SpadesZ/rootmedicals-a 的 `fix/client-endpoint-and-stale-paths` 已移植到 Rootmedicals（M4-1），原分支沒有動。
 

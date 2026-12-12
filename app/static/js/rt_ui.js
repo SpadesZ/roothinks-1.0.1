@@ -1,6 +1,6 @@
 // Roothinks source maintenance contract
 // 檔案路徑: app/static/js/rt_ui.js
-// 建立時間: 2026-12-11 +08:00；版本: v1.3（r3b L10：同一區最多 3 條提示，舊的先移掉；v1.2 r3a L3：notify 可選 placement:'bottom-start'，不蓋住右上角的操作按鈕；v1.1 載入時即注入樣式）
+// 建立時間: 2026-12-11 +08:00；版本: v1.4（Fix 6 r3c L4：頁面可用 <body data-rt-notice-placement="bottom-start"> 讓提示預設出現在左下角，不蓋住頁首的「目前研究」；手機寬度左下角提示讓出右下角浮動鈕；v1.3 r3b L10：同一區最多 3 條提示，舊的先移掉；v1.2 r3a L3：notify 可選 placement:'bottom-start'，不蓋住右上角的操作按鈕；v1.1 載入時即注入樣式）
 // 模組定位: 全站共用的非阻塞提示、確認對話框與長任務進度面板（window.RtUI）。
 // 主要責任:
 //   1. RtUI.notify(message, level, opts)：取代 alert()。浮動提示條（沿用 manuscript_wsui.js 的
@@ -36,6 +36,8 @@
             // Round 3 review a L3：工作區右上角放著操作按鈕的頁面（文獻庫的匯出／批次）用左下角的提示區。
             '#rt-notice-host-bottom{position:fixed;bottom:16px;left:16px;z-index:2000;max-width:min(420px,calc(100vw - 32px));',
             'display:flex;flex-direction:column-reverse;gap:8px;pointer-events:none}',
+            // Fix 6（r3c L4）：手機寬度時左下角提示不伸到右下角的浮動按鈕（44px＋邊距）底下。
+            '@media (max-width:575.98px){#rt-notice-host-bottom{max-width:calc(100vw - 88px)}}',
             '.rt-notice-actions{display:flex;gap:6px;margin-top:6px}',
             '.rt-dialog-backdrop{position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:2100;display:flex;',
             'align-items:center;justify-content:center;padding:16px}',
@@ -57,6 +59,8 @@
     }
 
     function host(placement) {
+        // Fix 6（r3c L4）：沒指定位置時用頁面的預設（文獻頁頁首右側是「目前研究」，提示改到左下角）。
+        placement = placement || (document.body && document.body.getAttribute('data-rt-notice-placement')) || '';
         var id = placement === 'bottom-start' ? 'rt-notice-host-bottom' : 'rt-notice-host';
         var h = document.getElementById(id);
         if (!h) {

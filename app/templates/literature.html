@@ -284,7 +284,8 @@
         }
     </style>
 </head>
-<body class="bg-light">
+{# Fix 6（r3c L4）：提示預設在左下角，不蓋住頁首右側的「目前研究」。 #}
+<body class="bg-light" data-rt-notice-placement="bottom-start">
 
 {% include '_header.html' %}
 

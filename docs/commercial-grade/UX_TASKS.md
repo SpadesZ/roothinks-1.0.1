@@ -15,7 +15,7 @@
 
 - **CI 拍的（有 Bootstrap 樣式，驗收以這份為準）**：GitHub Actions `ci` workflow 的 `e2e` job，artifact `roothinks-ux-screenshots`
   （Chrome headless；可視區剛好 1280×800 與 390×844；每張的網址、可視區與 JS 錯誤數在同一個 artifact 的 `manifest.json`）。
-- **本機拍的（WebKitGTK）**：審查資料夾 `root-review/ux/roothinks/fix4/`（repo 外，Fix 4 修正後）。這台機器連不到 CDN，
+- **本機拍的（WebKitGTK）**：審查資料夾 `root-review/ux/roothinks/` 下依修正輪次分資料夾（repo 外）：最新是 `fix6/`（Fix 6 修正後，含 `axe-fix6.json`），較早的 `fix5/`、`fix4/` 是當時的畫面。這台機器連不到 CDN，
   拍照時用一個只在本機跑的代理，把同版本的 Bootstrap／Socket.IO 等檔案從本機副本送出（repo 的載入方式沒改），所以有樣式、對話框會動。
   WebKitGTK 的視窗最窄只能到 447px：檔名 `390` 的那張，視窗是 447×844，拍照前把 `<html>` 限制在 390px 寬（`browser.emulate_width`），
   所以版面是 390px 的版面，但截圖右邊會多出約 57px 空白。`manifest.json` 記的可視區是視窗大小（447）。

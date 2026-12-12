@@ -293,3 +293,38 @@ def test_study_notes_header_save_stays_on_one_line_and_hint_is_plain(logged_in, 
     assert lines < 1.6, f"「儲存」斷成 {lines:.1f} 行"
     hint = drv.find_element(By.ID, "study-notes").get_attribute("placeholder")
     assert not re.search(r"[A-Za-z]", hint), f"筆記欄提示字中英混雜：{hint!r}"
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_literature_notices_do_not_cover_the_current_study_or_the_ai_button(site, width):
+    """Fix 6（r3c L4）：文獻頁的提示（例如「已上傳…下一步：按『文獻解析』」）不能蓋住頁首的「目前研究」，
+    手機寬度也不能蓋住右下角的「AI 找文獻」浮動鈕。"""
+    drv = B.make_driver(width, 844)
+    try:
+        B.login(drv, site)
+        _open(drv, site, "/literature?pid={pid}", settle=2.5)
+        if width < 1280:
+            B.emulate_width(drv, width)
+            time.sleep(0.5)
+        B.wait_for(drv, lambda d: d.execute_script("return !!window.RtUI"), 30)
+        boxes = drv.execute_script(
+            # 文獻頁真的會出現的兩種提示（literature_app.js 上傳成功／失敗），長度和審查者截圖相同。
+            "window.RtUI.notify('已上傳「real-paper.pdf」。下一步：在下方清單按「文獻解析」。', 'success');"
+            "window.RtUI.notify('上傳失敗: 這個檔案的內容不是 PDF（只有副檔名像）。請上傳論文的 PDF 檔，或 PNG／JPEG／TIFF 等圖片。');"
+            "function box(el){ if(!el) return null; var r = el.getBoundingClientRect();"
+            "  return {left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height}; }"
+            "var notes = Array.prototype.map.call(document.querySelectorAll('[data-rt-notice]'), box);"
+            "var pid = document.getElementById('currentPid');"
+            "return {notes: notes, current: box(pid && pid.parentElement),"
+            "        fab: box(document.getElementById('btnLitChatOpen'))};")
+        assert len(boxes["notes"]) == 2, boxes
+
+        def overlaps(a, b):
+            return a and b and b["w"] > 0 and b["h"] > 0 and not (
+                a["right"] <= b["left"] or b["right"] <= a["left"] or a["bottom"] <= b["top"] or b["bottom"] <= a["top"])
+
+        for note in boxes["notes"]:
+            assert not overlaps(note, boxes["current"]), f"提示蓋住了頁首的「目前研究」：{note} vs {boxes['current']}"
+            assert not overlaps(note, boxes["fab"]), f"提示蓋住了「AI 找文獻」浮動鈕：{note} vs {boxes['fab']}"
+    finally:
+        drv.quit()

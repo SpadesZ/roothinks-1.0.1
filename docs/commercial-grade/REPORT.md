@@ -127,7 +127,7 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
 | F2 開發模式跳過正式環境保護；`docker compose up` 自動進開發模式 | High | 已修（R2-4、G8） | 所有模式都要真的 SECRET_KEY／FERNET_KEY，拒絕範本值；開發模式預設 `AUTH_MODE=session`；override 檔改名為 `docker-compose.dev.yml`；`docker-compose.yml` 單獨就是正式設定（production、session 登入寫死、.env 改不掉）；`main.py` 預設綁 127.0.0.1；preflight 擋自動載入的 override 檔 | `test_dev_mode_protections.py`、`test_deploy_entries_safe.py`（掃全部部署入口，含真的 `docker compose config`） |
 | F3 文獻搜尋、翻譯器、task_4cv、Flow B 沒包成不可信資料 | Medium | 已修（R2-3） | 見上 | `test_untrusted_prompt_inventory.py` |
 | F4 翻譯器重試疊加、放棄的執行緒繼續打 | Medium | 已修（R2-2） | 一個請求一條 provider 鏈；逾時取消；失敗不逐塊再打雲端 | `test_translator_single_request_chain.py` |
-| F5 Study 停不下來 | Medium | 已修（R2-5），有一項限制 | 見上；矩陣還沒有可見的停止按鈕（第 5 節） | `test_study_cancel_e2e.py`（真的 OpenAI adapter＋假的 httpx transport） |
+| F5 Study 停不下來 | Medium | 已修（R2-5） | 見上。（歷史：Round 2 時矩陣沒有可見的停止按鈕；Round 3 已加上「停止比較」，會取消後端，e2e `test_e2e_flows.py::test_study_compare_stop_reaches_the_real_backend`；2026-12-12 Fix 6 依審查 c L7 更正本列） | `test_study_cancel_e2e.py`（真的 OpenAI adapter＋假的 httpx transport） |
 | F6 PTSC 框架沒接帳本、沒有真實 provider | Medium | 已修（R2-6；真實 provider 模式在審查 M1 後才真的能綁定），有一項限制 | 每次呼叫在 `llm_usage.experiment_context(run_id, trial_id, group)` 內進行並落帳；`app/llm_service/ptsc_bridge.py`（UsageLedger、DispatcherProvider）；CLI `--provider llm --confirm-real-provider`（不在 CI 跑）；prereg-v0.2 加入 Incorrect-Hypothesis Contamination 與 Specialization Retention。E 組「等資源」仍是等呼叫次數（第 5 節） | `test_ptsc_ledger_and_deferral.py` |
 | F7 跳過原因寫錯 | Low | 已修（文件） | 第 7 節、HANDOFF §3 更正 | — |
 | F8 `/llm` 連線測試沒記帳 | Low | 已修（R2-2） | 連線測試經 bus、在 `ledger_direct_call` 內進行 | `test_llm_direct_calls_ledger.py` |

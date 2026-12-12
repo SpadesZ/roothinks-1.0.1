@@ -9,13 +9,13 @@
 
 | 項目 | 內容 |
 |---|---|
-| 提議版本 | v1.2.0（提議稿，2026-12-12），**修訂 2**（2026-12-12，加 PA-06：啟用後代理對齊有效 SAI；記入 OD-15）。修訂 1＝SAI 審查 r1 的修正（`00f726a`、`5efcb78`）。 |
+| 提議版本 | v1.2.0（提議稿，2026-12-12），**修訂 3**（2026-12-12，Fix 6：§16 不再寫審查進度、OD-15 時間標 UTC；加 PA-07：通過門檻依 OD-16 提高到 >95，只加嚴）。修訂 2＝加 PA-06、記入 OD-15（`adc007f`）；修訂 1＝SAI 審查 r1 的修正（`00f726a`、`5efcb78`）。 |
 | 前一版 | v1.1.2（[科學完整性建議](roothinks_SAI_v1.1.2_2026-10-24.md)），承接凍結的 [v1.1.0](roothinks_SAI_v1.1.0_2026-10-23.md) 與 [v1.1.1](roothinks_SAI_v1.1.1_2026-10-24.md)。三份都**不改**。 |
 | 提議者 | SAI agent（依 Owner 2026-12-12 07:54Z 治理規則 OD-12） |
 | 規格基準 SHA | 有效條款檔（v1.1.0 的 md 與 pdf、v1.1.1、v1.1.2）最後一次改動在 `900394e`（2026-10-24）。可重現的指令（要完整歷史；`git rev-parse --is-shallow-repository` 必須是 `false`，淺層 clone 先 `git fetch --unshallow`，否則會量到 clone 邊界的合併 commit，舊記錄的 `a0f0c32` 就是這樣來的）：`git log -1 --format=%h -- docs/spec/roothinks_SAI_v1.1.0_2026-10-23.md docs/spec/roothinks_SAI_v1.1.0_2026-10-23.pdf docs/spec/roothinks_SAI_v1.1.1_2026-10-24.md docs/spec/roothinks_SAI_v1.1.2_2026-10-24.md`。blob（`git rev-parse HEAD:<路徑>`）：v1.1.0 md `0650fc3307133df081184b9f73cc1e7aee598026`、v1.1.0 pdf `f7caf683fda3c890557d7539fb96788b31ecebee`、v1.1.1 `46c4b75d98bc4c0203cecc49f8eb81f9c228f7bc`、v1.1.2 `75b9e319508062b97e69101410890bfba9d69a85`。`docs/SAI.md` 是入口與登錄表（不是條款檔），它的 blob 與最後改動 commit 記在 PROJECT_STATE.md §1。 |
 | 適用分支 | `claude/commercial-grade-20261211`（起點 `codex/integration-hotfix-r7-20261102` @ `a0f0c32`） |
 | Owner 核准 | **未核准** |
-| 本檔修改紀錄 | 2026-12-12 初稿（`0f1b6e6`）；2026-12-12 依 SAI 獨立審查 r1（專案外 `reviews/sai-roothinks-r1.md`，85 分）修正：規格 SHA 改成可重現的定義、§6 加不變條件 9、§10 不重抄評分權重、§11 發佈關卡用詞、§12 加 OD-13 與 Owner 原話、§13 加禁止條款 12、§16 逐條對照改指向驗收矩陣、§17 prereg 權威用詞與專案外規範來源、§18 C-04 已更正。2026-12-12 修訂 2（Fix 5，依 SAI 獨立審查 r2，專案外 `reviews/sai-roothinks-r2.md`，83 分）：§12 加 OD-15 與逐字原話、寫明 v1.1.1／v1.1.2「已核准」的實際依據、OD-13 不再把改寫的句子放進引號；§13 加第 13 條（PA-06）；§16 加 OD-15、PA-06，v1.1.x 需求改指向驗收矩陣的測試函式對照；§17.1 更新 OWNER_DECISIONS.md 的 sha256；§19.1 是 PA-06 的修訂紀錄。**仍是提議，狀態不變。** |
+| 本檔修改紀錄 | 2026-12-12 初稿（`0f1b6e6`）；2026-12-12 依 SAI 獨立審查 r1（專案外 `reviews/sai-roothinks-r1.md`，85 分）修正：規格 SHA 改成可重現的定義、§6 加不變條件 9、§10 不重抄評分權重、§11 發佈關卡用詞、§12 加 OD-13 與 Owner 原話、§13 加禁止條款 12、§16 逐條對照改指向驗收矩陣、§17 prereg 權威用詞與專案外規範來源、§18 C-04 已更正。2026-12-12 修訂 2（Fix 5，依 SAI 獨立審查 r2，專案外 `reviews/sai-roothinks-r2.md`，83 分）：§12 加 OD-15 與逐字原話、寫明 v1.1.1／v1.1.2「已核准」的實際依據、OD-13 不再把改寫的句子放進引號；§13 加第 13 條（PA-06）；§16 加 OD-15、PA-06，v1.1.x 需求改指向驗收矩陣的測試函式對照；§17.1 更新 OWNER_DECISIONS.md 的 sha256；§19.1 是 PA-06 的修訂紀錄。2026-12-12 修訂 3（Fix 6，依 SAI 獨立審查 r3，專案外 `reviews/sai-roothinks-r3.md`）：§16「執行狀態」欄不再抄審查輪次、分數與「待審查」，改指向 PROJECT_STATE.md（r3 M1）；§12 OD-15 的時間標成 UTC，和 OWNER_DECISIONS.md 一致（r3 L1）；依 Owner 決策 OD-16（2026-12-12 15:04 UTC，「改成95分」）加提議 PA-07：§8、§10 的通過門檻由 >90 改成 >95、不設輪數上限，並寫明 SAI 治理稽核用同一門檻（§19.2 有第 7 節欄位），§12 加 OD-16、§16 加 OD-16 與 PA-07、§17.1 更新 OWNER_DECISIONS.md 與驗收條件原檔的 sha256。只加嚴，沒有放寬任何條件；v1.1.x 條款內容不變。**仍是提議，狀態不變。** |
 | 動態進度 | 不寫在本檔。唯一動態入口是 repo 根目錄的 [PROJECT_STATE.md](../../PROJECT_STATE.md)。 |
 
 ### 0.1 各部分的啟用狀態
@@ -24,7 +24,7 @@
 |---|---|---|
 | v1.1.0、v1.1.1、v1.1.2 的需求與驗收案例 | **已核准架構規範**（沿用，不改） | 實作與證據在 [驗收矩陣](../ACCEPTANCE_MATRIX.md)。其中矩陣標 TESTED 的列，是「已核准且有可執行測試」的部分；這**不等於** RELEASED（SAI.md §2）。 |
 | SAI.md §8 PA-01～PA-04 | **提議**（沿用，狀態不變） | 程式已在隔離分支實作；未核准前不是規範。 |
-| 本檔 §9 的商用等級驗收條件（G1–G11、R0／R1／R2、U1–U7、F1–F8、Round 3 評分） | **提議納入 SAI**；在商用等級循環中**已依 Owner 決策運作** | 這些條件由 Owner 決策 OD-04、OD-07、OD-08、OD-09、OD-10 要求訂立，審查者已在用。本檔只提議把它們正式納入 SAI；在 Owner 核准前，它們的約束力來自那些 Owner 決策，不是來自 SAI。 |
+| 本檔 §9 的商用等級驗收條件（G1–G11、R0／R1／R2、U1–U7、F1–F8、Round 3 評分） | **提議納入 SAI**；在商用等級循環中**已依 Owner 決策運作** | 這些條件由 Owner 決策 OD-04、OD-07、OD-08、OD-09、OD-10 要求訂立（通過門檻依 OD-16 提高到 >95），審查者已在用。本檔只提議把它們正式納入 SAI；在 Owner 核准前，它們的約束力來自那些 Owner 決策，不是來自 SAI。 |
 | 本檔 §3～§8、§10～§14 整理的架構、契約、不變條件、關卡、禁止行為 | **提議** | 大部分是把已核准文件、Owner 決策與已合入分支的設計寫成一處。逐條來源寫在各節。 |
 | NOUS PTSC Track 1：EXP-PTSC-T1-001 | **實驗性科學候選**（未啟用） | 見 §15。只有假 provider 與合成資料跑過；真實 provider run 需要 Owner Gate。 |
 | NOUS PTSC Track 2、NOUS Core、PTSC C／D 組 | **延後（HOLD）** | Owner 的 NOUS PTSC v0.2.1 決策。 |
@@ -141,7 +141,7 @@
 | CG-P1 NOUS 實驗地基 | R1-1～R1-7 | CG-P0 | 同上 |
 | CG-R2 獨立審查修正 | G6–G11、R2-1～R2-7、審查 F1–F12 | CG-P1；獨立審查 | 同上 |
 | CG-R3 前端與 UX | U1–U7、F1–F8 | CG-R2 | 同上 |
-| CG-R3 評分循環 | 全新獨立審查者，依 Round 3 評分，連續兩位 >90 且無 Critical／High；每 repo 最多 5 輪 | CG-R3 修正完成 | 同上 |
+| CG-R3 評分循環 | 全新獨立審查者，依 Round 3 評分，連續兩位**不同的**全新審查者都 **>95** 且無 Critical／High；不設輪數上限，連續兩輪沒有進步就停下回報（OD-16；PA-07，§19.2。原本是 >90、最多 5 輪） | CG-R3 修正完成 | 同上 |
 | Owner audit | Owner 送外部（GPT）audit | 評分循環通過 | — |
 | 合併與發佈 | 照 §11 發佈關卡；與 SAI.md §5 的 H／H+／階段 1 對齊方式由 Owner 決定（見 §18 C-01） | Owner audit；Owner 決定 | — |
 | EXP-PTSC-T1-001 真實 run | 見 §15 | Owner Gate；prereg 升版 | — |
@@ -165,7 +165,8 @@
 
 - 審查者必須是**全新、獨立**的 agent，不能是做事的同一個 session（OD-07）。審查規則：專案外 `root-phases/reviewer-rules.md`（流程性，不是驗收條件；有約束力的部分就是本節與 ACCEPTANCE_CRITERIA 的評分規則，其餘是審查流程。sha256 見 §17.1）。
 - 每位審查者打 100 分（OD-08）。**權重、上限與「主要流程走不完視為 High」等評分規則只寫在 [ACCEPTANCE_CRITERIA.md](../commercial-grade/ACCEPTANCE_CRITERIA.md)「Round 3」節的「評分」**，本檔不重抄（Owner 規則第 1 點：避免同一要求抄到多份文件）。審查者要自己跑真畫面並截圖（OD-09、OD-10）。
-- **通過**：連續兩位不同的全新審查者都 >90 且無 Critical／High。每 repo 最多 5 輪，第 5 輪仍不到就停下回報卡點。
+- **通過**（OD-16，2026-12-12 15:04 UTC，Owner 原話「改成95分」；PA-07，§19.2）：程式審查（Round 3 評分）與 **SAI 治理稽核**都要連續兩位不同的全新審查者各自 **>95** 且無 Critical／High，才算通過；91–95 分不再算通過。不設輪數上限；某一輪起連續兩輪分數沒有進步，就停下回報卡點。原本是 >90、每 repo 最多 5 輪（OD-08 與協調者的操作規則）。這個門檻只能提高，不得降低。
+- **SAI 治理稽核**：全新、獨立的稽核者依 Owner 治理規則（OD-12）第 1～8 節打 100 分（九個項目的權重寫在專案外的稽核說明 `root-phases/sai-audit-brief.md`，本檔不重抄）；有 Critical 上限 60、有 High 上限 80；通過門檻同上一點。
 - **舊分數作廢**：Round 2 標準下的分數（89、94）不計入 Round 3 的「連續兩位」。
 - 通過後由 Owner 送外部 audit（OD-08），用 [AUDIT_PROMPT.md](../commercial-grade/AUDIT_PROMPT.md)。
 
@@ -198,13 +199,14 @@
 | OD-12 | 2026-12-12 | SAI 為單一真實來源、PROJECT_STATE.md、改進待辦、Owner Gate | 全文在專案外 `root-phases/sai/governance-sai-owner-text.md`（sha256 見 §17.1） |
 | OD-13 | 2026-12-12 | 不改任何 LAVA-Cowork 群組的 repo，只改 Owner 私人的 SpadesZ repo（跨系統；本 repo 的 origin 是 `SpadesZ/roothinks-1.0.1`） | 「都不要改到LAVA cowork群組的都只改我私人那邊」 |
 | NOUS PTSC v0.2.1 | 2026-11-21 | Track 1＝GO（研究候選）；Track 2＝HOLD；NOUS Core＝HOLD | 文件內的 Owner Gate 列：「文件內容 GO（可歸檔）；NOUS Core 與 Track 2 保持 HOLD。」（來源與 sha256 見 §17.1） |
-| OD-15 | 2026-12-12 12:30（Owner 當地時間） | (a) 先不處理 LAVA-Cowork 的新工作分支；(b) SAI 完成後，先把各系統在 SAI 裡寫的**定位**報告給 Owner，讓 Owner 檢查有沒有偏離原本目標（OD-02），之後才問啟用；(c) Owner 同意啟用後，每一個做實作或審查的子代理都要對齊有效的 SAI，不得跑偏。(c) 在啟用前是提議文字（PA-06，§13 第 13 條、§19.1） | 「先不管那lava新分支 sai搞定後你先跟我講他的定位我看一下有沒有跟原本目標偏移 我同意啟用後其他子代理要對齊sai不要跑偏」 |
+| OD-15 | 2026-12-12 12:30（UTC，依 OWNER_DECISIONS.md） | (a) 先不處理 LAVA-Cowork 的新工作分支；(b) SAI 完成後，先把各系統在 SAI 裡寫的**定位**報告給 Owner，讓 Owner 檢查有沒有偏離原本目標（OD-02），之後才問啟用；(c) Owner 同意啟用後，每一個做實作或審查的子代理都要對齊有效的 SAI，不得跑偏。(c) 在啟用前是提議文字（PA-06，§13 第 13 條、§19.1） | 「先不管那lava新分支 sai搞定後你先跟我講他的定位我看一下有沒有跟原本目標偏移 我同意啟用後其他子代理要對齊sai不要跑偏」 |
+| OD-16 | 2026-12-12 15:04（UTC） | 通過門檻提高：程式審查與 SAI 稽核都要連續兩位不同的全新審查者各自 >95 且無 Critical／High 才算通過（原本 >90）；91–95 分不再算通過；取消 5 輪上限，繼續修，但某個 repo 連續兩輪沒有進步就停下回報；這個門檻不得降低。寫進 SAI 的文字是提議 PA-07（§19.2）；門檻本身依本決策即時運作，和 OD-08 一樣 | 「改成95分」 |
 | 既有 | 2026-10 | v1.1.0 凍結；v1.1.1、v1.1.2 標「規範，已核准」（SAI.md §0） | **repo 裡沒有 Owner 原話、日期或核准範圍。** 實際依據只有：三份條款檔都由 repo 擁有者的 `SpadesZ` 帳號提交（v1.1.0 `60cf9f7` 2026-10-23；v1.1.1 `52f7287` 2026-10-24；v1.1.2 `582e646`、`900394e` 2026-10-24）。這不符合 §14 第 2 點「核准要留下原話、日期、範圍」；在 Owner 確認前**不改變**它們的效力，只寫明依據，並請 Owner 確認（PROJECT_STATE.md §8）[verified：`git log --format='%h %ad %an' -- docs/spec/…`] |
 
 不適用本 repo：OD-11（ASR 工作搬到 Owner 私人 repo、不保留 LAVASR 工作分支）與 OD-14（Rootmedicals 的新 repo 與公開狀態）只關於那兩個系統；
 OD-13 的另一部分（移植後刪掉 LAVA-Cowork/rootmedicals 的工作分支；這是協調者對 Owner 指示的轉述，Owner 這部分的原話只有「刪掉」）也只關於 Rootmedicals。OD-15 (a) 也只關於 LAVA-Cowork 的分支。Roothinks 從來不在 LAVA-Cowork 群組，沒有要刪的 LAVA-Cowork 分支。
 
-**待決定**：PA-01～PA-04（SAI.md §8）、**本提議 PA-05 與 PA-06 的啟用**（啟用前先照 OD-15 (b) 向 Owner 報告定位）、v1.1.1／v1.1.2 核准依據的確認、§18 的未解衝突、PROJECT_STATE.md §8 列的事項。
+**待決定**：PA-01～PA-04（SAI.md §8）、**本提議 PA-05、PA-06 與 PA-07 的啟用**（啟用前先照 OD-15 (b) 向 Owner 報告定位）、v1.1.1／v1.1.2 核准依據的確認、§18 的未解衝突、PROJECT_STATE.md §8 列的事項。
 
 ## 13. 明確禁止的行為
 
@@ -247,7 +249,7 @@ OD-13 的另一部分（移植後刪掉 LAVA-Cowork/rootmedicals 的工作分支
 
 ## 16. 需求對照表
 
-狀態欄：**SAI 狀態**＝已核准／提議／延後／實驗（Owner 決策另列）。**執行狀態**的標記：[verified] 本次核對、[reported] 來自報告（註明哪份）。
+狀態欄：**SAI 狀態**＝已核准／提議／延後／實驗（Owner 決策另列）。**執行狀態**只寫不隨審查輪次變動的事實（例如「延後」「只有模擬」）；審查輪次、分數、「待審查」、修正 commit 這類動態進度一律只指向 PROJECT_STATE.md 與驗收矩陣（修訂 3，SAI 審查 r3 M1）。標記：[verified] 本次核對、[reported] 來自報告（註明哪份）。
 審查發現的 F 編號和前端條件 F1–F8 同名，表中把獨立審查的發現寫成 AUD-F1～AUD-F12。
 
 | 需求／條件 | ID 數 | 規範位置 | SAI 狀態 | 執行狀態 | 證據 |
@@ -266,29 +268,31 @@ OD-13 的另一部分（移植後刪掉 LAVA-Cowork/rootmedicals 的工作分支
 | PA-01～PA-04 | 4 | SAI.md §8 | 提議 | 程式已在分支實作 [reported] | SAI.md §8 |
 | PA-05（本檔） | 1 | 本檔 | 提議 | — | 本檔 |
 | PA-06（啟用後對齊有效 SAI） | 1 | 本檔 §13 第 13 條、§19.1 | 提議 | — | OD-15 (c) |
-| G1～G5 | 5 | ACCEPTANCE_CRITERIA | 提議納入（運作中） | Round 2 第二位審查者判定達成 [reported：reviews/roothinks-r2]；Round 3 審查 a 判定達成 [reported：reviews/roothinks-r3a]；G4 最新 CI 見 PROJECT_STATE.md §7 | 逐條測試函式：[驗收矩陣「商用等級條件逐條對照到測試函式」](../ACCEPTANCE_MATRIX.md) |
-| G6～G11 | 6 | 同上 Round 2 | 提議納入（運作中） | 全部達成 [reported：roothinks-r2，94 分，舊標準]；G9 在審查 a 判「部分」，Fix 4 更正文件 [reported：Fix 4 commit `0a18a6e`] | 同上（逐條表） |
-| R0-1、R0-2 | 2 | 同上 Phase 0 | 提議納入（運作中） | 達成（R0-2 的正式 debug 模式在 R2-4 關閉）[reported：roothinks-r1/r2/r3a] | 同上（逐條表） |
-| R1-1～R1-7 | 7 | 同上 Phase 1 | 提議納入（運作中） | 達成 [reported：roothinks-r2、r3a] | 同上（逐條表） |
-| R2-1～R2-7 | 7 | 同上 Round 2 | 提議納入（運作中） | 達成 [reported：roothinks-r2、r3a] | 同上（逐條表） |
-| AUD-F1～F8、F10～F12 | 11 | 獨立審查（專案外 audit-work/roothinks.md）→ R2 條件 | 提議納入（經 R2 條件） | 已修 [reported：roothinks-r2] | 同上；REPORT「Roothinks Round 2」表 |
+| PA-07（通過門檻 >95，程式審查與 SAI 稽核；只加嚴） | 1 | 本檔 §8、§10、§19.2；ACCEPTANCE_CRITERIA 兩處「通過」 | 提議（門檻本身依 OD-16 運作） | — | OD-16 |
+| G1～G5 | 5 | ACCEPTANCE_CRITERIA | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10；G4 最新 CI 見 PROJECT_STATE.md §2 | 逐條測試函式：[驗收矩陣「商用等級條件逐條對照到測試函式」](../ACCEPTANCE_MATRIX.md) |
+| G6～G11 | 6 | 同上 Round 2 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | 同上（逐條表） |
+| R0-1、R0-2 | 2 | 同上 Phase 0 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | 同上（逐條表） |
+| R1-1～R1-7 | 7 | 同上 Phase 1 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | 同上（逐條表） |
+| R2-1～R2-7 | 7 | 同上 Round 2 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | 同上（逐條表） |
+| AUD-F1～F8、F10～F12 | 11 | 獨立審查（專案外 audit-work/roothinks.md）→ R2 條件 | 提議納入（經 R2 條件） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | 同上；REPORT「Roothinks Round 2」表 |
 | AUD-F9（google-generativeai 停止支援） | 1 | 同上 | 延後 | 未修，理由在 REPORT §5 [reported] | `app/llm_service/adapter/llm_google.py` |
-| Round 2 審查 #1：M1、L1～L5 | 6 | reviews/roothinks-r1 | 提議納入（運作中） | 已修，第二位審查者核對 [reported：roothinks-r2] | `test_ptsc_real_mode_bindable.py`、`test_untrusted_homoglyph_property.py`、`test_verify_fresh_bootstrap_keys.py`、`test_py312_lock.py` |
-| Round 2 審查 #2：L1～L5 | 5 | reviews/roothinks-r2 | 提議納入（運作中） | 已修（`dd54f72`、`539040e`、`99c2a94`），**尚未經審查** [reported：commit 訊息] | 同上 commit |
-| U1～U7 | 7 | ACCEPTANCE_CRITERIA Round 3 | 提議納入（運作中） | Round 3 審查 a（72 分）：U2、U6、U7 達成，U1、U3、U4、U5 部分；Fix 4 已處理審查 a 的發現，**待審查 b 評分**；U5 的 PAQ 生成取消仍未做 [reported：roothinks-r3a；Fix 4 commit] | 同上（逐條表）；UX_TASKS.md、UX_BENCHMARK.md |
-| F1～F8（前端） | 8 | 同上 | 提議納入（運作中） | 審查 a：F2、F6 達成，F1、F3、F5、F8 部分，F4、F7 未達成；Fix 4 處理後待審查 b；CSP `'unsafe-inline'` 仍在 [verified：`app/__init__.py:656`] | 同上（逐條表） |
-| Round 3 評分規則 | 1 | 同上 | 提議納入（運作中） | 審查 a 完成（72 分，0／2／6／8）；下一步審查 b | PROJECT_STATE.md §7 |
-| Round 3 審查 a 發現：H1、H2、M1～M6、L1～L8 | 16 | 專案外 `reviews/roothinks-r3a.md` → Round 3 條件 | 提議納入（經 Round 3 條件） | Fix 4（`8944da9`…`ff2a0bf`）處理 H1、H2、M1～M6、L1～L7；L8 未做；H1 的 CSP 部分未做 [reported：Fix 4 commit；部分 verified，見 PROJECT_STATE.md §3] | PROJECT_STATE.md §3、§6 |
-| Fix 3 留下的缺口（CSP、e2e 必要檢查、e2e 覆蓋缺口、對標未做項、建立表單中英混雜、註冊頁不保留輸入、焦點測試未證明先紅、樣式截圖只在 CI artifact） | 8 | PROJECT_STATE.md §6、§10 | 提議（待辦） | 未做 [reported：Fix 3] | fix 3 報告 |
+| Round 2 審查 #1：M1、L1～L5 | 6 | reviews/roothinks-r1 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | `test_ptsc_real_mode_bindable.py`、`test_untrusted_homoglyph_property.py`、`test_verify_fresh_bootstrap_keys.py`、`test_py312_lock.py` |
+| Round 2 審查 #2：L1～L5 | 5 | reviews/roothinks-r2 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | PROJECT_STATE.md §3 |
+| U1～U7 | 7 | ACCEPTANCE_CRITERIA Round 3 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | 同上（逐條表）；UX_TASKS.md、UX_BENCHMARK.md |
+| F1～F8（前端） | 8 | 同上 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | 同上（逐條表） |
+| Round 3 評分規則 | 1 | 同上 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | PROJECT_STATE.md §7 |
+| Round 3 審查 a 發現：H1、H2、M1～M6、L1～L8 | 16 | 專案外 `reviews/roothinks-r3a.md` → Round 3 條件 | 提議納入（經 Round 3 條件） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | PROJECT_STATE.md §3、§6 |
+| Fix 3 留下的缺口（CSP、e2e 必要檢查、e2e 覆蓋缺口、對標未做項、建立表單中英混雜、註冊頁不保留輸入、焦點測試未證明先紅、樣式截圖只在 CI artifact） | 8 | PROJECT_STATE.md §6、§10 | 提議（待辦） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10（待辦清單在 §6） | PROJECT_STATE.md §6 |
 | EXP-PTSC-T1-001 | 1 | 本檔 §15；prereg.md | 實驗 | 只有模擬 [verified：prereg 檔頭] | `experiments/EXP-PTSC-T1-001/` |
 | NOUS Track 2、NOUS Core、PTSC C／D 組 | 3 | NOUS PTSC v0.2.1 | 延後（HOLD） | 不實作 | — |
 | Gate D、Study 真模型評估、真引擎翻譯品質、Python 3.12 正式遷移、NLLB 商業授權 | 5 | SAI.md §4、§5 | 延後 | BLOCKED／NO-GO／DEFERRED [reported：SAI.md] | SAI.md §4、§5 |
-| OD-01～OD-10、OD-12、OD-13、OD-15 | 13 | §12 | Owner 決策（已核准） | OD-15 (b) 的定位報告未做（PROJECT_STATE.md §8） | §12（含逐字原話）；專案外 OWNER_DECISIONS.md |
+| OD-01～OD-10、OD-12、OD-13、OD-15、OD-16 | 14 | §12 | Owner 決策（已核准） | 待 Owner 的項目見 PROJECT_STATE.md §8 | §12（含逐字原話）；專案外 OWNER_DECISIONS.md |
 
 **數量**（以 ID 計，共 190）：已核准 51（需求 36＋案例 15）；Owner 決策 11；既有決策紀錄 40；
 提議 78（PA 5、商用等級條件與評分 43、審查發現 22、Fix 3 缺口 8）；延後 9；實驗 1。
 2026-12-12 加上 Round 3 審查 a 的 16 個發現與 OD-13 後：共 207；提議 94（審查發現 38）；Owner 決策 12。SAI 審查本身的發現（RT-SAI-01～14）是文件治理事項，不算需求，記在 PROJECT_STATE.md。
 2026-12-12 修訂 2 加上 OD-15 與 PA-06 後：共 209；提議 95（PA 6）；Owner 決策 13。Round 3 審查 b 與 SAI 審查 r2 的發現記在 PROJECT_STATE.md（§7、§10），不另計入本表。
+2026-12-12 修訂 3 加上 OD-16 與 PA-07 後：共 211；提議 96（PA 7）；Owner 決策 14。Round 3 審查 c 與 SAI 審查 r3 之後的發現同樣只記在 PROJECT_STATE.md。
 
 ## 17. 文件權威表
 
@@ -335,9 +339,9 @@ sha256 是 2026-12-12 用 `sha256sum` 量的 [verified]。
 |---|---|---|---|---|
 | NOUS PTSC v0.2.1（NOUS-RC-PTSC-001，2026-11-21） | `root-review/NOUS_PTSC_v0.2.1.md`（docx 版同目錄） | md `124a5da92adeb91bf126daa1305ab1a5fe9d4411c3ddbbb3aa115f2d38344e29`；docx `9f0b5fbd9be9cd908fa2bcc7bac15885342bf1c6a16ae68b7f6608c8ba4ae068` | 決策頁（檔頭表）：「Corpus 決策 GO — 核准作為研究候選」「NOUS Core 決策 HOLD」「優先路徑 Track 1（High）」「保留路徑 Track 2（Conditional / HOLD）」；§8 Owner Gate 列：「文件內容 GO（可歸檔）；NOUS Core 與 Track 2 保持 HOLD」。§3（七組對照，C／D 組不在本 repo 範圍）、§5（Kill／Defer）由本檔 §6 第 8 條、§15 引用；實驗用的部分已依實質內容寫進 `experiments/EXP-PTSC-T1-001/prereg.md` | NOUS 是 Owner 的核心規則（OD-02），本 repo 是公開的；整份放進來等於公開，**待 Owner 決定**（PROJECT_STATE.md §8） |
 | Owner 治理規則（OD-12 全文） | `root-phases/sai/governance-sai-owner-text.md` | `fe57aee18045222e2f61869f6cfbab9afea9b2fa6299f7cd9063b0fa2f7060f5` | 套用到本 repo 的結果就是 SAI.md、本檔與 PROJECT_STATE.md | 規則本身不是 Roothinks 的需求，套用結果已在 repo |
-| Owner 決策與原話 | `root-phases/sai/OWNER_DECISIONS.md` | `dbce6b6c81fce7d2dba52261bef07587574a3d1e4accee6c3b0745b96262fe8e`（2026-12-12 Fix 5 量；加入 OD-15 之後的版本。之前的版本是 `f00d36601966130a8916e53a9c0cab6a4c4076cee74ca541a407e28573944c31`） | 對本 repo 有效的決策與**逐字原話**已抄在 §12 | 其他系統的決策不屬本 repo |
+| Owner 決策與原話 | `root-phases/sai/OWNER_DECISIONS.md` | `a666e240ece4bbbbec3882c4ab3e93dc4389a7753c5002ab18f9aeb1562223d4`（2026-12-12 Fix 6 量；加入 OD-16 之後的版本。之前：加入 OD-15 後 `dbce6b6c81fce7d2dba52261bef07587574a3d1e4accee6c3b0745b96262fe8e`，更早 `f00d36601966130a8916e53a9c0cab6a4c4076cee74ca541a407e28573944c31`） | 對本 repo 有效的決策與**逐字原話**已抄在 §12 | 其他系統的決策不屬本 repo |
 | 審查規則 | `root-phases/reviewer-rules.md` | `85e78caa2b75ebf733544544cb675ec131fd91f0cd9baa48053bde91d80a28a5` | 有約束力的部分（全新獨立審查、評分、通過條件）在 §10 與 ACCEPTANCE_CRITERIA；其餘是審查流程 | 流程性文件 |
-| 驗收條件原檔 | `root-phases/acceptance-criteria.md`（2026-12-11 14:37Z 版） | — | 已逐字搬進 `docs/commercial-grade/ACCEPTANCE_CRITERIA.md`（`0f1b6e6`），repo 版是權威 | 已在 repo |
+| 驗收條件原檔 | `root-phases/acceptance-criteria.md`（2026-12-11 14:37Z 版；2026-12-12 15:45Z 版加入 OD-16 的 >95 門檻） | 15:45Z 版 `67068e4d4c6683eacdddd746e302f0cf2dcc4dc90b9194a4030474b0dc7a3ff6`（Fix 6 量；14:37Z 版沒有記錄雜湊） | 已逐字搬進 `docs/commercial-grade/ACCEPTANCE_CRITERIA.md`（`0f1b6e6`；OD-16 的兩處「通過」在 Fix 6 逐字同步，只加嚴），repo 版是權威 | 已在 repo |
 | 原始基底 v1.0.1 PDF | Owner 的 Windows 桌面（SAI.md §0） | 未知 | 歷史版本；v1.1.0 起的版本都在 repo | 不在這台工作機；待 Owner 決定（RT-SAI-12） |
 
 ## 18. 未解衝突（回報，不自行選擇）
@@ -376,3 +380,15 @@ sha256 是 2026-12-12 用 `sha256sum` 量的 [verified]。
 | 相容與遷移 | 沒有資料或 API 遷移。啟用前，現行規則（AGENTS.md、本檔 §13 第 1～12 條、§14 第 6 點）照舊；啟用後，代理的任務說明和有效 SAI 衝突時，以有效 SAI 為準並回報 |
 | 影響的測試與驗收條件 | 沒有測試改動；沒有放寬任何驗收條件。這條規則是程序規則，沒有自動測試；由獨立審查者核對（ACCEPTANCE_CRITERIA 的審查規則） |
 | Owner 核准與啟用狀態 | **未核准，未啟用**（PA-06）。依 OD-15 (b)，在 Owner 看過定位報告並同意啟用之前不生效 |
+
+### 19.2 PA-07 的修訂紀錄：通過門檻提高到 >95（修訂 3，2026-12-12；只加嚴）
+
+| 欄位 | 內容 |
+|---|---|
+| 前一版 | v1.2.0 提議稿修訂 2（`adc007f`）：§8、§10 寫「連續兩位不同的全新審查者都 >90 且無 Critical／High；每 repo 最多 5 輪」，來源是 OD-08 與協調者的操作規則；SAI 治理稽核的通過門檻沒有寫在 SAI（只在協調者的稽核說明與 PROJECT_STATE.md 的審查表，「通過線 90」）。`docs/commercial-grade/ACCEPTANCE_CRITERIA.md` 的 Round 2 與 Round 3「通過」也是 >90、最多 5 輪 |
+| 提議的變更 | 1）程式審查（Round 3 評分）與 SAI 治理稽核的通過門檻都改成：連續兩位不同的全新審查者各自 **>95** 且無 Critical／High；91–95 分不再算通過。2）取消「每 repo 最多 5 輪」；改成某個 repo 連續兩輪沒有進步就停下回報卡點。3）SAI 治理稽核的門檻與評分方式寫進 §10（權重只引用稽核說明，不重抄）。4）寫明這個門檻只能提高、不得降低 |
+| 理由與證據 | Owner 決策 OD-16，2026-12-12 15:04 UTC，原話（逐字，專案外 `root-phases/sai/OWNER_DECISIONS.md`，sha256 見 §17.1）：「改成95分」。OWNER_DECISIONS.md 對這句的範圍說明：程式審查與 SAI 稽核都適用、原本是 >90、91–95 不再算通過、取消 5 輪上限但連續兩輪沒進步就停下回報、不得降低。專案外驗收條件原檔已由協調者改成同樣的文字（15:45Z 版，sha256 見 §17.1） |
+| 影響的需求與介面 | 只影響「Round 2 評分」「Round 3 評分」兩條條件的通過門檻與 §8 的評分循環階段；不改任何功能條件（G、R、U、F）、v1.1.x 條款、程式、API 或資料 |
+| 相容與遷移 | 沒有資料或 API 遷移。已經拿到的分數照樣記錄，但用新門檻判定：Round 3 審查 c（86）與 SAI 審查 r3（90）[reported：專案外報告第 1 行] 在舊門檻與新門檻下都不算通過；之後任何一輪 91–95 分也不算通過。「連續兩位」從新門檻生效後重新算 |
+| 影響的測試與驗收條件 | `ACCEPTANCE_CRITERIA.md` 兩處「通過」逐字同步成原檔的新文字（只加嚴，HTML 註解記錄同步的版本與 sha256）。沒有測試改動：門檻是審查程序，不是程式行為；由協調者與獨立審查者執行 |
+| Owner 核准與啟用狀態 | OD-16 本身是**已核准的 Owner 決策**，門檻從 2026-12-12 15:04 UTC 起就依這個決策運作（和 OD-08 一樣，約束力來自 Owner 決策）。**把它寫進 SAI 的文字（PA-07）仍是提議，未啟用**；啟用前照 OD-15 (b) 先向 Owner 報告定位 |
