@@ -1,6 +1,6 @@
 # Roothinks 專案狀態（PROJECT_STATE）
 
-> **2026-12-19 分支改名（擁有者同意，主頻道 12:57 UTC「同意 改完就可以開始你剛剛要做的動作了」）**：工作分支從 `claude/commercial-grade-20261211` 改成 `commercial-grade-20261211`，從同一個 commit `7a34a35` 開出，歷史不變。舊分支先保留，等擁有者確認後再刪。所有 commit 的作者與提交者都是擁有者帳號，沒有 AI 署名（擁有者 12-14 規則「以後所有推上GitHub的都不準有Ai署名」）。CI 改成在推到 `commercial-grade-**` 時跑。[verified：2026-12-19 `git log origin/main..HEAD --format='%an %ae %cn %ce'`，訊息內無 Co-Authored-By 或 AI 署名]
+> **2026-12-19 分支改名（擁有者同意，主頻道 12:57 UTC「同意 改完就可以開始你剛剛要做的動作了」）**：工作分支從 `claude/commercial-grade-20261211` 改成 `commercial-grade-20261211`，從同一個 commit `7a34a35` 開出，歷史不變。舊分支先保留，等擁有者確認後再刪。所有 commit 的作者與提交者都是擁有者帳號，沒有 AI 署名（擁有者 12-14 規則「以後所有推上GitHub的都不準有Ai署名」）。CI 改成在推到 `commercial-grade-**` 時跑。改名 commit 是 `a512954`（新分支第一個 commit；只改分支名稱、CI 觸發條件與文件），CI run 50490279514 全部 job 綠燈 [verified：2026-12-19 `gh api .../actions/runs/50490279514/jobs`]。之後「最後改程式或 SAI 的 commit」以新分支為準。[verified：2026-12-19 `git log origin/main..HEAD --format='%an %ae %cn %ce'`，訊息內無 Co-Authored-By 或 AI 署名]
 
 > 這是 Roothinks **唯一的動態進度入口**（Owner 治理規則 OD-12，2026-12-12）。規格不寫在這裡：規格看 [docs/SAI.md](docs/SAI.md)。
 > 每次重大的實作、研究、審查、整合或 Owner 決策之後都要更新本檔。
