@@ -371,3 +371,49 @@ def test_literature_notices_do_not_cover_the_current_study_or_the_ai_button(site
             assert not overlaps(note, boxes["fab"]), f"提示蓋住了「AI 找文獻」浮動鈕：{note} vs {boxes['fab']}"
     finally:
         drv.quit()
+
+
+def test_study_toolbar_is_readable_at_phone_width(site):
+    """Fix 8（審查 r3e L4）：390 px 寬時 Study 工具列擠壞：「閱讀器顯示內容」下拉被擠成看不出字、矩陣標題被截成「已…」。
+    工具列要換行：下拉至少 150 px 寬、矩陣標題整句看得到，而且整頁不能左右捲。"""
+    drv = B.make_driver(390, 844)
+    try:
+        B.login(drv, site)
+        _study_matrix_loaded(drv, site)
+        width = B.emulate_width(drv, 390)
+        time.sleep(0.5)
+        drv.execute_script("document.getElementById('matrix-title').textContent = '已比較 2 篇：預設五維';")
+        time.sleep(0.3)
+        box = drv.execute_script(
+            "var s = document.getElementById('study-content-mode-select').getBoundingClientRect();"
+            "var t = document.getElementById('matrix-title');"
+            "var p = document.getElementById('matrix-pane').getBoundingClientRect();"
+            "return {select: Math.round(s.width), titleCut: t.scrollWidth > t.clientWidth + 1,"
+            " titleRight: Math.round(t.getBoundingClientRect().right), paneRight: Math.round(p.right)};")
+        assert box["select"] >= 150, f"手機寬度 {width} 時「閱讀器顯示內容」下拉只有 {box['select']} px，看不出選了什麼"
+        assert not box["titleCut"], f"手機寬度 {width} 時矩陣標題被截斷：{box}"
+        assert box["titleRight"] <= box["paneRight"] + 1, f"矩陣標題超出矩陣區：{box}"
+        assert B.no_horizontal_scroll(drv), "Study 在手機寬度會左右捲動"
+        B.assert_no_js_errors(drv, "study-toolbar-390")
+    finally:
+        drv.quit()
+
+
+def test_dashboard_tabs_stay_on_one_row_at_phone_width(site):
+    """Fix 8（審查 r3e L8）：390 px 寬時首頁「正式研究」分頁標籤掉到下一行、沒有分頁外框。兩個分頁要在同一行。"""
+    drv = B.make_driver(390, 844)
+    try:
+        B.login(drv, site)
+        _open(drv, site, "/")
+        width = B.emulate_width(drv, 390)
+        time.sleep(0.5)
+        tops = drv.execute_script(
+            "return ['tab-temp', 'tab-formal'].map(function (id) {"
+            "  var r = document.getElementById(id).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.right)]; });")
+        assert tops[0][0] == tops[1][0], f"手機寬度 {width} 時兩個分頁不在同一行：{tops}"
+        assert max(r for _, r in tops) <= width + 1, f"分頁超出畫面寬度 {width}：{tops}"
+        assert "研究構想" in drv.find_element(By.ID, "tab-temp").text
+        assert B.no_horizontal_scroll(drv), "首頁在手機寬度會左右捲動"
+        _axe_clean(drv, "dashboard-390")
+    finally:
+        drv.quit()

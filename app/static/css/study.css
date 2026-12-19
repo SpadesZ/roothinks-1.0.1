@@ -6,7 +6,7 @@
  * 維護邊界: 不得用全域 selector 破壞其他工作台；窄視窗、捲動容器、鍵盤焦點與可讀對比必須保留。
  * 驗證: python -m pytest test/integration_smoke/test_routes_smoke.py -q；再以登入後瀏覽器檢查對應頁面。
  */
-/* #路徑(./app/static/css/study.css) #版本 v3.0 #更版時間 20260207-2315 */
+/* #路徑(./app/static/css/study.css) #版本 v3.1（Fix 8 r3e L4：手機寬度工具列換行，下拉與矩陣標題看得到） #更版時間 20261219 */
 
 /* --- 1. Global Utilities --- */
 .custom-scrollbar::-webkit-scrollbar {
@@ -185,9 +185,29 @@
 }
 
 /* 工具列裡的每一組都不許被壓縮到字元逐字斷行。
-   寧可整組換到第二行，也不要出現「重／跑／解／說」那種直書破圖。 */
+   寧可整組換到第二行，也不要出現「重／跑／解／說」那種直書破圖。
+   Fix 8（審查 r3e L4）：左邊那一組自己也要能換行；手機寬度時舊版把「閱讀器顯示內容」下拉擠到
+   約 70 px（看不出選了什麼）、矩陣標題截成「已…」。下拉不准被壓縮（最寬到整行），
+   窄螢幕時矩陣標題自己一行、整句換行顯示。 */
 .matrix-toolbar > div {
     min-width: 0;
+    flex-wrap: wrap;
+    row-gap: .4rem;
+}
+
+.matrix-toolbar .input-group {
+    flex-shrink: 0;
+    max-width: 100%;
+}
+
+@media (max-width: 767.98px) {
+    #matrix-title:not(:empty) {
+        flex-basis: 100%;
+        border-left: 0;
+        padding-left: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
 }
 
 /* flex-wrap 只解決「擠成直書」，解決不了「pane 比最寬那一項還窄」。
