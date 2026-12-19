@@ -621,5 +621,6 @@ async function submitPromote() {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { isPaqPrincipalInvestigator, promoteMissingItems };
+    module.exports = { isPaqPrincipalInvestigator };
+    module.exports.promoteMissingItems = promoteMissingItems;  // Fix 8 r3e M1（test/js/test_paq_promote_missing.cjs）
 }
