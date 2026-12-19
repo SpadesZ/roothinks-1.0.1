@@ -89,7 +89,7 @@ async function loadConnections() {
         }
 
         if (!data.connections || data.connections.length === 0) {
-            container.innerHTML = '<div class="text-center text-muted py-3" id="empty-conn-msg">暫無線路，請點擊「新增線路」。</div>';
+            container.innerHTML = '<div class="text-center text-muted py-3" id="empty-conn-msg">還沒有任何模型連線。請按「新增連線」。</div>';
         } else {
             // 動態賦予連續的視覺序號 (Visual ID)
             data.connections.forEach((conn, index) => {
@@ -125,7 +125,7 @@ async function createConnection() {
         }
     } catch (e) {
         console.error('Create Error:', e);
-        RtUI.notify('系統錯誤: 無法建立線路');
+        RtUI.notify('系統錯誤: 無法建立連線');
     }
 }
 
@@ -146,7 +146,7 @@ async function deleteConnection(connId, visualName, rowElement) {
             
             const container = document.getElementById('connection-list-container');
             if (container.children.length === 0) {
-                container.innerHTML = '<div class="text-center text-muted py-3" id="empty-conn-msg">暫無線路，請點擊「新增線路」。</div>';
+                container.innerHTML = '<div class="text-center text-muted py-3" id="empty-conn-msg">還沒有任何模型連線。請按「新增連線」。</div>';
             }
 
             // 刪除後必須重新載入，以重新計算並整齊排列視覺序號
@@ -157,7 +157,7 @@ async function deleteConnection(connId, visualName, rowElement) {
         }
     } catch (e) {
         console.error('Delete Error:', e);
-        RtUI.notify('系統錯誤: 無法刪除線路');
+        RtUI.notify('系統錯誤: 無法刪除連線');
     }
 }
 

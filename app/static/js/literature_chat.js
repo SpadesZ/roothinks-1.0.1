@@ -432,7 +432,7 @@ class LiteratureChatHandler {
                     window.literatureScholar.runSearch();
                     this.renderSystemNote('已帶入主題並啟動 2.2A 搜尋，結果顯示在頁面上。');
                 } else {
-                    this.renderSystemNote('已帶入並儲存主題，請自行按「執行雲端分析」。');
+                    this.renderSystemNote('已帶入並儲存主題，請自行按「AI 推薦文獻」。');
                 }
             })
             .catch(err => this.renderSystemNote(`帶入失敗：${err}`))

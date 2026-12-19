@@ -101,9 +101,10 @@
             <span class="text-muted small bg-light px-3 py-1 rounded-pill border">
                 目前研究：<span class="fw-bold text-dark font-monospace" id="toolbarPidDisplay">載入中…</span>
             </span>
-            <button class="btn btn-sm btn-outline-secondary bg-white text-muted">
-                <i class="bi bi-unlock me-1"></i>取消鎖定
-            </button>
+            {# Fix 8（r3e L6）：舊的「取消鎖…」按鈕沒有任何動作；改成真的能用的「回到我的研究」。 #}
+            <a class="btn btn-sm btn-outline-secondary bg-white" href="/?status=formal">
+                <i class="bi bi-grid-3x3-gap me-1" aria-hidden="true"></i>回到我的研究
+            </a>
         </div>
     </div>
 

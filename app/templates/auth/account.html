@@ -38,9 +38,17 @@
                 {% endif %}
             </p>
 
-            {% if error %}
-            <div class="alert alert-danger py-2">{{ error }}</div>
+            {# Fix 8（r3e L6）：錯誤放在出錯的欄位旁（同註冊頁）；沒有對應欄位時才放頁首。 #}
+            {% if error and not error_field %}
+            <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
             {% endif %}
+            {% macro field_state(name, hint_id) -%}
+            {%- set ids = ((hint_id ~ ' ') if hint_id else '') ~ ((name ~ '-error') if error_field == name else '') -%}
+            {%- if error_field == name %} aria-invalid="true" autofocus{% endif %}{% if ids.strip() %} aria-describedby="{{ ids.strip() }}"{% endif -%}
+            {%- endmacro %}
+            {% macro field_error(name) -%}
+            {%- if error_field == name %}<div id="{{ name }}-error" class="invalid-feedback d-block" role="alert">{{ error }}</div>{% endif -%}
+            {%- endmacro %}
             {% if success %}
             <div class="alert alert-success py-2">{{ success }}</div>
             {% endif %}
@@ -50,21 +58,24 @@
 
                 <div class="mb-3">
                     <label for="old_password" class="form-label fw-semibold">舊密碼</label>
-                    <input type="password" id="old_password" name="old_password" class="form-control"
+                    <input type="password" id="old_password" name="old_password" class="form-control{% if error_field == 'old_password' %} is-invalid{% endif %}"{{ field_state('old_password', '') }}
                            autocomplete="current-password" required>
+                    {{ field_error('old_password') }}
                 </div>
 
                 <div class="mb-3">
                     <label for="new_password" class="form-label fw-semibold">新密碼</label>
-                    <input type="password" id="new_password" name="new_password" class="form-control"
+                    <input type="password" id="new_password" name="new_password" class="form-control{% if error_field == 'new_password' %} is-invalid{% endif %}"{{ field_state('new_password', 'new-password-hint') }}
                            autocomplete="new-password" required minlength="8">
-                    <div class="form-text">至少 8 個字元。</div>
+                    <div id="new-password-hint" class="form-text">至少 8 個字元。</div>
+                    {{ field_error('new_password') }}
                 </div>
 
                 <div class="mb-3">
                     <label for="confirm_password" class="form-label fw-semibold">確認新密碼</label>
-                    <input type="password" id="confirm_password" name="confirm_password" class="form-control"
+                    <input type="password" id="confirm_password" name="confirm_password" class="form-control{% if error_field == 'confirm_password' %} is-invalid{% endif %}"{{ field_state('confirm_password', '') }}
                            autocomplete="new-password" required minlength="8">
+                    {{ field_error('confirm_password') }}
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 mt-1">

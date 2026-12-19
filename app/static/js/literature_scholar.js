@@ -161,7 +161,7 @@ class LiteratureScholarHandler {
             if(spinner) spinner.style.display = "inline-block";
         } else {
             if(btn) btn.disabled = false;
-            if(btnText) btnText.innerHTML = '<i class="bi bi-google me-2"></i>執行雲端分析並開啟 Scholar'; 
+            if(btnText) btnText.innerHTML = '<i class="bi bi-stars me-2" aria-hidden="true"></i>AI 推薦文獻（另開 Google Scholar 分頁）'; 
             if(spinner) spinner.style.display = "none";
         }
     }

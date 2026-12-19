@@ -250,6 +250,7 @@ def logout():
 @login_required
 def account():
     error = None
+    error_field = None  # Fix 8（r3e L6）：錯誤放在出錯的欄位旁，不是只在頁首
     success = None
     if request.method == "POST":
         old_pw = request.form.get("old_password") or ""
@@ -257,17 +258,17 @@ def account():
         confirm = request.form.get("confirm_password") or ""
 
         if not current_user.check_password(old_pw):
-            error = "舊密碼錯誤。"
+            error, error_field = "舊密碼錯誤。", "old_password"
         elif len(new_pw) < _PASSWORD_MIN_LEN:
-            error = f"新密碼至少需 {_PASSWORD_MIN_LEN} 個字元。"
+            error, error_field = f"新密碼至少需 {_PASSWORD_MIN_LEN} 個字元。", "new_password"
         elif new_pw != confirm:
-            error = "兩次新密碼不一致。"
+            error, error_field = "兩次新密碼不一致。", "confirm_password"
         else:
             current_user.set_password(new_pw)
             db.session.commit()
             success = "密碼已成功更新。"
 
-    return render_template("auth/account.html", error=error, success=success)
+    return render_template("auth/account.html", error=error, error_field=error_field, success=success)
 
 
 # ---------------------------------------------------------------------------
