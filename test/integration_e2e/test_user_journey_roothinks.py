@@ -460,6 +460,9 @@ def test_roothinks_full_user_journey_e2e(app_bundle, monkeypatch):
     fallback_formal_pid = f"{fallback_pid}-p"
     cleanup_paths.extend([data_root / fallback_pid, data_root / fallback_formal_pid, data_root / f"{fallback_formal_pid}-p"])
 
+    # Fix 8（r3e M1）：分類軸不完整不能轉正；這裡測的是「題目留空時用專案名稱」，所以先存完整分類軸。
+    assert _json(client.post("/api/paq/save_taxonomy", json={
+        "pid": fallback_pid, "labels": fake_taxonomy["axis_labels"], "tags": fake_taxonomy["axis_tags"]}))["success"] is True
     promoted_fallback = _json(client.post("/api/paq/promote", json={"pid": fallback_pid, "final_topic": ""}))
     assert promoted_fallback["success"] is True
 

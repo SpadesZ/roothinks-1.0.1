@@ -68,6 +68,10 @@ def test_cube_failure_is_explained_by_cause(client, monkeypatch, raw, code, stat
 
 
 def test_promote_returns_formal_pid(client):
+    # Fix 8（r3e M1）：空的分類軸不能轉正，所以先存三個完整的軸（本測試只檢查回傳的 formal_pid）。
+    saved = client.post("/api/paq/save_taxonomy", json={"pid": PID, "labels": {"x": "方法", "y": "對象", "z": "結果"},
+                                                         "tags": {"x": ["m1"], "y": ["o1"], "z": ["r1"]}})
+    assert saved.status_code == 200
     r = client.post("/api/paq/promote", json={"pid": PID, "final_topic": "合成題目"})
     body = r.get_json()
     assert r.status_code == 200 and body["success"], body

@@ -203,6 +203,11 @@
                 <div class="alert alert-warning small">
                     <i class="bi bi-info-circle"></i> 轉成正式研究後，三個分類軸會<b>固定</b>下來，之後不能再修改。請確認研究架構已經定案。
                 </div>
+                <div id="promote-missing" class="alert alert-danger small" role="alert" hidden>
+                    <p class="fw-bold mb-1"><i class="bi bi-x-octagon" aria-hidden="true"></i> 還不能轉成正式研究，缺少：</p>
+                    <ul id="promote-missing-list" class="mb-1 ps-3"></ul>
+                    <p class="mb-0">轉正後分類軸就不能再改，請先回去補齊。</p>
+                </div>
                 <div id="promote-no-cube" class="alert alert-info small" role="note" hidden>
                     <i class="bi bi-box" aria-hidden="true"></i> 還沒有生成研究立方體。建議先按「生成研究立方體」看過結果再轉正；
                     轉正後也可以在正式研究裡用固定的分類軸補生成一次，「定題目」要有立方體才算完成。
@@ -215,7 +220,8 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                <button type="button" class="btn btn-danger" onclick="submitPromote()">定案並轉成正式研究</button>
+                <button type="button" id="btn-promote-back" class="btn btn-primary" onclick="backToFixTaxonomy()" hidden>回去補分類軸</button>
+                <button type="button" id="btn-promote-confirm" class="btn btn-danger" onclick="submitPromote()">定案並轉成正式研究</button>
             </div>
         </div>
     </div>
@@ -225,5 +231,5 @@
 <script src="https://cdn.plot.ly/plotly-2.27.0.min.js" integrity="sha384-Hl48Kq2HifOWdXEjMsKo6qxqvRLTYqIGbvlENBmkHAxZKIGCXv43H6W1jA671RzC" crossorigin="anonymous"></script>
 <script src="/static/js/paq_initial.js?v=0.5"></script>
 <script src="/static/js/paq_interact.js?v=0.8"></script>
-<script src="/static/js/paq_project.js?v=0.8"></script>
+<script src="/static/js/paq_project.js?v=0.9"></script>
 <script src="/static/js/cube_renderer.js?v=1.5"></script>

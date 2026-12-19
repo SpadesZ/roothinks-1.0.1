@@ -5,7 +5,7 @@
 # 上下游: Dashboard/PAQ 頁面 -> PAQ routes/core -> Project 與 data/<pid>/literature/paq_records。
 # 維護邊界: 設定與共享狀態只能在既定初始化邊界改動；錯誤不得以表面成功掩蓋資料或授權不完整。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/core_pro/paq/paq_routes.py) #版本 v2.9（r3b M1：正式研究可用固定分類軸補生成一次立方體；v2.8 r3a M4：立方體失敗依原因回白話訊息、轉正回傳 formal_pid）#更版時間 20261212
+#路徑(./app/core_pro/paq/paq_routes.py) #版本 v2.10（Fix 8 r3e M1：分類軸不完整不能轉正，回 400 並列出缺什麼）v2.9（r3b M1：正式研究可用固定分類軸補生成一次立方體；v2.8 r3a M4：立方體失敗依原因回白話訊息、轉正回傳 formal_pid）#更版時間 20261219
 # v2.7（Round 3 U6）：task_1paqswot 支援 input_data.preview=true —— 只回傳 AI 結果，不寫 PaqSurvey、
 #   不寫 taxonomy_v1.json。前端「全新生成」先顯示新舊對照，使用者按「採用」才經 /save_taxonomy 存檔；
 #   「捨棄」時使用者原本的修改完全沒被動過。
@@ -13,6 +13,7 @@ from flask import Blueprint, request, jsonify, current_app
 from app import db
 from app.models import Project, PaqSurvey, MetadataIndex
 from app.core_pro.paq.paq_core import PaqCore
+from app.core_pro.paq.promote_readiness import promote_missing_items, PROMOTE_INCOMPLETE_MESSAGE
 # [v1.8 Fix] 安全引入 PaqMatrix (避免 ImportError 導致整個 Blueprint 崩潰)
 try:
     from app.core_pro.paq.paq_matrix import PaqMatrix
@@ -410,6 +411,15 @@ def promote_project():
         if project.status == 'readonly':
             return jsonify({'success': False, 'message': 'Project is already promoted.'}), 403
             
+        # Fix 8（審查 r3e M1）：轉正會把分類軸固定且不能復原。三個軸都要有名稱、每軸至少一個標籤，
+        # 否則「定題目」永遠不會完成。這裡是把關點（前端確認框也會先列出來，但不能只靠前端）。
+        survey_now = PaqSurvey.query.filter_by(project_ref_id=project.id).first()
+        missing = promote_missing_items(getattr(survey_now, 'axis_labels', None),
+                                        getattr(survey_now, 'axis_tags', None))
+        if missing:
+            return jsonify({'success': False, 'code': 'incomplete',
+                            'message': PROMOTE_INCOMPLETE_MESSAGE, 'missing': missing}), 400
+
         new_pid = f"{pid}-p"
         
         existing_p = Project.query.filter_by(project_id=new_pid).first()

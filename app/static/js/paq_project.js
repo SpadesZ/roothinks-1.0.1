@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_project.js
-/* 路徑(./app/static/js/paq_project.js) #版本 v0.7（r3a M4：轉正後開啟正式研究、正式研究顯示「下一步：找文獻」） #更版時間 20261212 */
+/* 路徑(./app/static/js/paq_project.js) #版本 v0.8（Fix 8 r3e M1：分類軸不完整時確認框列出缺什麼、鎖住定案鈕、可回去補） v0.7（r3a M4：轉正後開啟正式研究、正式研究顯示「下一步：找文獻」） #更版時間 20261219 */
 /**
  * ==================================================================================
  * Roothinks-PAQ Project Manager (v0.5)從paq_interact.js v3.4 拆分 (1045 行 → 3 檔案)
@@ -493,6 +493,85 @@ function lockInterfaceForViewer() {
 // ==================================================================================
 
 /**
+ * Fix 8（審查 r3e M1）：轉正前列出還缺什麼。規則與文字和後端 app/core_pro/paq/promote_readiness.py 一致：
+ * 三個分類軸都要有名稱、每軸至少一個分類標籤；有還沒儲存的修改也要先存（轉正只用已儲存的版本）。
+ * 純函式，test/js/test_paq_promote_missing.cjs 直接測。
+ * @returns {Array<{axis: string, field: string, text: string}>}
+ */
+function promoteMissingItems(taxonomy, dirty) {
+    const names = {x: 'X 軸', y: 'Y 軸', z: 'Z 軸'};
+    const labels = (taxonomy && typeof taxonomy.axis_labels === 'object' && taxonomy.axis_labels) || {};
+    const tags = (taxonomy && typeof taxonomy.axis_tags === 'object' && taxonomy.axis_tags) || {};
+    const missing = [];
+    ['x', 'y', 'z'].forEach(axis => {
+        if (!String(labels[axis] || '').trim()) {
+            missing.push({axis, field: 'label', text: `${names[axis]}還沒有名稱`});
+        }
+        const list = tags[axis];
+        if (!Array.isArray(list) || !list.some(t => String(t || '').trim())) {
+            missing.push({axis, field: 'tags', text: `${names[axis]}還沒有任何分類標籤`});
+        }
+    });
+    if (dirty) {
+        missing.push({axis: '', field: 'unsaved', text: '分類軸有還沒儲存的修改（轉正只會用已儲存的版本）'});
+    }
+    return missing;
+}
+
+let _promoteFirstMissing = null;
+
+/** 把缺少的項目畫進確認框；有缺就鎖住「定案」鈕、顯示「回去補分類軸」。 */
+function renderPromoteMissing(missing) {
+    const box = document.getElementById('promote-missing');
+    const list = document.getElementById('promote-missing-list');
+    const back = document.getElementById('btn-promote-back');
+    const confirmBtn = document.getElementById('btn-promote-confirm');
+    const blocked = Array.isArray(missing) && missing.length > 0;
+    _promoteFirstMissing = blocked ? missing[0] : null;
+    if (list) {
+        list.innerHTML = '';
+        (missing || []).forEach(item => {
+            const li = document.createElement('li');
+            li.textContent = String(item.text || '');
+            list.appendChild(li);
+        });
+    }
+    if (box) box.hidden = !blocked;
+    if (back) back.hidden = !blocked;
+    if (confirmBtn) {
+        confirmBtn.disabled = blocked;
+        confirmBtn.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+    }
+    // 缺分類軸時「還沒有立方體」的提醒沒有意義（根本還不能生成）。
+    const noCube = document.getElementById('promote-no-cube');
+    if (noCube && blocked) noCube.hidden = true;
+}
+
+/** 「回去補分類軸」：關掉確認框，把焦點放到第一個缺的地方。 */
+function backToFixTaxonomy() {
+    const modalEl = document.getElementById('promoteModal');
+    const target = _promoteFirstMissing;
+    const focusTarget = () => {
+        let el = null;
+        if (target && target.field === 'label') el = document.getElementById(`label-${target.axis}`);
+        else if (target && target.field === 'tags') {
+            const listEl = document.getElementById(`list-${target.axis}`);
+            el = listEl ? (listEl.querySelector('input, button') || document.getElementById(`label-${target.axis}`)) : null;
+        } else if (target && target.field === 'unsaved') el = document.getElementById('btn-tax-refine');
+        if (el) {
+            el.scrollIntoView({block: 'center'});
+            el.focus();
+        }
+    };
+    if (modalEl && typeof bootstrap !== 'undefined') {
+        modalEl.addEventListener('hidden.bs.modal', focusTarget, {once: true});
+        bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    } else {
+        focusTarget();
+    }
+}
+
+/**
  * 開啟轉正 Modal
  */
 function openPromoteModal() {
@@ -500,9 +579,12 @@ function openPromoteModal() {
     // R3b M1：還沒有立方體就轉正時先提醒（轉正後仍可用固定的分類軸補生成，但最好先在這裡看過結果）。
     const noCube = document.getElementById('promote-no-cube');
     if (noCube) noCube.hidden = !!paqProjectState.hasCube;
+    const tax = (typeof collectCurrentData === 'function') ? collectCurrentData()
+        : (typeof localTaxonomy !== 'undefined' ? localTaxonomy : null);
+    renderPromoteMissing(promoteMissingItems(tax, typeof taxonomyDirty !== 'undefined' && taxonomyDirty));
     if(modalEl) {
         // Bootstrap 5 Modal
-        new bootstrap.Modal(modalEl).show();
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 }
 
@@ -527,6 +609,9 @@ async function submitPromote() {
             const formalPid = result.formal_pid || `${currentPid}-p`;
             RtUI.notify('已轉成正式研究，正在開啟…');
             window.location.assign(`/paq/${encodeURIComponent(formalPid)}?promoted=1`);
+        } else if (result.code === 'incomplete' && Array.isArray(result.missing)) {
+            // 伺服器存的分類軸不完整（例如瀏覽器上的修改還沒存）：把缺的項目留在確認框裡，不是一閃而過的提示。
+            renderPromoteMissing(result.missing);
         } else {
             RtUI.notify('沒有轉成正式研究：' + (result.message || '請稍後再試。'));
         }
@@ -536,5 +621,5 @@ async function submitPromote() {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { isPaqPrincipalInvestigator };
+    module.exports = { isPaqPrincipalInvestigator, promoteMissingItems };
 }
