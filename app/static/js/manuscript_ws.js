@@ -6,7 +6,7 @@
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/manuscript_ws.js
 //路徑(./app/static/js/manuscript_ws.js)
-//版本 v4.6 (Main Controller - Toolbar Binding Bootstrap + Word direct import)
+//版本 v4.7 (Fix 8 r3e L2: leaving with unsaved full-text changes asks first) v4.6 (Main Controller - Toolbar Binding Bootstrap + Word direct import)
 //更版時間 20260421-1445
 // inner comment: 嚴格保留 v4.2 全量排版與代理邏輯。新增素材庫 (Asset Gallery) 的事件代理方法，支援 2B/2C 工具列的呼叫。
 // CHANGE_PLAN_STUDY_FLOWB_2026-04-20: MVP prototype - add direct .docx import path into 2B/2C canvases.
@@ -353,12 +353,19 @@ class ManuscriptWorkspace {
             }
 
             // 保住了就安靜放行。保不住才擋，並且交給瀏覽器顯示它自己的提示。
-            if (!preserved && this.hasUnsavedEdits()) {
+            // Fix 8（審查 r3e L2）：全文（2C）沒有草稿檔、beacon 也送不了它；放進全文後還沒存全文新版就離開，
+            // 內容會安靜消失。這種情況一律擋下，讓瀏覽器問一次。
+            if (this.hasUnsavedFusion() || (!preserved && this.hasUnsavedEdits())) {
                 e.preventDefault();
                 e.returnValue = '';
                 return '';
             }
         });
+    }
+
+    /** Fix 8（r3e L2）：全文有還沒存成全文新版的變更（放進全文、打字、Word 匯入）。 */
+    hasUnsavedFusion() {
+        return !!(this.soed && this.soed._fusionDirty);
     }
 
     /** 目前畫布是否有還沒寫進草稿的編輯（autosave 計時器還在跑就算）。 */

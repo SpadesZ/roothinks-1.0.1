@@ -873,6 +873,7 @@ class ManuUI {
                 </div>
             `;
             this.app.fusionCanvas.innerHTML += importedBlock;
+            if (this.app.soed && this.app.soed.markFusionDirty) this.app.soed.markFusionDirty(true);   // Fix 8 r3e L2
             if (this.app.soed && this.app.soed.updateWordCount) {
                 this.app.soed.updateWordCount();
             }

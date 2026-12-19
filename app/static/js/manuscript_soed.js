@@ -6,8 +6,8 @@
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/manuscript_soed.js
 //路徑(./app/static/js/manuscript_soed.js)
-//版本 v1.5 (Fix 7 r3d H1/M1: card actions keyboard/touch reachable, push-all, full-text freshness check; AI draft import asks before touching unsaved text)
-//更版時間 20261212
+//版本 v1.6 (Fix 8 r3e L2: full text marked unsaved after push/typing/Word import until saved or reloaded) v1.5 (Fix 7 r3d H1/M1: card actions keyboard/touch reachable, push-all, full-text freshness check; AI draft import asks before touching unsaved text)
+//更版時間 20261219
 // inner comment: 保留 v1.0 全量代碼與防呆邏輯。本版變更：
 //   [v1.5] 審查 r3d H1：卡片內文可用 Tab 進入（tabindex=0）、卡片動作一直顯示（manuscript.css）；
 //     pushAllToFusion()（工具列「放進全文」）與 fusionFreshness()（匯出前檢查全文是否比章節舊）。
@@ -37,6 +37,9 @@
 class ManuSoed {
     constructor(app) {
         this.app = app;
+        // Fix 8（審查 r3e L2）：全文（2C）有還沒存成全文新版的變更（放進全文、直接打字、Word 匯入）。
+        // 章節草稿有自動存檔與 beacon，全文沒有；離開頁面前要提醒，否則放進去的內容安靜消失。
+        this._fusionDirty = false;
         this.activeJobId = null;
         this.requestPending = false;
         this.typingTimeoutHandle = null;
@@ -985,8 +988,14 @@ class ManuSoed {
         return {open, saved};
     }
 
+    /** Fix 8（r3e L2）：標記全文有還沒存的變更／已存。 */
+    markFusionDirty(dirty = true) {
+        this._fusionDirty = !!dirty;
+    }
+
     _pushCardToFusion(card) {
         if (!card) return;
+        this.markFusionDirty(true);
         // [v0.6 修正] 改為 innerHTML，確保推入 2C 時圖片不會消失
         const content = card.querySelector('.card-content').innerHTML;
         const section = card.getAttribute('data-section') || 'general';
@@ -1733,6 +1742,7 @@ class ManuSoed {
         
         this.app.socket.on('save_ack', (data) => {
             if (data.target === 'paper') {
+                this.markFusionDirty(false);   // 伺服器確認全文新版落盤
                 this.app.ui.flashButtonSuccess(this.app.btnSaveGlobal);
                 // [v1.8] 伺服器指派的主論文版號回來後才更新選單。
                 this.renderPaperVersions(data.versions, data.g_ver);
@@ -1793,6 +1803,7 @@ class ManuSoed {
                 return;
             }
             if (this.app.fusionCanvas) this.app.fusionCanvas.innerHTML = window.RtSafeHtml.sanitize(data.content || '');
+            this.markFusionDirty(false);
             const count = Object.keys(data.sections || {}).length;
             let msg = `已還原主論文 ${data.g_ver}，含 ${count} 個章節版本。`;
             if (data.missing && data.missing.length) {
@@ -1870,6 +1881,7 @@ class ManuSoed {
         this.app.socket.on('paper_loaded', (data) => {
             if(data.ok && this.app.fusionCanvas) {
                 this.app.fusionCanvas.innerHTML = window.RtSafeHtml.sanitize(data.content.content || '');
+                this.markFusionDirty(false);
                 // [v1.8] g_ver 現在是 'V2' 這種整數版；選單是 select，直接設值即可。
                 if (this.app.globalVersion && data.content.g_ver) {
                     this.app.globalVersion.value = data.content.g_ver;
@@ -2202,6 +2214,11 @@ class ManuSoed {
         if (this.app.paperTitleInput) {
             this._lastSavedTitle = (this.app.paperTitleInput.value || '').trim();
             this.app.paperTitleInput.addEventListener('change', () => this.savePaperTitle());
+        }
+
+        // Fix 8（r3e L2）：使用者直接在全文裡打字也算還沒存。
+        if (this.app.fusionCanvas) {
+            this.app.fusionCanvas.addEventListener('input', () => this.markFusionDirty(true));
         }
 
         if(this.app.btnSaveGlobal) {

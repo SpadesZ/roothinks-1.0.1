@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_manuscript.py
-# 建立時間: 2026-12-12 +08:00；版本: v1.2（Round 3 審查 r3a H1、M6；v1.2 過濾後的圖片都有網址與 alt；v1.1 存檔訊息與面板標題用中文）
+# 建立時間: 2026-12-12 +08:00；版本: v1.3（Fix 8 r3e L2：放進全文後沒存全文就離開要先問）v1.2（Round 3 審查 r3a H1、M6；v1.2 過濾後的圖片都有網址與 alt；v1.1 存檔訊息與面板標題用中文）
 # 目的: 寫論文（Manuscript）的主要任務在真的瀏覽器裡走一遍（真 app、假模型、合成資料）：
 #   1. 儲存型 XSS（H1）：使用者在 AI 起草對話打的 HTML、模型回覆夾帶的 HTML、別人存進章節／全文的 HTML，
 #      送出當下、重新整理後、以及「另一位成員（reader，檢視者）」開啟時都只能顯示成文字，不能執行。
@@ -396,3 +396,31 @@ def test_importing_an_ai_draft_never_silently_wipes_unsaved_section_text(site, d
     undo.click()
     B.wait_for(drv, lambda d: "UNSAVED8841" in _editor_text(d), 10)
     B.assert_no_js_errors(drv, "匯入 AI 草稿不丟未存文字")
+
+
+def _leaving_is_blocked(drv):
+    """送一個可取消的 beforeunload 給頁面：頁面的守衛呼叫 preventDefault 就代表瀏覽器會問「要離開嗎」。"""
+    return drv.execute_script(
+        "var e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented;")
+
+
+def _press(drv, el):
+    drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", el)
+    time.sleep(0.2)
+    el.click()
+
+
+def test_leaving_after_push_to_full_text_without_saving_it_asks_first(site, driver):
+    """Fix 8（審查 r3e L2）：「放進全文」之後沒有存全文新版就離開，全文的變更會安靜消失。
+    離開前要讓瀏覽器問一次；存好全文新版之後就不再擋。"""
+    drv = driver
+    B.login(drv, site)
+    _open_manuscript(drv, site)
+    B.wait_for(drv, lambda d: "合成摘要" in _editor_text(d), 20)
+    assert _leaving_is_blocked(drv) is False, "什麼都沒改就離開也被擋（會讓使用者每次都多按一次）"
+    _press(drv, drv.find_element(By.ID, "btnPushToFusion"))
+    B.wait_for(drv, lambda d: "合成摘要" in d.execute_script("return document.getElementById('fusionCanvas').innerText"), 10)
+    assert _leaving_is_blocked(drv) is True, "放進全文、還沒存全文新版就離開，頁面沒有提醒（全文的變更會消失）"
+    _press(drv, drv.find_element(By.ID, "btnSaveGlobal"))
+    B.wait_for(drv, lambda d: _leaving_is_blocked(d) is False, 20)
+    B.assert_no_js_errors(drv)
