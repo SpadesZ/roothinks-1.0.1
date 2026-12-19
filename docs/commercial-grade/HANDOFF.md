@@ -13,7 +13,8 @@
 - 擁有者 rickiekuo 要先 audit。**不要合併、不要推到 main 或預設分支。**
 - 沒有開 PR。要不要開 PR，或要不要合併，由擁有者決定。
 - Roothinks：目前的輪次、最後一個改程式或 SAI 的 commit、CI 與下一步都只看 `PROJECT_STATE.md`（§2、§5、§7）；本檔不再寫會過時的輪次。通過門檻依 Owner 決策 OD-16 是連續兩位不同的全新審查者各自 >95 且無 Critical／High（程式審查與 SAI 稽核都一樣）。
-  Fix 7（2026-12-12）處理了 Round 3 審查 d 與 SAI 審查 r4 的發現（逐項見 `PROJECT_STATE.md` §7）；最後一個改程式或 SAI 的 commit `ae4b6a6`，CI run 49010248870 五個 job 都是 success（Fix 6 是 `2b9832a`、run 48995337119）。本機沒有 Chrome，Chrome 只在 CI 的 e2e job 跑。本機跑瀏覽器測試的方法（WebKitGTK＋xvfb、CDN 被擋時的說明）見下面第 3 節與 `PROJECT_STATE.md` §13。
+  Fix 8（2026-12-19）處理了 Round 3 審查 e 與 SAI 審查 r5 的發現（逐項見 `PROJECT_STATE.md` §7）；最後一個改程式或 SAI 的 commit `b646166`，CI run 50497559082 五個 job 都是 success。2026-12-14 的歷史改寫讓文件裡較早的 SHA 都換了新的：對照表在 `SHA_MAP_2026-12-14.md`。
+  Fix 7（2026-12-12；SHA 是改寫前的）處理了 Round 3 審查 d 與 SAI 審查 r4 的發現（逐項見 `PROJECT_STATE.md` §7）；最後一個改程式或 SAI 的 commit `ae4b6a6`，CI run 49010248870 五個 job 都是 success（Fix 6 是 `2b9832a`、run 48995337119）。本機沒有 Chrome，Chrome 只在 CI 的 e2e job 跑。本機跑瀏覽器測試的方法（WebKitGTK＋xvfb、CDN 被擋時的說明）見下面第 3 節與 `PROJECT_STATE.md` §13。
 
 | 系統 | Repo | 比較的起點 | 分支最新 |
 |---|---|---|---|
@@ -92,6 +93,9 @@ python ebm-rag/tools/run_track1_eval.py --help
   - `DEV_AUTH_MODE`：只在 `docker-compose.dev.yml` 用，預設 `session`。
   - `FLASK_HOST`：`python main.py` 綁的位址，預設 127.0.0.1。
   - PTSC CLI：`--ledger-db`、`--provider llm`、`--task-id`、`--model-label`、`--confirm-real-provider`。
+- Fix 8 新增：
+  - `ROOTHINKS_REGISTRATION`：`open`（任何人可註冊）、`invite`（要邀請碼）、`closed`（不開放；帳號由管理者建立）。沒設定＝`open`；看不懂的值＝`closed`。正式 `docker-compose.yml` 預設 `invite`，`docker-compose.dev.yml` 預設 `open`。
+  - `ROOTHINKS_INVITE_CODE`：邀請碼。`invite` 模式沒設定邀請碼＝不開放註冊。設一個長的隨機值，只給受邀的人。
 
 **DTM**
 - `ANTIGRAVITY_AGY_SKIP_PERMISSIONS`
