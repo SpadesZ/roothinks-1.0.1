@@ -404,7 +404,7 @@ def _leaving_is_blocked(drv):
         "var e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented;")
 
 
-def _press(drv, el):
+def _click_el(drv, el):
     drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", el)
     time.sleep(0.2)
     el.click()
@@ -418,9 +418,9 @@ def test_leaving_after_push_to_full_text_without_saving_it_asks_first(site, driv
     _open_manuscript(drv, site)
     B.wait_for(drv, lambda d: "合成摘要" in _editor_text(d), 20)
     assert _leaving_is_blocked(drv) is False, "什麼都沒改就離開也被擋（會讓使用者每次都多按一次）"
-    _press(drv, drv.find_element(By.ID, "btnPushToFusion"))
+    _click_el(drv, drv.find_element(By.ID, "btnPushToFusion"))
     B.wait_for(drv, lambda d: "合成摘要" in d.execute_script("return document.getElementById('fusionCanvas').innerText"), 10)
     assert _leaving_is_blocked(drv) is True, "放進全文、還沒存全文新版就離開，頁面沒有提醒（全文的變更會消失）"
-    _press(drv, drv.find_element(By.ID, "btnSaveGlobal"))
+    _click_el(drv, drv.find_element(By.ID, "btnSaveGlobal"))
     B.wait_for(drv, lambda d: _leaving_is_blocked(d) is False, 20)
     B.assert_no_js_errors(drv)
