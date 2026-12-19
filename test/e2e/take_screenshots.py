@@ -247,7 +247,11 @@ def promote_shots(S, site, w, h):
         B.login(drv, site)
         _open(drv, site, "/paq/{temp}", 2)
         # Fix 8（r3e M1）：什麼都沒填就按轉正：確認框列出缺什麼、定案鈕鎖住、可以回去補。
+        drv.execute_script(  # 等淡入結束：Bootstrap 在動畫中不理會關閉
+            "window.__promoteShown = false; document.getElementById('promoteModal').addEventListener("
+            "'shown.bs.modal', function () { window.__promoteShown = true; }, {once: true});")
         _click(drv, drv.find_element(By.CSS_SELECTOR, "button[onclick='openPromoteModal()']"))
+        B.wait_for(drv, lambda d: d.execute_script("return window.__promoteShown === true"), 10)
         B.wait_for(drv, lambda d: d.find_element(By.ID, "promote-missing").is_displayed(), 10)
         S.shot(drv, 2, "paq", "promote-missing", w, "空的研究構想按轉正：列出缺什麼、定案鈕鎖住、可回去補分類軸")
         _click(drv, drv.find_element(By.ID, "btn-promote-back"))

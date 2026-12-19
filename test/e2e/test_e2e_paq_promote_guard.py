@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/test_e2e_paq_promote_guard.py
-# 建立時間: 2026-12-19；版本: v1.0（Fix 8／審查 r3e M1）
+# 建立時間: 2026-12-19；版本: v1.1（Fix 8／審查 r3e M1；v1.1 等確認框淡入結束再操作，修 Chrome 上的偶發失敗）
 # 目的: 空的研究構想不能「定案並轉成正式研究」（轉正會固定分類軸、不能復原）：
 #   1. 確認框列出缺什麼（三個軸的名稱與標籤），「定案」鈕鎖住，有「回去補分類軸」，按了焦點回到第一個缺的欄位；
 #   2. 瀏覽器上看起來完整、但伺服器存的不完整時，後端擋下，缺的項目留在確認框裡（不是一閃而過的提示），沒有轉正；
@@ -30,9 +30,15 @@ def _click(drv, el):
 
 
 def _open_promote(drv):
+    # Bootstrap 不理會淡入動畫還沒結束時的關閉（hide 在 _isTransitioning 時直接 return）：
+    # 等 shown.bs.modal（動畫結束）再操作，否則在 Chrome 上偶爾「按了取消卻沒關」（CI run 50499709087）。
+    drv.execute_script(
+        "window.__promoteShown = false;"
+        "document.getElementById('promoteModal').addEventListener('shown.bs.modal',"
+        " function () { window.__promoteShown = true; }, {once: true});")
     _click(drv, drv.find_element(By.CSS_SELECTOR, "button[onclick='openPromoteModal()']"))
-    return B.wait_for(drv, lambda d: d.find_element(By.CSS_SELECTOR, "#promoteModal .modal-footer button.btn-danger")
-                      if d.find_element(By.ID, "promoteModal").is_displayed() else None, 10)
+    B.wait_for(drv, lambda d: d.execute_script("return window.__promoteShown === true"), 10)
+    return drv.find_element(By.CSS_SELECTOR, "#promoteModal .modal-footer button.btn-danger")
 
 
 def _missing_texts(drv):
