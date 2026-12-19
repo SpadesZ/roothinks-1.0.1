@@ -24,7 +24,7 @@ from werkzeug.exceptions import BadRequest, Forbidden, Unauthorized
 from app import db
 from app.models import Project, PaqSurvey, MetadataIndex, Paper
 from app.project_portfolio.project_service import ProjectService
-from app.core_pro.workflow_status import build_workflow_status
+from app.core_pro.workflow_status import build_workflow_status, load_section_progress
 from app.services.formal_project_sync import ensure_formal_project_records, resolve_data_root
 from app.security import check_ownership, enforce_project_ownership, safe_join_under, validate_id
 import os
@@ -288,7 +288,8 @@ def project_workflow_batch():
             if not project:
                 continue
             survey = PaqSurvey.query.filter_by(project_ref_id=project.id).first()
-            out[pid] = build_workflow_status(data_root, pid, project=project, survey=survey)
+            out[pid] = build_workflow_status(data_root, pid, project=project, survey=survey,
+                                             section_progress=load_section_progress(_formal_pid(pid)))
         except (BadRequest, Unauthorized, Forbidden):
             continue
         except Exception:
@@ -306,7 +307,8 @@ def project_workflow(pid):
         if not project:
             return jsonify({'success': False, 'message': 'Project not found'}), 404
         survey = PaqSurvey.query.filter_by(project_ref_id=project.id).first()
-        payload = build_workflow_status(resolve_data_root(), pid, project=project, survey=survey)
+        payload = build_workflow_status(resolve_data_root(), pid, project=project, survey=survey,
+                                        section_progress=load_section_progress(_formal_pid(pid)))
         payload['success'] = True
         return jsonify(payload), 200
     except BadRequest as e:

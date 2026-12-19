@@ -1,6 +1,7 @@
 # Roothinks source maintenance contract
 # 檔案路徑: app/core_pro/workflow_status.py
-# 版本: v1.1（20261211，Round 3 U4）：標籤與說明改成使用者看得懂的話（不再出現 Flow A/B、axes、cube），
+# 版本: v1.2（20261219，Fix 8 r3e M2）：「寫論文」只有每一章都回報 100% 才算完成，存過全文只算進行中。
+#       v1.1（20261211，Round 3 U4）：標籤與說明改成使用者看得懂的話（不再出現 Flow A/B、axes、cube），
 #       文獻加上篩選進度（已篩 n/N、納入、排除）；投稿的下一步不再承諾尚未接線的版型產生。
 # 模組定位: Roothinks 應用程式入口/共用控制層；組裝 Flask runtime 與各 Blueprint/service。
 # 主要責任: 彙整 PAQ、Literature、Study 與 Manuscript 的實際產物，產生 Dashboard 可消費的工作流狀態。
@@ -79,12 +80,16 @@ def _module(key: str, *, label: str, status: str, done: int, total: int, detail:
     }
 
 
-def build_workflow_status(data_root: str, pid: str, project=None, survey=None) -> dict:
+def build_workflow_status(data_root: str, pid: str, project=None, survey=None, section_progress=None) -> dict:
     """
     Read-only project workflow snapshot for the five major modules.
 
     This intentionally stays heuristic and file-based: it is a UX status surface,
     not an execution gate, and must not trigger OCR/translation/writing work.
+
+    section_progress: 這個研究每一章作者回報的完成度（0～100；None＝還沒填），由呼叫端用
+    load_section_progress() 讀。Fix 8（審查 r3e M2）：「寫論文」只有每一章都回報 100% 才算完成；
+    存過全文稿只代表「進行中」（舊版存一次全文就顯示「寫論文 · 完成」）。
     """
     pid = str(pid or "").strip()
     base_pid = _base_pid(pid)
@@ -140,7 +145,13 @@ def build_workflow_status(data_root: str, pid: str, project=None, survey=None) -
     paper_count = _count_files(os.path.join(manuscript_root, "paper"), "*.json")
     image_count = _count_files(os.path.join(manuscript_root, "image"), "*.*")
     manuscript_ready = block_count > 0 or paper_count > 0
-    manuscript_status = "complete" if paper_count > 0 else ("working" if manuscript_ready else "empty")
+    progress_values = [v for v in (section_progress or [])]
+    sections_total = len(progress_values)
+    sections_done = sum(1 for v in progress_values if isinstance(v, (int, float)) and v >= 100)
+    sections_reported = sum(1 for v in progress_values if isinstance(v, (int, float)))
+    manuscript_done = sections_total > 0 and sections_done == sections_total
+    manuscript_status = "complete" if manuscript_done else (
+        "working" if (manuscript_ready or sections_reported) else "empty")
 
     submit_root = safe_join_under(data_root, formal_pid, "submit")
     submit_artifact_count = _count_files(submit_root, "*.*")
@@ -189,10 +200,12 @@ def build_workflow_status(data_root: str, pid: str, project=None, survey=None) -
             "manuscript",
             label="寫論文",
             status=manuscript_status,
-            done=paper_count,
-            total=max(1, paper_count + block_count),
-            detail=f"章節草稿 {block_count} 份，全文稿 {paper_count} 份，圖片 {image_count} 張",
-            next_action="起草各章節並保存全文",
+            done=sections_done,
+            total=max(1, sections_total),
+            detail=(f"章節草稿 {block_count} 份，全文稿 {paper_count} 份，圖片 {image_count} 張；"
+                    f"回報完成的章節 {sections_done}/{sections_total}"),
+            next_action=("各章節都已回報完成" if manuscript_done
+                         else "起草各章節並保存全文；寫完的章節把完成度設成 100%"),
             href=f"/manuscript?pid={q_formal}",
         ),
         "submit": _module(
@@ -219,3 +232,20 @@ def build_workflow_status(data_root: str, pid: str, project=None, survey=None) -
         "order": list(MODULE_ORDER),
         "modules": modules,
     }
+
+
+def load_section_progress(formal_pid: str):
+    """讀這個正式研究每一章作者回報的完成度（照章節順序；沒填的是 None）。
+
+    只讀：不初始化預設章節（_get_or_init_sections 會寫 DB，狀態面板不得有副作用）。
+    還沒有章節設定時回空清單（＝「寫論文」不會被標成完成）。讀不到 DB 時也回空清單。
+    """
+    try:
+        from app.core_pro.manuscript.model_section import ManuSectionConfig, ManuSectionProgress
+
+        rows = (ManuSectionConfig.query.filter_by(pid=formal_pid)
+                .order_by(ManuSectionConfig.order_index.asc()).all())
+        stored = ManuSectionProgress.map_for_pid(formal_pid)
+        return [stored.get(r.section_key) for r in rows]
+    except Exception:
+        return []
