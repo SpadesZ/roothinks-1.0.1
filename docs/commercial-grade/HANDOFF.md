@@ -9,7 +9,7 @@
 ## 1. 現在的狀態
 
 - Phase 0～4 全部自審通過，最終累積重審結果在 `PHASE_RESULTS.md` 最後一節（歷史；Round 2／3 的審查結果見各 repo 的 PROJECT_STATE 或報告，Roothinks 見 `PROJECT_STATE.md` §7）。
-- 四個 repo 的工作都在分支 `commercial-grade-20261211`，**都沒有合併**。
+- 四個 repo 的工作都在分支 `commercial-grade-20261211`（2026-12-19 前叫 `claude/commercial-grade-20261211`；改名沿用 2026-12-14 改寫後的歷史，OD-17、OD-18），**都沒有合併**。
 - 擁有者 rickiekuo 要先 audit。**不要合併、不要推到 main 或預設分支。**
 - 沒有開 PR。要不要開 PR，或要不要合併，由擁有者決定。
 - Roothinks：目前的輪次、最後一個改程式或 SAI 的 commit、CI 與下一步都只看 `PROJECT_STATE.md`（§2、§5、§7）；本檔不再寫會過時的輪次。通過門檻依 Owner 決策 OD-16 是連續兩位不同的全新審查者各自 >95 且無 Critical／High（程式審查與 SAI 稽核都一樣）。

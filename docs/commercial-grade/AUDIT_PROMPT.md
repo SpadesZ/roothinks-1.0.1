@@ -10,7 +10,7 @@
 
 ## 審核對象
 
-四個 repo，工作都在分支 `commercial-grade-20261211`。下表的「起點」是比較 diff 的基準，「最終版本」是要審的版本。審核期間分支不會再變動。
+四個 repo，工作都在分支 `commercial-grade-20261211`（寫這份提示時分支名稱是 `claude/commercial-grade-20261211`；2026-12-19 改名，OD-18；表中的 SHA 是 2026-12-14 歷史改寫前的，Roothinks 的對照見 `docs/commercial-grade/SHA_MAP_2026-12-14.md`）。下表的「起點」是比較 diff 的基準，「最終版本」是要審的版本。審核期間分支不會再變動。
 
 | 系統 | Repo | 起點（diff 基準） | 最終版本 |
 |---|---|---|---|

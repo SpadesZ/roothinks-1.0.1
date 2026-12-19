@@ -1,6 +1,7 @@
 # Roothinks 現行規格與進度入口（唯一入口）
 
 更新日期：2026-11-02（R7）；最後修改 2026-12-12（入口指引、§0 加 v1.2.0 提議一列、§8 PA-05 一列與 §8.1 PA-01～PA-04 修訂紀錄；`a1b315b` 在 §7 加「對齊有效 SAI」提議段落；Fix 5 依 SAI 審查 r2：§0 每個版本釘固定 SHA、寫明 v1.1.1／v1.1.2「已核准」的實際依據，§4 導覽列一句改為現況，§7 的提議段落移到 PA-06（v1.2.0 提議稿修訂 2），§8 加 PA-06 一列；Fix 6 依 Owner 決策 OD-16：§0 的 v1.2.0 列寫修訂 3、§8 加 PA-07 一列，PA-06 列的時間標 UTC；Fix 7 依 SAI 審查 r4：§0 加商用等級驗收條件 ACCEPTANCE_CRITERIA.md 一列、v1.2.0 列寫修訂 4；都不改任何條款）。本文件是 SAI 的**唯一維護入口**：說明產品願景、目前真實狀態、未完成事項、路線圖與發佈邊界。
+補記（2026-12-19，Fix 8 依 SAI 審查 r5）：2026-12-14 Owner 規則 OD-17「以後所有推上GitHub的都不準有Ai署名」之後，工作分支的歷史被改寫（每個 commit 的 tree 不變、SHA 全換新）；本檔與 v1.2.0 提議稿裡改寫前的 SHA 保留原文，新舊對照在 [SHA_MAP_2026-12-14.md](commercial-grade/SHA_MAP_2026-12-14.md)。2026-12-19 的分支改名 commit `a512954`（OD-18）把 §3 註的分支名稱改成新名稱，當時沒有修改紀錄（SAI 審查 r5 L1）；Fix 8 把 §3 註改回歷史寫法並註明當時的分支名稱、§0 的 v1.2.0 列加上改寫後的 SHA（修訂 5，勘誤）、§8 加 PA-08（推上 GitHub 的內容不得有 AI 署名，提議）。都不改任何條件。
 不另立 SAI_v1.3、SAI_FINAL 等競爭文件。
 
 > **2026-12-12 起（依 Owner 治理規則 OD-12）**：動態進度的唯一入口是 repo 根目錄的 [PROJECT_STATE.md](../PROJECT_STATE.md)。
@@ -16,7 +17,7 @@
 | [v1.1.2 科學完整性建議](spec/roothinks_SAI_v1.1.2_2026-10-24.md) | SCI-ADV：科學比較只作建議，不阻擋寫作／保存／匯出；I09 評估補充 | 規範，標「已核准」（依據見下） | `900394e`（2026-10-24；首次提交 `582e646`）；`75b9e319508062b97e69101410890bfba9d69a85` |
 | [驗收矩陣](ACCEPTANCE_MATRIX.md) | 逐需求的證據、SHA、限制 | 隨證據更新 | 不釘（證據登錄，隨證據改） |
 | [商用等級驗收條件](commercial-grade/ACCEPTANCE_CRITERIA.md) | 現行運作的量化條件（Round 1～3、評分、通過門檻）；v1.2.0 提議 §9、§17 引用它 | **提議納入 SAI（PA-05）；依 Owner 決策 OD-08、OD-09、OD-10、OD-16 運作中**；只能加嚴（PROJECT_STATE.md §4 寫入權） | 釘在 PROJECT_STATE.md §1（最後改動它的 commit 與 blob；SAI 審查 r4 L1）。驗收矩陣不釘：它是證據登錄，每次加測試都會改 |
-| [v1.2.0 商用等級修訂（提議稿）](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) | 商用等級驗收納入 SAI、架構與契約整理、NOUS Track 1 實驗候選、需求對照與文件權威表；修訂 2 加 PA-06；修訂 3 加 PA-07（通過門檻 >95，依 OD-16，只加嚴）；修訂 4 補專案外來源雜湊（不改條件） | **提議（PA-05、PA-06、PA-07）；未啟用，等 Owner Gate** | 修訂 1：`5efcb78`；修訂 2：`adc007f`；修訂 3：`2b9832a`；修訂 4（Fix 7）：commit 與 blob 記在 PROJECT_STATE.md §1 |
+| [v1.2.0 商用等級修訂（提議稿）](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) | 商用等級驗收納入 SAI、架構與契約整理、NOUS Track 1 實驗候選、需求對照與文件權威表；修訂 2 加 PA-06；修訂 3 加 PA-07（通過門檻 >95，依 OD-16，只加嚴）；修訂 4 補專案外來源雜湊（不改條件）；修訂 5 記錄 2026-12-14 歷史改寫與 2026-12-19 分支改名（勘誤，不改條件）並加 PA-08（不得有 AI 署名，OD-17） | **提議（PA-05、PA-06、PA-07、PA-08）；未啟用，等 Owner Gate** | 改寫前（歷史紀錄，2026-12-14 前）：修訂 1 `5efcb78`、修訂 2 `adc007f`、修訂 3 `2b9832a`、修訂 4 `0d1c23a`。**改寫後（本分支上可查）**：修訂 1 `b492f0a`、修訂 2 `f7696d2`、修訂 3 `dd0b246`、修訂 4 `092b8b2`（tree 相同，見 [SHA 對照表](commercial-grade/SHA_MAP_2026-12-14.md)）；2026-12-19 `a512954` 只改分支名稱；修訂 5（Fix 8，勘誤＋PA-08）：commit 與 blob 記在 PROJECT_STATE.md §1 |
 | 本文件 §8「提議修訂」 | 實作中發現需要改契約之處 | **待 Owner 核准；未核准前不是規範** | — |
 | [PROJECT_STATE.md](../PROJECT_STATE.md) | 唯一動態進度入口（分支、SHA、CI、審查、待辦、交接） | 每次重大變更後更新；不是規範 | 不釘（動態） |
 
@@ -67,7 +68,7 @@ RootThinks 的目標是一個**整合的人機協作科學研究工作區**：AI
 
 ## 3. 目前實作狀態（2026-11-02，R7）
 
-> 時點紀錄（R7，2026-11-02），不再更新。之後的進度（含商用等級分支 `commercial-grade-20261211`）見 [PROJECT_STATE.md](../PROJECT_STATE.md)。
+> 時點紀錄（R7，2026-11-02），不再更新。之後的進度（含商用等級工作分支；當時的分支名稱是 `claude/commercial-grade-20261211`，2026-12-19 改名為 `commercial-grade-20261211`，OD-18）見 [PROJECT_STATE.md](../PROJECT_STATE.md)。本節的 SHA 是 2026-12-14 歷史改寫前的寫法，對照見 [SHA_MAP_2026-12-14.md](commercial-grade/SHA_MAP_2026-12-14.md)。
 
 全部位於隔離分支上，**沒有任何一項是 RELEASED**。`main` 仍是 `9655546`。
 
@@ -264,6 +265,8 @@ Study R2–R4 實作時發現下列契約需要明確化或修改。程式已在
 | PA-05 | 全體（新增 v1.2.0，不改 v1.1.x 條款） | 把商用等級驗收（G1–G11、R0／R1／R2、U1–U7、F1–F8、Round 3 評分）與 Owner 決策 OD-01～OD-13（OD-11 屬 ASR，不適用；OD-13 於 2026-12-12 依 SAI 審查 r1 補入）納入 SAI；整理架構、資料契約、科學不變條件、安全、發佈關卡、禁止行為與啟用程序；NOUS PTSC Track 1（EXP-PTSC-T1-001）列為實驗性科學候選，Track 2 與 NOUS Core 維持 HOLD。全文：[v1.2.0 提議稿](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) | Owner 2026-12-12 治理規則；商用等級條件原本只在專案外，Round 2／3 沒有進 repo |
 | PA-06 | 全體（代理的工作程序；不改 v1.1.x 條款） | Owner 核准啟用 SAI 的版本之後，每一個做實作或審查的代理先讀**有效的** SAI 並對齊；不一致時只能當缺陷修（附先紅的測試）或寫成提議修訂，不得默默改變行為或規格、不得放寬條件。全文與第 7 節欄位：[v1.2.0 提議稿](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) §13 第 13 條、§19.1。啟用前先依 OD-15 (b) 向 Owner 報告定位 | Owner 決策 OD-15 (c)（2026-12-12 12:30 UTC）；2026-12-12 `a1b315b` 曾把它直接寫進本檔 §7，沒走提議登錄（SAI 審查 r2 RT-SAI2-02），Fix 5 改登錄為 PA-06 |
 | PA-07 | ACCEPTANCE_CRITERIA 的 Round 2／Round 3「通過」；v1.2.0 §8、§10（審查程序；不改功能條件與 v1.1.x 條款） | 程式審查與 SAI 治理稽核都要連續兩位不同的全新審查者各自 **>95** 且無 Critical／High 才算通過（原本 >90）；取消 5 輪上限，連續兩輪沒有進步就停下回報；門檻不得降低。**只加嚴**。全文與第 7 節欄位：[v1.2.0 提議稿](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) §10、§19.2 | Owner 決策 OD-16（2026-12-12 15:04 UTC），原話「改成95分」。門檻本身依 OD-16 即時運作；寫進 SAI 的文字是提議 |
+
+| PA-08 | v1.2.0 §13 禁止行為（代理的工作程序；不改功能條件與 v1.1.x 條款） | 推上 GitHub 的任何 commit 或 PR 都不得有 AI 署名：作者與提交者不得是 AI 身分，訊息與 PR 說明不得有 `Co-Authored-By`（AI）或「Generated with …」之類字樣。推送前用 `git log origin/main..HEAD --format='%an %ae %cn %ce %B' \| grep -iE 'co-authored\|generated with\|anthropic\|claude'` 檢查（機器路徑如 `/home/claude` 不算）。全文與第 7 節欄位：[v1.2.0 提議稿](spec/roothinks_SAI_v1.2.0-proposed_2026-12-12.md) §13 第 14 條、§19.3 | Owner 決策 OD-17（2026-12-14），原話「以後所有推上GitHub的都不準有Ai署名」；規則本身依 OD-17 即時運作，寫進 SAI 的文字是提議 |
 
 ### 8.1 PA-01～PA-04 的修訂紀錄（2026-12-12 補；欄位同 v1.2.0 提議稿 §19）
 
