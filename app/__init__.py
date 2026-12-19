@@ -52,7 +52,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.pool import NullPool
 from werkzeug.exceptions import HTTPException
 
-from app.env_flags import is_placeholder_secret, query_token_allowed, weak_secret_reason
+from app.env_flags import INVITE_CODE_ENV, is_placeholder_secret, query_token_allowed, registration_mode, weak_secret_reason
 from app.security import is_api_request_path, parse_allowed_origins, require_request_auth, require_system_admin
 from app.status import ProcessStatus
 from app.system_runtime import apply_cpu_thread_limit_env, setup_system_logging, start_system_monitor
@@ -442,6 +442,9 @@ def create_app(test_config=None):
         # 網址參數 token（?access_token=／?token=）會進入存取日誌與 Referer：預設拒絕，
         # 只有 API_QUERY_TOKEN_ALLOWED=1 明確打開（舊用戶端過渡用，見 RUNBOOK_QUERY_TOKEN_SHUTOFF）。
         API_QUERY_TOKEN_ALLOWED=query_token_allowed(os.environ),
+        # Fix 8（r3e M3）：註冊開關 open／invite／closed（app/env_flags.registration_mode）與邀請碼。
+        REGISTRATION_MODE=registration_mode(os.environ),
+        REGISTRATION_INVITE_CODE=(os.environ.get(INVITE_CODE_ENV) or "").strip(),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(hours=12),

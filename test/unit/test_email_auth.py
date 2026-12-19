@@ -194,7 +194,9 @@ class TestEmailNormalization:
         _logout(client)
 
         resp = _register(client, "DUP@Example.com")
-        assert "已被使用" in resp.data.decode("utf-8")
+        # Fix 8（r3e M3）：訊息統一，不透露這個 Email 已經註冊過（舊版是「已被使用」）。
+        text = resp.data.decode("utf-8")
+        assert "無法用這個 Email 註冊" in text and "已被使用" not in text
 
         with app_session.app_context():
             from app.models import User

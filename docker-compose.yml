@@ -46,6 +46,11 @@ services:
       # 多人登入模式寫死 session（帳號制）。單機免登入只在 docker-compose.dev.yml（綁 127.0.0.1）。
       - AUTH_MODE=session
       # session 登入已經守住每個路由；Bearer 是額外的機器對機器通道，預設關閉（要開再設 API_BEARER_TOKENS）。
+      # Fix 8（r3e M3）：正式部署預設「邀請制」註冊——要填對 ROOTHINKS_INVITE_CODE 才能註冊；
+      # 沒設定邀請碼＝不開放註冊。任何人都能註冊會耗用管理者設定的付費模型連線。
+      # 要全開才在該機 .env 設 ROOTHINKS_REGISTRATION=open；完全關閉設 closed。
+      - ROOTHINKS_REGISTRATION=${ROOTHINKS_REGISTRATION:-invite}
+      - ROOTHINKS_INVITE_CODE=${ROOTHINKS_INVITE_CODE:-}
       - API_AUTH_ENABLED=${API_AUTH_ENABLED:-0}
       - API_BEARER_TOKENS=${API_BEARER_TOKENS:-}
       # 不給預設值：沒設定就讓 compose 直接報錯（範本值 app 也會拒絕）。

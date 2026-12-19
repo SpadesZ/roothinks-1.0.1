@@ -158,7 +158,8 @@ class TestUserModel:
         )
         assert resp.status_code == 200
         body = resp.data.decode("utf-8")
-        assert "已被使用" in body
+        # Fix 8（r3e M3）：訊息統一，不透露這個 Email 已經註冊過（舊版是「已被使用」）。
+        assert "無法用這個 Email 註冊" in body and "已被使用" not in body
 
         # DB 中只有一個 alice@example.com
         with app_session.app_context():

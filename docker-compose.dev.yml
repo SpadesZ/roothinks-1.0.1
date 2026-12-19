@@ -40,6 +40,8 @@ services:
     mem_limit: 4g
     environment:
       - FLASK_ENV=development
+      # 本機開發照舊可以自由註冊（Fix 8 r3e M3：正式 base 預設是邀請制）。
+      - ROOTHINKS_REGISTRATION=${ROOTHINKS_REGISTRATION:-open}
       - FLASK_DEBUG=1
       - TZ=Asia/Taipei
       - API_AUTH_ENABLED=0

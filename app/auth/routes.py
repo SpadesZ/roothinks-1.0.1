@@ -1,6 +1,7 @@
 # 檔案路徑: app/auth/routes.py
 # 產生時間: 2026-07-26 00:35 +08:00
-# 版本: v2.2（20261212 Fix 7 L1：註冊失敗保留 Email、錯誤標在出錯的欄位；v2.1 Round 3 U4：登入失敗保留已輸入的 Email 與 next）
+# 版本: v2.3（20261219 Fix 8 r3e M3：註冊開關 open／invite／closed；註冊失敗不透露 Email 是否已註冊）
+#       v2.2（20261212 Fix 7 L1：註冊失敗保留 Email、錯誤標在出錯的欄位；v2.1 Round 3 U4：登入失敗保留已輸入的 Email 與 next）
 # 模組定位:
 #   Auth blueprint 路由：HTML 表單（register/login/logout/account）
 #   與 JSON API（/api/auth/login, /api/auth/logout, /api/auth/me）。
@@ -36,10 +37,11 @@
 # 驗證方式:
 #   python -m pytest test/unit/test_auth_basic.py test/unit/test_email_auth.py -q
 # ------------------------------------------------------------------------------
+import hmac
 import logging
 import re
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from app import db, limiter
@@ -133,11 +135,40 @@ def _safe_next(next_url: str | None) -> str | None:
 # ---------------------------------------------------------------------------
 
 
+# Fix 8（r3e M3）：註冊失敗統一用這句，不透露這個 Email 是否已經有帳號
+#（登入本來就不透露；舊版註冊會回「Email「x」已被使用」）。
+REGISTER_EMAIL_UNAVAILABLE = "無法用這個 Email 註冊。如果你已經有帳號，請直接登入；忘記密碼請聯絡管理者。"
+INVITE_CODE_ERROR = "邀請碼不正確。請向管理者索取邀請碼。"
+
+
+def effective_registration_mode() -> str:
+    """回傳 open／invite／closed。invite 但沒設定邀請碼＝closed（沒有人能拿到碼）。"""
+    mode = str(current_app.config.get("REGISTRATION_MODE") or "open").strip().lower()
+    if mode not in ("open", "invite", "closed"):
+        return "closed"
+    if mode == "invite" and not str(current_app.config.get("REGISTRATION_INVITE_CODE") or "").strip():
+        return "closed"
+    return mode
+
+
+def _invite_ok(raw: str) -> bool:
+    expected = str(current_app.config.get("REGISTRATION_INVITE_CODE") or "").strip()
+    given = str(raw or "").strip()
+    return bool(expected) and hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8"))
+
+
 @auth_bp.route("/register", methods=["GET", "POST"])
 @limiter.limit("10 per minute", methods=["POST"])
 def register():
     if current_user.is_authenticated:
         return redirect(url_for("main.index"))
+
+    mode = effective_registration_mode()
+    if mode == "closed":
+        # 不開放註冊：頁面說清楚，送出也不建立帳號。
+        status = 403 if request.method == "POST" else 200
+        return render_template("auth/register.html", registration_mode=mode, error=None,
+                               error_field=None, email=""), status
 
     error = None
     error_field = None  # Fix 7 L1：錯誤顯示在哪一欄旁邊
@@ -147,14 +178,16 @@ def register():
         password = request.form.get("password") or ""
         confirm = request.form.get("confirm_password") or ""
 
-        if not is_valid_email(email_raw):
+        if mode == "invite" and not _invite_ok(request.form.get("invite_code")):
+            error, error_field = INVITE_CODE_ERROR, "invite_code"
+        elif not is_valid_email(email_raw):
             error, error_field = EMAIL_FORMAT_ERROR, "email"
         elif password != confirm:
             error, error_field = "兩次密碼不一致。", "confirm_password"
         elif len(password) < _PASSWORD_MIN_LEN:
             error, error_field = f"密碼至少需 {_PASSWORD_MIN_LEN} 個字元。", "password"
         elif User.find_by_email(email_raw) is not None:
-            error, error_field = f"Email「{User.normalize_email(email_raw)}」已被使用。", "email"
+            error, error_field = REGISTER_EMAIL_UNAVAILABLE, "email"
         else:
             email = User.normalize_email(email_raw)
             # username 不再由使用者輸入；以 email 前綴產生顯示名並自動去重。
@@ -167,8 +200,9 @@ def register():
             flash("註冊成功，歡迎！", "success")
             return redirect(url_for("main.index"))
 
-    # 失敗時把 Email 放回表單（密碼一律不放回）；樣板會 escape。
-    return render_template("auth/register.html", error=error, error_field=error_field, email=email_raw[:254])
+    # 失敗時把 Email 放回表單（密碼與邀請碼一律不放回）；樣板會 escape。
+    return render_template("auth/register.html", registration_mode=mode, error=error,
+                           error_field=error_field, email=email_raw[:254])
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
@@ -199,7 +233,8 @@ def login():
 
     # 失敗時把使用者打的 Email 放回表單（密碼不放），next 也照原樣帶回；樣板會 escape。
     next_val = request.form.get("next") or request.args.get("next", "")
-    return render_template("auth/login.html", error=error, next=next_val, email=email_raw[:254])
+    return render_template("auth/login.html", error=error, next=next_val, email=email_raw[:254],
+                           registration_mode=effective_registration_mode())
 
 
 @auth_bp.route("/logout", methods=["POST"])

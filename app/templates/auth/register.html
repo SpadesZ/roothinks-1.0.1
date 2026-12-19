@@ -33,6 +33,14 @@
                 <i class="bi bi-person-plus text-info me-2"></i>建立帳號
             </h4>
 
+            {% if registration_mode == 'closed' %}
+            {# Fix 8（r3e M3）：註冊關閉時不顯示表單，說明怎麼拿到帳號。 #}
+            <div class="alert alert-info" role="status">
+                <p class="fw-bold mb-1">目前不開放註冊</p>
+                <p class="mb-0">這個 Roothinks 由管理者管理帳號。需要帳號的話，請聯絡管理者幫你建立，或向管理者索取邀請碼。</p>
+            </div>
+            <a class="btn btn-primary w-100" href="{{ url_for('auth.login') }}">返回登入</a>
+            {% else %}
             {# Fix 7 L1：錯誤放在出錯的欄位旁；沒有對應欄位時才放頁首。 #}
             {% if error and not error_field %}
             <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
@@ -48,10 +56,20 @@
             <form method="POST" action="{{ url_for('auth.register') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
+                {% if registration_mode == 'invite' %}
+                <div class="mb-3">
+                    <label for="invite_code" class="form-label fw-semibold">邀請碼</label>
+                    <input type="text" id="invite_code" name="invite_code" class="form-control{% if error_field == 'invite_code' %} is-invalid{% endif %}"{{ field_state('invite_code', 'invite-hint') }}
+                           autocomplete="off" required maxlength="200" {% if not error_field or error_field == 'invite_code' %}autofocus{% endif %}>
+                    <div id="invite-hint" class="form-text">這個 Roothinks 只開放受邀的人註冊，邀請碼請向管理者索取。</div>
+                    {{ field_error('invite_code') }}
+                </div>
+                {% endif %}
+
                 <div class="mb-3">
                     <label for="email" class="form-label fw-semibold">Email</label>
                     <input type="text" id="email" name="email" class="form-control{% if error_field == 'email' %} is-invalid{% endif %}"{{ field_state('email', 'email-hint') }}
-                           autocomplete="email" required {% if not error_field or error_field == 'email' %}autofocus{% endif %}
+                           autocomplete="email" required {% if (not error_field and registration_mode != 'invite') or error_field == 'email' %}autofocus{% endif %}
                            value="{{ email or '' }}"
                            maxlength="254"
                            placeholder="you@example.com"
@@ -85,6 +103,7 @@
                 已有帳號？
                 <a href="{{ url_for('auth.login') }}">返回登入</a>
             </p>
+            {% endif %}
         </div>
     </div>
 </div>

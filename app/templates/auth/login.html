@@ -66,10 +66,15 @@
             </form>
 
             <hr class="my-3">
+            {# Fix 8（r3e M3）：註冊關閉時不放「立即註冊」，改說怎麼拿到帳號。 #}
+            {% if registration_mode == 'closed' %}
+            <p class="text-center text-muted small mb-0">尚無帳號？請聯絡管理者幫你建立帳號。</p>
+            {% else %}
             <p class="text-center text-muted small mb-0">
                 尚無帳號？
-                <a href="{{ url_for('auth.register') }}">立即註冊</a>
+                <a href="{{ url_for('auth.register') }}">{{ '用邀請碼註冊' if registration_mode == 'invite' else '立即註冊' }}</a>
             </p>
+            {% endif %}
         </div>
     </div>
 </div>
