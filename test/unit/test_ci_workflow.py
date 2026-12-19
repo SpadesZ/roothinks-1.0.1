@@ -109,3 +109,17 @@ def test_e2e_job_keeps_evidence_and_does_not_reroute_the_cdn():
     text = CI.read_text(encoding="utf-8")
     assert "E2E_VENDOR_DIR" not in text, "CI 不得把 CDN 換成別處的套件"
     assert "E2E_VENDOR_DIR" not in (ROOT / "test" / "e2e" / "e2e_server.py").read_text(encoding="utf-8")
+
+
+def test_ux_screenshot_failures_fail_the_e2e_job_but_still_upload():
+    """Fix 8（審查 r3e L1）：截圖情境壞掉（例如寫作情境被 Fix 7 的對話框擋住）以前只有一行 ::warning::，
+    驗收截圖少了三張也沒人發現。CI 要用 --strict 跑截圖腳本（有失敗就讓 job 失敗），上傳步驟仍要執行。"""
+    jobs = _jobs()
+    _, job = next((n, j) for n, j in jobs.items() if any("take_screenshots.py" in r for r in _runs(j)))
+    steps = job.get("steps", [])
+    shot = next(s for s in steps if "take_screenshots.py" in s.get("run", ""))
+    assert "--strict" in shot["run"], f"截圖步驟沒有用 --strict：{shot['run']!r}"
+    up = next(s for s in steps if str((s.get("with") or {}).get("name")) == "roothinks-ux-screenshots")
+    assert up.get("if") == "always()", f"截圖失敗時也要上傳已拍到的部分：if={up.get('if')!r}"
+    src = (ROOT / "test" / "e2e" / "take_screenshots.py").read_text(encoding="utf-8")
+    assert "data-rt-choice='replace'" in src, "寫作情境沒有處理「插在游標處／取代」對話框"

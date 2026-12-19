@@ -1,12 +1,12 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/take_screenshots.py
-# 建立時間: 2026-12-12 +08:00；版本: v1.1（Round 3 U1/U3；v1.1 r3a：寫作任務 T9、研究立方體與轉正、側欄比較、沒有研究的新帳號）
+# 建立時間: 2026-12-12 +08:00；版本: v1.2（Fix 8 r3e L1：寫作情境處理「插在游標處／取代」對話框；--strict；空構想轉正被擋的截圖）v1.1（Round 3 U1/U3；v1.1 r3a：寫作任務 T9、研究立方體與轉正、側欄比較、沒有研究的新帳號）
 # 模組定位: UX 驗收截圖。對 e2e_server 的合成站（真的 app、假 LLM、暫存資料）走 UX_TASKS.md 的主要任務，
 #   每個主要畫面與狀態在 1280×800 與 390×844 各存一張 PNG，檔名 <nn>-<task>-<state>-<width>.png。
 # 主要責任:
 #   1. 兩個合成站：一般站（假 LLM 立即回覆）與慢速站（假 LLM 每次 6 秒，用來拍「進行中／停止」狀態）；空站拍空狀態。
 #   2. 每張圖記進 manifest.json（檔名、網址、實際可視區寬高、拍到的狀態說明、當頁 JS 錯誤數）。
-#   3. 單張失敗不中斷其他張；失敗清單寫進 manifest 的 failures，結束碼為 0（截圖是文件，關卡是 pytest e2e）。
+#   3. 單張失敗不中斷其他張；失敗清單寫進 manifest 的 failures。預設結束碼為 0；--strict（CI 用）有失敗就結束碼 1。
 # 維護邊界: 只用合成資料；不連任何 LLM 供應商。截圖不進 repo（CI 上傳成 artifact）。
 #   CDN 載不到的機器拍出來沒有 Bootstrap 樣式，不能當驗收圖；CI（有 CDN 的 Chrome）拍的才算。
 # 用法: python test/e2e/take_screenshots.py --out /tmp/shots   （ROOTHINKS_E2E_BROWSER=chrome|webkitgtk）
@@ -212,6 +212,15 @@ def _writing(S, drv, site, w):
     # 拍照時窄寬度會重排版面，按鈕可能被推出畫面：按之前再捲一次。
     drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", card_btn)
     card_btn.click()
+    # Fix 8（r3e L1）：同一個站第二次匯入（例如另一個寬度）時章節已經有字，Fix 7 會先問「插在游標處／取代」。
+    # 舊腳本沒處理這個對話框，接著按「存成新版」被對話框擋住，三張 390 寫作截圖都沒拍到。
+    B.wait_for(drv, lambda d: "Perovskite films" in d.find_element(By.ID, "editorCanvas").text
+               or d.find_elements(By.CSS_SELECTOR, ".rt-dialog[role=alertdialog]"), 15)
+    dialogs = drv.find_elements(By.CSS_SELECTOR, ".rt-dialog[role=alertdialog]")
+    if dialogs:
+        S.shot(drv, 5, "manuscript", "import-choice", w, "章節已經有字：先問要插在游標處還是取代")
+        dialogs[0].find_element(By.CSS_SELECTOR, "[data-rt-choice='replace']").click()
+        B.wait_for(drv, lambda d: not d.find_elements(By.CSS_SELECTOR, ".rt-dialog[role=alertdialog]"), 10)
     B.wait_for(drv, lambda d: "Perovskite films" in d.find_element(By.ID, "editorCanvas").text, 15)
     S.shot(drv, 5, "manuscript", "imported", w, "草稿放進「章節編輯」")
     save = drv.find_element(By.ID, "btnSaveSection")
@@ -237,6 +246,12 @@ def promote_shots(S, site, w, h):
     try:
         B.login(drv, site)
         _open(drv, site, "/paq/{temp}", 2)
+        # Fix 8（r3e M1）：什麼都沒填就按轉正：確認框列出缺什麼、定案鈕鎖住、可以回去補。
+        _click(drv, drv.find_element(By.CSS_SELECTOR, "button[onclick='openPromoteModal()']"))
+        B.wait_for(drv, lambda d: d.find_element(By.ID, "promote-missing").is_displayed(), 10)
+        S.shot(drv, 2, "paq", "promote-missing", w, "空的研究構想按轉正：列出缺什麼、定案鈕鎖住、可回去補分類軸")
+        _click(drv, drv.find_element(By.ID, "btn-promote-back"))
+        B.wait_for(drv, lambda d: not d.find_element(By.ID, "promoteModal").is_displayed(), 10)
         _click(drv, drv.find_element(By.ID, "btn-tax-fresh"))
         B.wait_for(drv, lambda d: d.find_element(By.ID, "btn-tax-preview-accept").is_displayed(), 30)
         _click(drv, drv.find_element(By.ID, "btn-tax-preview-accept"))
@@ -253,7 +268,8 @@ def promote_shots(S, site, w, h):
         drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", label_x)
         label_x.clear()
         label_x.send_keys(good)
-        _click(drv, drv.find_element(By.ID, "btn-run-cube"))
+        # 改過軸名要先存（轉正只用已儲存的分類軸）：這顆鈕存檔後接著生成立方體。
+        _click(drv, drv.find_element(By.ID, "btn-tax-refine"))
         B.wait_for(drv, lambda d: d.execute_script(
             "var c = document.getElementById('cube-container'); return !!(c && c.querySelector('.js-plotly-plot, canvas, svg'))"), 30)
         S.shot(drv, 2, "paq", "cube", w, "研究立方體（合成資料）")
@@ -337,6 +353,8 @@ def empty_shots(S, site, w, h):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
+    # Fix 8（r3e L1）：--strict 時任何一個情境失敗就以 1 結束（CI 用），截圖壞掉在 PR 上看得到，不只是一行 warning。
+    ap.add_argument("--strict", action="store_true")
     args = ap.parse_args()
     S = Shooter(args.out)
     servers = []
@@ -364,7 +382,9 @@ def main():
         S.write()
     print(f"{len(S.manifest)} screenshots, {len(S.failures)} failures -> {S.out}")
     for f in S.failures:
-        print(f"::warning::screenshot scenario {f['scenario']} failed: {f['error']}")
+        print(f"::{'error' if args.strict else 'warning'}::screenshot scenario {f['scenario']} failed: {f['error']}")
+    if args.strict and S.failures:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

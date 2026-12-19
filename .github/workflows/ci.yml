@@ -145,11 +145,13 @@ jobs:
           name: e2e-failure-screenshots
           path: ${{ runner.temp }}/e2e-failures
           if-no-files-found: ignore
-      # UX 驗收截圖（Round 3 U3）：主要任務的畫面與狀態，1280×800 與 390×844。文件用，不是關卡：
-      # 個別截圖失敗只記在 manifest.json 與 ::warning::，關卡是上面的 pytest。
+      # UX 驗收截圖（Round 3 U3）：主要任務的畫面與狀態，1280×800 與 390×844。
+      # Fix 8（r3e L1）：--strict——任何情境拍不到就讓這個 job 失敗（以前只有一行 ::warning::，
+      # 驗收截圖少了三張也沒人發現）。上傳仍然執行（if: always()），失敗時也看得到拍到的部分。
       - name: UX screenshots (synthetic data, fake LLM)
-        run: python test/e2e/take_screenshots.py --out "$RUNNER_TEMP/ux-screenshots"
+        run: python test/e2e/take_screenshots.py --strict --out "$RUNNER_TEMP/ux-screenshots"
       - name: Upload UX screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: roothinks-ux-screenshots
