@@ -5,7 +5,7 @@
 日期：2026-12-11
 狀態：**全部 phase 自審通過，等你 audit。沒有合併任何東西。**
 
-這份報告在四個 repo 的同名分支 `claude/commercial-grade-20261211` 都有一份，內容相同，路徑是 `docs/commercial-grade/REPORT.md`。
+這份報告在四個 repo 的同名分支 `commercial-grade-20261211` 都有一份，內容相同，路徑是 `docs/commercial-grade/REPORT.md`。
 同一個資料夾還有：
 - `ACCEPTANCE_CRITERIA.md`：每個 phase 事先訂好的驗收條件。
 - `PHASE_RESULTS.md`：每個 phase 的自審紀錄。
@@ -323,7 +323,7 @@ override／開發模式問題列成「待使用者決定」，應該記為**未�
 
 ## 8. 你怎麼 audit
 
-- **每個 repo**：在 GitHub 比較 `claude/commercial-grade-20261211` 和上面表格的「起點」。每個 commit 都對應一個驗收條件編號（R0-x、D2-x、A3-x、M4-x）。
+- **每個 repo**：在 GitHub 比較 `commercial-grade-20261211` 和上面表格的「起點」。每個 commit 都對應一個驗收條件編號（R0-x、D2-x、A3-x、M4-x）。
 - **重跑測試的指令在 `HANDOFF.md` 第 3 節。**
 - **建議看的順序**：
   1. Rootmedicals 的 `f53cd03`（燈號規則）；

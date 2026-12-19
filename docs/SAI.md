@@ -67,7 +67,7 @@ RootThinks 的目標是一個**整合的人機協作科學研究工作區**：AI
 
 ## 3. 目前實作狀態（2026-11-02，R7）
 
-> 時點紀錄（R7，2026-11-02），不再更新。之後的進度（含商用等級分支 `claude/commercial-grade-20261211`）見 [PROJECT_STATE.md](../PROJECT_STATE.md)。
+> 時點紀錄（R7，2026-11-02），不再更新。之後的進度（含商用等級分支 `commercial-grade-20261211`）見 [PROJECT_STATE.md](../PROJECT_STATE.md)。
 
 全部位於隔離分支上，**沒有任何一項是 RELEASED**。`main` 仍是 `9655546`。
 

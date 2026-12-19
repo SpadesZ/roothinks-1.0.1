@@ -21,7 +21,7 @@ name: ci
 
 on:
   push:
-    branches: ["claude/**"]
+    branches: ["commercial-grade-**"]
   pull_request:
 
 permissions:

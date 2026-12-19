@@ -20,7 +20,7 @@
 
 | 條件 | 測試（檔案::函式） | CI job | 先紅證據 | 限制 |
 |---|---|---|---|---|
-| G1 只改工作分支 | 無測試（流程） | — | — | 證據是 git：`git merge-base --is-ancestor origin/claude/commercial-grade-20261211 origin/main` 為否；`main` 仍是 `9655546` |
+| G1 只改工作分支 | 無測試（流程） | — | — | 證據是 git：`git merge-base --is-ancestor origin/commercial-grade-20261211 origin/main` 為否；`main` 仍是 `9655546` |
 | G2 每個修正有回歸測試、先紅 | 無單一測試；逐條看下列各表的「先紅證據」欄 | — | 各 commit | 先紅只記在 commit 訊息，CI 不重跑舊版本 |
 | G3 原有測試照樣通過、不變少 | `test_ci_workflow.py::test_unit_job_collects_whole_test_directories_without_exclusions` | unit | `9da7af3` | 「不變少」靠 CI log 的數字比對，沒有自動斷言 |
 | G4 有 CI 且分支綠燈 | `test_ci_workflow.py::test_ci_has_a_required_browser_e2e_job`、`::test_ci_runs_every_js_unit_test` | unit | — | 綠燈本身是 GitHub 紀錄，不是測試 |

@@ -1,7 +1,7 @@
 # 驗收條件（2026-12-11 訂，做之前先訂）
 
 共通條件（每個 phase 都要）：
-- G1 只在 `claude/commercial-grade-20261211` 分支改，不碰 main，不合併。
+- G1 只在 `commercial-grade-20261211` 分支改，不碰 main，不合併。
 - G2 每個修正都有回歸測試，測試先證明漏洞存在、修好後通過。
 - G3 原有可跑的測試全部照樣通過（不能變少、不能 skip）。
 - G4 每個 repo 都有 GitHub Actions CI（`.github/workflows/ci.yml`），推上去後在分支上是綠燈。

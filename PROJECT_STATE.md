@@ -1,5 +1,7 @@
 # Roothinks 專案狀態（PROJECT_STATE）
 
+> **2026-12-19 分支改名（擁有者同意，主頻道 12:57 UTC「同意 改完就可以開始你剛剛要做的動作了」）**：工作分支從 `claude/commercial-grade-20261211` 改成 `commercial-grade-20261211`，從同一個 commit `7a34a35` 開出，歷史不變。舊分支先保留，等擁有者確認後再刪。所有 commit 的作者與提交者都是擁有者帳號，沒有 AI 署名（擁有者 12-14 規則「以後所有推上GitHub的都不準有Ai署名」）。CI 改成在推到 `commercial-grade-**` 時跑。[verified：2026-12-19 `git log origin/main..HEAD --format='%an %ae %cn %ce'`，訊息內無 Co-Authored-By 或 AI 署名]
+
 > 這是 Roothinks **唯一的動態進度入口**（Owner 治理規則 OD-12，2026-12-12）。規格不寫在這裡：規格看 [docs/SAI.md](docs/SAI.md)。
 > 每次重大的實作、研究、審查、整合或 Owner 決策之後都要更新本檔。
 >
@@ -35,7 +37,7 @@
 - **階段**：商用等級 Round 3（前端與 UX）評分循環中。最近一輪：Round 3 **審查 d（第 4 輪）80 分**（0/1/3/12，有 High 所以上限 80）、**SAI 審查 r4 96 分**（0/0/0/6）[reported：專案外 `root-phases/reviews/roothinks-r3d.md`、`sai-roothinks-r4.md` 的分數表]。
   依 **OD-16**（2026-12-12 15:04 UTC，「改成95分」）通過門檻是連續兩位不同的全新審查者各自 **>95** 且無 Critical／High，程式審查與 SAI 稽核都一樣。SAI 稽核第一次 >95（r4），還要下一位不同的全新稽核者也 >95 才算通過；程式審查還沒有任何一輪 >95。
   **Fix 7** 處理了審查 d 的 H1、M1～M3 與 L1～L6、L11、L12（L4 只做 SRI 部分、L6 只做測試部分），SAI 審查 r4 的 L1～L6（§3、§7）。下一步是全新的 Round 3 審查 e 與全新的 SAI 審查 r5（§5）。
-- **工作分支**：`claude/commercial-grade-20261211`（origin＝`SpadesZ/roothinks-1.0.1`）。
+- **工作分支**：`commercial-grade-20261211`（origin＝`SpadesZ/roothinks-1.0.1`）。
 - **最後一個改程式或 SAI 的 commit**：**`ae4b6a6`**（Fix 7 的第 4 個 commit，修 Chrome 上往回的鍵盤陷阱），CI run **49010248870 success**，五個 job 都是 success（unit 150747412879、dependency-audit 150747413017、frontend-js 150747413065、e2e 150747413122、security-regressions 150747413152）；unit job log「2274 passed, 51 skipped」，e2e job log「81 passed」，dependency-audit 兩次 pip-audit 都是 “No known vulnerabilities found” [verified：gh api 與 job log，2026-12-12T18:38Z UTC]。Fix 7 的第 1 個 commit `9241fd4` 改程式與測試（審查 d 的 H1、M1～M3、Low），第 2 個 `0d1c23a` 改 SAI 文件與本檔；`0d1c23a` 的 CI run 49007372213 **失敗**：e2e job 150738011534 在 Chrome 上 `test_keyboard_only_write_save_push_export_puts_the_new_text_in_the_docx` 失敗（1 failed、80 passed），其他 4 個 job 成功。原因：Chrome 把卡片內文（內層 contenteditable）當成自己的編輯根，Tab 直接落在 `.card-content`，測試只認 WebKit 的 `#editorCanvas`；第 3 個 commit `a4a287d` 讓測試兩種都認（要求不變：焦點在章節編輯、插入點在卡片內文），並讓 `manuscript_soed.js` 的插入點處理改聽 `focusin`。`a4a287d` 的 CI run 49008684806 仍失敗（e2e job 150742314669，同一個測試，其他 4 個 job 成功）：Chrome 上 Shift+Tab 在卡片內文與卡片按鈕之間繞圈，回不到「存成新版」——**這是 Fix 7 的 H1 修正在 Chrome 上造成的往回鍵盤陷阱**（Shift+Tab 從卡片按鈕退回畫布時，插入點處理把插入點搬回卡片內文，Chrome 的焦點跟著回去）。第 4 個 commit `ae4b6a6`：從畫布裡面退回畫布時不搬插入點，卡片動作列在 DOM 裡移到內文之後（畫面位置不變，CSS 絕對定位），各瀏覽器的 Tab 順序都是「內文 → 推送／儲存／引用 → 離開卡片」。本機沒有 Chrome（下載被擋，不繞過），Chrome 的結果以 CI 為準（run 49010248870 的 e2e job 用 Chrome，81 passed）。
   [verified 方法：`git log -1 --format=%h -- app test tests .github docs/SAI.md docs/spec docs/commercial-grade/ACCEPTANCE_CRITERIA.md`；`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/<run>/jobs` 與 job log]。之後只改本檔、REPORT.md、HANDOFF.md 的 commit 是正常的，不會讓這一行過時。
   前一個記錄：`2b9832a`（Fix 6），CI run 48995337119 五個 job 都是 success（dependency-audit 150699067950、unit 150699068204、security-regressions 150699068247、e2e 150699068347、frontend-js 150699068355）；審查 d 也報告 `006cb64` 的 run 48996476241 success [verified：gh api；reported：roothinks-r3d §6]。
@@ -150,7 +152,7 @@
 - CI run 48972324422（`5efcb78`，2026-12-12T12:07Z 開始，12:15Z 完成）：security-regressions、unit、e2e、frontend-js、dependency-audit 五個 job 都是 success（job id 150625737285／150625737125／150625737270／150625736915／150625737183）；unit 的 log 含新的 `test_project_name_server_validation.py`；dependency-audit 兩次 pip-audit 都是 “No known vulnerabilities found” [verified：`gh api repos/SpadesZ/roothinks-1.0.1/actions/runs/48972324422/jobs`]。測試數量看 unit 與 e2e job 的 log。
 - **CI run 48969969274**（`ff2a0bf`，Fix 4 最後一個 commit，2026-12-12T11:41Z）：dependency-audit、frontend-js、security-regressions、unit、e2e 都是 success
   [verified：gh api；job id 150618302838／150618303035／150618303116／150618303160／150618303220]。
-- 這個分支較早的 run：48969174962（`4fd3681`）e2e failure（manuscript 頁 axe image-alt 等，`ff2a0bf` 修好）；48957805340（`f55fc73`）success；48955097118（`a730263`）success；48954291404（`4d7508e`）success；48953581297（`c8058bd`）failure [verified：`gh api .../actions/runs?branch=claude/commercial-grade-20261211`]。
+- 這個分支較早的 run：48969174962（`4fd3681`）e2e failure（manuscript 頁 axe image-alt 等，`ff2a0bf` 修好）；48957805340（`f55fc73`）success；48955097118（`a730263`）success；48954291404（`4d7508e`）success；48953581297（`c8058bd`）failure [verified：`gh api .../actions/runs?branch=commercial-grade-20261211`]。
 - **本機**（Fix 7，Python 3.12 venv，一次性紀錄，不作為現況）：`pytest tests test/unit`、`test/js`、`test/e2e`（WebKitGTK＋`xvfb-run`、必跑模式、只在本機的同版本 CDN 副本代理）的數字寫在 Fix 7 的 commit 訊息，現況看 CI log。本機沒有 Chrome（下載被擋，不繞過）：Chrome 只在 CI 跑，Fix 7 前兩次推送的 Chrome 失敗就是這樣才在 CI 看到的。axe-core 4.14.1 在 Fix 7 改到的 24 個畫面狀態（1280 與 390）上 critical／serious 都是 0，截圖與 `axe-fix7.json` 在專案外 `root-review/ux/roothinks/fix7/`。
 - **本機**（Fix 6，Python 3.12 venv，一次性紀錄，不作為現況）：`pytest tests test/unit` 0 failed；`test/js` 全過；`test/e2e`（WebKitGTK＋`xvfb-run`、必跑模式、只在本機的同版本 CDN 副本代理）全過。數字寫在 Fix 6 的 commit 訊息，現況看 CI log。
 - **本機**（Fix 5，Python 3.12 venv，一次性紀錄，不作為現況）：`pytest tests test/unit` 0 failed；`test/js` 全過；本機 e2e 用 WebKitGTK＋`xvfb-run`，並用只在本機的代理送出 SRI 相同的 CDN 檔案（不在 repo、不改 repo 的載入方式；§8 第 10 項），`test/e2e` 全過 [verified：本次執行]。
@@ -417,11 +419,11 @@ OD-11、OD-14 只關於 ASR 與 Rootmedicals，不適用。
 3. 核對 repo、分支與 SHA：
    ```
    git remote -v                                               # 必須是 SpadesZ/roothinks-1.0.1（OD-13：不碰 LAVA-Cowork）
-   git fetch origin claude/commercial-grade-20261211
+   git fetch origin commercial-grade-20261211
    git rev-parse --is-shallow-repository                       # false；否則 git fetch --unshallow，規格 SHA 才量得對（§1）
-   git rev-parse origin/claude/commercial-grade-20261211       # 分支最新 HEAD
-   git log -1 --format=%h origin/claude/commercial-grade-20261211 -- app test tests .github docs/SAI.md docs/spec docs/commercial-grade/ACCEPTANCE_CRITERIA.md   # 要等於 §2「最後一個改程式或 SAI 的 commit」
-   gh api "repos/SpadesZ/roothinks-1.0.1/actions/runs?branch=claude/commercial-grade-20261211&per_page=3"
+   git rev-parse origin/commercial-grade-20261211       # 分支最新 HEAD
+   git log -1 --format=%h origin/commercial-grade-20261211 -- app test tests .github docs/SAI.md docs/spec docs/commercial-grade/ACCEPTANCE_CRITERIA.md   # 要等於 §2「最後一個改程式或 SAI 的 commit」
+   gh api "repos/SpadesZ/roothinks-1.0.1/actions/runs?branch=commercial-grade-20261211&per_page=3"
    ```
    和本檔不同時，先回報差異，再用證據更正本檔。
 4. 看 §8 待決的 Owner 決策與 §4 寫入權。
