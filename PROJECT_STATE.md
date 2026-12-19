@@ -1,5 +1,7 @@
 # Roothinks 專案狀態（PROJECT_STATE）
 
+> **2026-12-19 約 15:40Z 暫停點（擁有者在主頻道說「接下來做到一定進度先休息」）**：第 6 輪審查已做完，修正 9 還沒開始。分數（照報告檔，reported）：程式審查 f **80**（0/1/2/6，分項 83，High 上限），報告 /mnt/project-files/root-phases/reviews/roothinks-r3f.md；SAI 稽核 r6 **95**（0/0/1/5，未 >95），報告 sai-roothinks-r6.md。未修的審查 f 發現：H1 PAQ 手動輸入的分類軸沒有真正的儲存（只有標成「AI 優化」的按鈕、未存標記失效、沒有離開提醒）；M1 /setup 重新載入後會把遮罩過的 API key 存回去；M2 邀請制或關閉註冊時沒有建帳號或第一個管理者的方法；L1–L6。SAI r6：M1 PA-08 檢查的 [verified] 說法與 PA-08 例外要修；L1–L5。進步追蹤（OD-16）：程式 85→80 第 1 輪沒進步。恢復時下一步：修正 9（上面全部），再請全新審查者 g 與 SAI r7。
+
 > **2026-12-14 歷史改寫與 2026-12-19 分支改名（SAI 審查 r5 H1；Fix 8 更正本段）**：2026-12-14 Owner 在主聊天室訂了規則「以後所有推上GitHub的都不準有Ai署名」（OD-17），主聊天室隨後**改寫了整條工作分支的歷史**：每個 commit 的檔案內容（tree）不變，但 `900394e` 之後的 SHA 全部換新。本檔與 SAI 文件在 2026-12-14 以前寫下的 SHA 是改寫前的，不在任何遠端分支上；歷史紀錄保留原文，新舊對照（逐列核對 tree 相同）在 [docs/commercial-grade/SHA_MAP_2026-12-14.md](docs/commercial-grade/SHA_MAP_2026-12-14.md)。tree 相同，所以舊 SHA 上的 CI 與先紅證據對同一份內容仍然有效。2026-12-19 工作分支從 `claude/commercial-grade-20261211` 改名成 `commercial-grade-20261211`（OD-18，Owner 主頻道 12:57 UTC「同意 改完就可以開始你剛剛要做的動作了」），從改寫後的 `7a34a35` 開出，**沿用改寫後的歷史，沒有再改寫**；舊分支先保留，等 Owner 確認後再刪。改名 commit 是 `a512954`（只改分支名稱、CI 觸發條件與文件），CI run 50490279514 五個 job 都是 success [verified：2026-12-19 `gh api .../actions/runs/50490279514/jobs`]。所有 commit 的作者與提交者都是 Owner 帳號，沒有 AI 署名 [verified：Fix 8 推送前 `git log origin/main..HEAD --format='%an %ae %cn %ce %B' | grep -iE 'co-authored|generated with|anthropic|claude'` 只有機器路徑]。
 
 > 這是 Roothinks **唯一的動態進度入口**（Owner 治理規則 OD-12，2026-12-12）。規格不寫在這裡：規格看 [docs/SAI.md](docs/SAI.md)。
