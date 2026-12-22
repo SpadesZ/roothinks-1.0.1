@@ -56,7 +56,16 @@ Create a sample project and open Manuscript to inspect the editor. Configure
 model access through LAVA Setup when you need model-backed actions.
 
 For container setup, use the existing Compose files and
-[production transition guide](PROD_TRANSITION_PLAN.md). The current Dockerfile
+[production transition guide](PROD_TRANSITION_PLAN.md).
+The production Compose file defaults to invite-only registration, so create
+the first system admin (needed for LAVA Setup) from the command line; the
+password is asked twice and never goes on the command line:
+
+```bash
+docker compose exec roothinks-paq flask create-user you@example.com --admin
+# later accounts (no --admin = regular user); an existing account + --admin = promote it
+docker compose exec roothinks-paq flask create-user colleague@example.com
+``` The current Dockerfile
 also downloads and packages an NLLB model; the full image build was not rerun
 for this review.
 
@@ -204,6 +213,12 @@ docker compose up -d --build
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 不要在專案根目錄放 `docker-compose.override.yml`：compose 會自動載入它（`deploy_preflight.py` 會擋）。
+
+第一次部署：正式設定預設是邀請制註冊（沒設邀請碼＝不開放），先用指令建立第一個系統管理者（`/setup` 需要），密碼會問兩次、不寫在命令列：
+```bash
+docker compose exec roothinks-paq flask create-user you@example.com --admin
+docker compose exec roothinks-paq flask create-user colleague@example.com   # 一般帳號；已有帳號加 --admin＝升成管理者
+```
 
 ---
 

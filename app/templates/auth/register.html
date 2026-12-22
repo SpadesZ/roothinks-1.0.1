@@ -34,10 +34,10 @@
             </h4>
 
             {% if registration_mode == 'closed' %}
-            {# Fix 8（r3e M3）：註冊關閉時不顯示表單，說明怎麼拿到帳號。 #}
+            {# Fix 8（r3e M3）：註冊關閉時不顯示表單，說明怎麼拿到帳號。Fix 9（r3f M2）：關閉模式不提「另一種碼」（它根本不收）；管理者用 `flask create-user` 建帳號（HANDOFF §4）。 #}
             <div class="alert alert-info" role="status">
                 <p class="fw-bold mb-1">目前不開放註冊</p>
-                <p class="mb-0">這個 Roothinks 由管理者管理帳號。需要帳號的話，請聯絡管理者幫你建立，或向管理者索取邀請碼。</p>
+                <p class="mb-0">這個 Roothinks 不開放自己註冊，帳號由管理者建立。需要帳號的話，請聯絡管理者幫你建立。</p>
             </div>
             <a class="btn btn-primary w-100" href="{{ url_for('auth.login') }}">返回登入</a>
             {% else %}

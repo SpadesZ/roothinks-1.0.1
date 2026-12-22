@@ -2,7 +2,7 @@
 # 上下游: main/create_app 啟動本層，再註冊 Blueprint、DB、Socket、runtime service 供 HTTP/worker 使用。
 # 檔案路徑: app/__init__.py
 # 產生時間: 2026-07-04 18:55 +08:00
-# 版本: v1.9（r3a L6：CSP connect-src 只放行本站與 Google API；v1.8 Round 3 review a M2：模組權限頁依原因說明、不存在的專案回 404、沒有專案的說明頁；v1.7 Round 3 U4：非 API 頁面錯誤改用白話錯誤頁；v1.6 第二輪審查 L5：正式環境拒絕太弱的 SECRET_KEY）
+# 版本: v1.10（Fix 9 r3f M2：註冊 flask create-user 指令）v1.9（r3a L6：CSP connect-src 只放行本站與 Google API；v1.8 Round 3 review a M2：模組權限頁依原因說明、不存在的專案回 404、沒有專案的說明頁；v1.7 Round 3 U4：非 API 頁面錯誤改用白話錯誤頁；v1.6 第二輪審查 L5：正式環境拒絕太弱的 SECRET_KEY）
 # 模組定位:
 #   Roothinks Flask app factory 與啟動期 DB/runtime 初始化。
 # 主要責任: 建立 Flask app、DB、Login、Socket.IO 與各 Blueprint 的唯一組裝入口，按設定初始化 schema/runtime。
@@ -774,6 +774,9 @@ def create_app(test_config=None):
     # auth_api_bp — JSON API 路由（url_prefix="/api/auth"）
     app.register_blueprint(auth_bp)
     app.register_blueprint(auth_api_bp)
+    # Fix 9（審查 r3f M2）：`flask create-user EMAIL [--admin]`——邀請制／關閉註冊時建立帳號與第一個管理者。
+    from app.auth.cli import register_cli
+    register_cli(app)
 
     # [mentor] mentor_bp  — 儀表板頁面（url_prefix="/mentor"）
     #          mentor_api_bp — JSON API（url_prefix="/api/mentor"）

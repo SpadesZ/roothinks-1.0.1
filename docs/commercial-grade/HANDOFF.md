@@ -94,8 +94,12 @@ python ebm-rag/tools/run_track1_eval.py --help
   - `FLASK_HOST`：`python main.py` 綁的位址，預設 127.0.0.1。
   - PTSC CLI：`--ledger-db`、`--provider llm`、`--task-id`、`--model-label`、`--confirm-real-provider`。
 - Fix 8 新增：
-  - `ROOTHINKS_REGISTRATION`：`open`（任何人可註冊）、`invite`（要邀請碼）、`closed`（不開放；帳號由管理者建立）。沒設定＝`open`；看不懂的值＝`closed`。正式 `docker-compose.yml` 預設 `invite`，`docker-compose.dev.yml` 預設 `open`。
+  - `ROOTHINKS_REGISTRATION`：`open`（任何人可註冊）、`invite`（要邀請碼）、`closed`（不開放；帳號由管理者用 `flask create-user` 建立，見下面）。沒設定＝`open`；看不懂的值＝`closed`。正式 `docker-compose.yml` 預設 `invite`，`docker-compose.dev.yml` 預設 `open`。
   - `ROOTHINKS_INVITE_CODE`：邀請碼。`invite` 模式沒設定邀請碼＝不開放註冊。設一個長的隨機值，只給受邀的人。
+- Fix 9 新增（審查 r3f M2）：建立帳號與第一個管理者的指令（邀請制或關閉註冊時，`closed` 的帳號就是這樣建的）：
+  - `flask create-user EMAIL --admin`：建立系統管理者（`/setup` 需要 `system_role=admin`）。Docker：`docker compose exec roothinks-paq flask create-user you@example.com --admin`。
+  - `flask create-user EMAIL`：建立一般帳號。Email 已有帳號時加 `--admin`＝升成管理者（不改密碼），不加就拒絕。
+  - 密碼預設互動輸入兩次（不顯示）；`--password-stdin` 從標準輸入讀一行（給腳本用）。密碼不能寫在命令列參數。規則和網頁註冊相同（Email 格式、至少 8 字），失敗時什麼都不建立、exit code 1。測試：`test/unit/test_create_user_cli.py`。
 
 **DTM**
 - `ANTIGRAVITY_AGY_SKIP_PERMISSIONS`
