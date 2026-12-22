@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/lava_setup.js
-/* 路徑(./app/static/js/lava_setup.js) #版本 v0.11（r3a M3：功能名稱對上伺服器 task id） #更版時間 20261212 */
+/* 路徑(./app/static/js/lava_setup.js) #版本 v0.12（Fix 9 r3f M1：key 不放進輸入框、只在輸入新 key 時送出，測試／取得模型用 conn_id 找存著的 key） v0.11（r3a M3：功能名稱對上伺服器 task id） #更版時間 20261222 */
 /* [v0.9] 配對下拉選單把非生成模型（is_non_generative）關成 disabled，
  *   並讓 updateBinding 真的去看 /binding/update 的回應。
  *   原本這兩件都沒做：guardrail 模型照樣出現在選單，選下去後端就算擋了，
@@ -181,7 +181,22 @@ function renderConnection(container, conn) {
     badge.textContent = visualName;
     
     selectVendor.value = conn.vendor || 'openrouter';
-    inputKey.value = conn.api_key || '';
+    // Fix 9（審查 r3f M1）：key（不管有沒有遮罩）不放進輸入框。舊版把清單回的 "****…abcd" 放進來，
+    // 換供應商／模型或按「測試」時又原封不動送回去，存著的 key 就被換成星號。
+    // 輸入框只用來輸入「新的」key；已設定的 key 只顯示最後 4 碼。
+    const keyState = row.querySelector('.conn-key-state');
+    let hasKey = !!conn.api_key;
+    const showKeyState = (tail) => {
+        inputKey.value = '';
+        inputKey.placeholder = hasKey ? '要換 key 才輸入新的' : '輸入 API Key...';
+        if (keyState) {
+            keyState.textContent = hasKey ? `已設定（…${tail}）` : '還沒設定 key';
+            keyState.classList.toggle('text-success', hasKey);
+            keyState.classList.toggle('text-muted', !hasKey);
+        }
+    };
+    showKeyState(String(conn.api_key || '').slice(-4));
+    const typedKey = () => inputKey.value.trim();
     
     if (conn.model_name) {
         const opt = document.createElement('option');
@@ -202,16 +217,21 @@ function renderConnection(container, conn) {
             const res = await fetch('/api/llm/connection/update', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+                // 只有使用者真的輸入了新 key 才送 api_key；空白代表「保留存著的 key」（伺服器端也這樣處理）。
+                body: JSON.stringify(Object.assign({
                     id: conn.id,
                     vendor: selectVendor.value,
-                    api_key: inputKey.value,
                     model_name: selectModel.value,
                     status: newStatus
-                })
+                }, typedKey() ? { api_key: typedKey() } : {}))
             });
             const data = await res.json();
             if (!data.success) throw new Error(data.message);
+            if (typedKey()) {
+                const tail = typedKey().slice(-4);
+                hasKey = true;
+                showKeyState(tail);
+            }
 
             conn.status = newStatus;
             updateRowUIByStatus(newStatus, { selectVendor, inputKey, btnFetch, selectModel, statusBadge, btnTest, btnLock, btnDel });
@@ -235,7 +255,7 @@ function renderConnection(container, conn) {
 
     // [v0.8 核心升級] 改寫 fetch 行為，精準處理 Object Array 並高亮免費模型
     btnFetch.addEventListener('click', async () => {
-        if (!inputKey.value) {
+        if (!typedKey() && !hasKey) {
             RtUI.notify('請先輸入 API Key');
             return;
         }
@@ -246,7 +266,7 @@ function renderConnection(container, conn) {
             const res = await fetch('/api/llm/connection/fetch_models', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ vendor: selectVendor.value, api_key: inputKey.value, conn_id: conn.id })
+                body: JSON.stringify({ vendor: selectVendor.value, api_key: typedKey(), conn_id: conn.id })
             });
             const result = await res.json();
             
@@ -292,7 +312,7 @@ function renderConnection(container, conn) {
     });
 
     btnTest.addEventListener('click', async () => {
-        if (!selectModel.value || !inputKey.value) {
+        if (!selectModel.value || (!typedKey() && !hasKey)) {
             RtUI.notify('請確認已輸入 API Key 並選擇模型');
             return;
         }
@@ -305,7 +325,7 @@ function renderConnection(container, conn) {
             const res = await fetch('/api/llm/connection/test', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ vendor: selectVendor.value, api_key: inputKey.value, model_name: selectModel.value })
+                body: JSON.stringify({ vendor: selectVendor.value, api_key: typedKey(), model_name: selectModel.value, conn_id: conn.id })
             });
             const result = await res.json();
             

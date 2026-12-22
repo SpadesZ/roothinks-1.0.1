@@ -5,7 +5,11 @@
 # 上下游: matching task -> dispatcher -> LlmBus -> provider adapter；binding/usage 由 llm_match DB 與 usage store 支援。
 # 維護邊界: 不得記錄 API key 或完整 prompt；provider error、usage、cache 與 cancel_event 身分不可在層間遺失或靜默降級。
 # 驗證: python -m pytest test/unit tests -q
-#路徑(./app/llm_service/llm_routes.py) #版本 v0.7 #更版時間 20261211
+#路徑(./app/llm_service/llm_routes.py) #版本 v0.8 #更版時間 20261222
+# [v0.8] Fix 9（審查 r3f M1）：/setup 會把清單回的遮罩 key（"****…abcd"）原封不動送回來。
+#   /connection/update 收到空白或遮罩的 api_key 時保留原本存的 key；/connection/test 與
+#   /connection/fetch_models 收到空白或遮罩的 api_key 時，用 conn_id 找存著的 key（沒有 conn_id 就拒絕），
+#   遮罩文字永遠不會被存起來或送去 provider。
 # [v0.7] Round 2 fix M1：TASK_BINDING_ORDER 加入 ptsc_t1；/binding/update、/binding/lock、/binding/unlock
 #   在 UPDATE 沒有改到任何列時回 404（以前照樣回 success）。
 # [v0.6] R2-2/F8：/connection/test 改經 LlmBus + llm_usage.ledger_direct_call 呼叫 provider，
@@ -25,6 +29,7 @@
 # 與 LAVA task bindings 路由行為相關，後續請由人類團隊接手進行產品級權限與穩定性治理。
 import logging
 import os
+import re
 from typing import Dict, List
 
 from flask import Blueprint, g, jsonify, request
@@ -116,6 +121,39 @@ TASK_BINDING_ORDER = [
     "ptsc_t1",
 ]
 TASK_BINDING_ORDER_MAP = {task_id: idx for idx, task_id in enumerate(TASK_BINDING_ORDER)}
+
+
+# LLMModel._mask_secret 的輸出：一串 * 加上最後至多 4 個字元。真的 key 不會以 * 開頭。
+_MASKED_KEY = re.compile(r"^\*+[^*]{0,4}$")
+
+
+def _is_masked_key(value: str) -> bool:
+    return bool(_MASKED_KEY.match(str(value or "").strip()))
+
+
+def _conn_id_from(data) -> "int | None":
+    raw = (data or {}).get("conn_id", (data or {}).get("id"))
+    if raw is None or str(raw).strip() == "":
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _effective_api_key(submitted, conn_id) -> str:
+    """使用者這次輸入的新 key；空白或遮罩文字代表「用存著的 key」（要有 conn_id），找不到就回空字串。"""
+    key = str(submitted or "").strip()
+    if key and not _is_masked_key(key):
+        return key
+    if conn_id is None:
+        return ""
+    row = LLMModel.execute_query("SELECT id, api_key, is_encrypted FROM llm_connections WHERE id = ?",
+                                 (conn_id,), fetch_one=True)
+    if not row:
+        return ""
+    return str(LLMModel.decrypt_api_key_value(row.get("api_key"), bool(row.get("is_encrypted")),
+                                              conn_id=row.get("id")) or "").strip()
 
 
 def _normalize_text(value: str) -> str:
@@ -418,6 +456,14 @@ def update_connection():
                     400,
                 )
 
+        if not api_key or _is_masked_key(api_key):
+            # Fix 9 r3f M1：空白或遮罩文字＝沒有輸入新 key，保留原本存的 key（換供應商／模型不會毀掉它）。
+            LLMModel.execute_query(
+                "UPDATE llm_connections SET vendor=?, model_name=?, status=? WHERE id=?",
+                (vendor, model_name, status, conn_id),
+                commit=True,
+            )
+            return jsonify({"success": True, "key_changed": False}), 200
         stored_key, is_encrypted = LLMModel.prepare_api_key_for_storage(api_key)
         LLMModel.execute_query(
             """
@@ -428,7 +474,7 @@ def update_connection():
             (vendor, stored_key, is_encrypted, model_name, status, conn_id),
             commit=True,
         )
-        return jsonify({"success": True}), 200
+        return jsonify({"success": True, "key_changed": True}), 200
     except Exception:
         LOGGER.exception("Update connection failed")
         return _server_error()
@@ -447,7 +493,7 @@ def fetch_models():
                 conn_id = int(conn_id_raw)
             except Exception:
                 conn_id = None
-        api_key = (data.get("api_key") or "").strip()
+        api_key = _effective_api_key(data.get("api_key"), conn_id)
         if not api_key:
             return jsonify({"success": False, "message": "API Key is required"}), 400
 
@@ -502,7 +548,7 @@ def test_connection():
     try:
         data = request.get_json(silent=True) or {}
         vendor = data.get("vendor", "openrouter")
-        api_key = (data.get("api_key") or "").strip()
+        api_key = _effective_api_key(data.get("api_key"), _conn_id_from(data))
         model_name = (data.get("model_name") or "").strip()
 
         if not api_key or not model_name:

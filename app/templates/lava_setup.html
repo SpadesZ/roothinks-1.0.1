@@ -106,7 +106,8 @@
             </select>
 
             <div class="input-group input-group-sm flex-grow-1">
-                <input type="password" class="form-control conn-key" placeholder="輸入 API Key..." aria-label="API Key" autocomplete="off">
+                <input type="password" class="form-control conn-key" placeholder="輸入 API Key..." aria-label="API Key（要換 key 才輸入新的）" autocomplete="new-password">
+                <span class="input-group-text small conn-key-state text-muted" aria-live="polite">還沒設定 key</span>
             </div>
 
             <button class="btn btn-secondary btn-sm conn-btn-fetch" title="取得模型列表">
@@ -135,5 +136,5 @@
     </div>
 </template>
 
-<script src="/static/js/lava_setup.js?v=1.4"></script>
+<script src="/static/js/lava_setup.js?v=1.5"></script>
 </body></html>
