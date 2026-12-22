@@ -60,7 +60,7 @@
         
         <div id="panel-tax" class="panel-box border-end d-flex flex-column" style="width: 30%; min-width: 250px;">
             <div class="panel-header bg-light p-2 border-bottom d-flex justify-content-between align-items-center flex-shrink-0">
-                <h2 class="fw-bold text-secondary small m-0"><i class="bi bi-list-ul" aria-hidden="true"></i> 步驟 1：研究分類軸（X／Y／Z）</h2>
+                <h2 class="fw-bold text-secondary small m-0"><i class="bi bi-list-ul" aria-hidden="true"></i> 步驟 1：研究分類軸（X／Y／Z）<span id="tax-dirty-badge" class="badge bg-warning text-dark ms-1 d-none">未儲存</span></h2>
                 <div class="window-controls text-muted">
                     <button type="button" class="btn btn-link btn-sm p-0 rt-panel-btn me-2 text-muted" id="icon-max-panel-tax" onclick="toggleMaximize('panel-tax')" title="放大這個區塊" aria-label="放大研究分類軸區塊"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
                     <button type="button" class="btn btn-link btn-sm p-0 rt-panel-btn text-muted" onclick="togglePanel('panel-tax')" title="收合這個區塊" aria-label="收合研究分類軸區塊"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
@@ -84,9 +84,9 @@
                         <i class="bi bi-stars" aria-hidden="true"></i> AI 全新生成
                         <div style="font-size: 0.75em;">先預覽，不會直接覆蓋</div>
                     </button>
-                    <button id="btn-tax-refine" class="btn btn-outline-success btn-sm flex-grow-1 shadow-sm" onclick="runTaxonomyTask('refine')">
+                    <button id="btn-tax-refine" class="btn btn-outline-success btn-sm flex-grow-1 shadow-sm" onclick="runTaxonomyTask('refine')" title="AI 依你寫的軸向與標籤補強；先預覽，按「採用」才會取代">
                         <i class="bi bi-pencil-square" aria-hidden="true"></i> AI 依我的修改優化
-                        <div style="font-size: 0.75em;">保留你寫的內容再補強</div>
+                        <div style="font-size: 0.75em;">先預覽，不會直接覆蓋</div>
                     </button>
                 </div>
                 
@@ -126,6 +126,15 @@
                         <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill" style="font-size: 0.6em;">Z 軸</span>
                     </div>
                     <ul class="list-group list-group-flush small mt-1 border-top" id="list-z"></ul>
+                </div>
+
+                {# Fix 9（審查 r3f H1）：手寫分類軸的白話存檔。只存檔，不呼叫模型、不自動生成立方體；
+                   黏在區塊底部，捲動時也看得到；狀態行說「未儲存／已儲存」。 #}
+                <div id="tax-save-bar" class="d-flex flex-wrap align-items-center gap-2 py-2 bg-white border-top" style="position: sticky; bottom: -1rem; z-index: 5;">
+                    <button type="button" id="btn-tax-save" class="btn btn-primary btn-sm" onclick="saveManualTaxonomy()" title="把你寫的三個軸與標籤存起來（快捷鍵 Ctrl+S）">
+                        <i class="bi bi-save" aria-hidden="true"></i> 儲存分類軸
+                    </button>
+                    <span id="tax-save-status" class="small" role="status" aria-live="polite"></span>
                 </div>
             </div>
         </div>
@@ -229,7 +238,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 <script src="https://cdn.plot.ly/plotly-2.27.0.min.js" integrity="sha384-Hl48Kq2HifOWdXEjMsKo6qxqvRLTYqIGbvlENBmkHAxZKIGCXv43H6W1jA671RzC" crossorigin="anonymous"></script>
-<script src="/static/js/paq_initial.js?v=0.5"></script>
-<script src="/static/js/paq_interact.js?v=0.8"></script>
-<script src="/static/js/paq_project.js?v=0.9"></script>
+<script src="/static/js/paq_initial.js?v=0.6"></script>
+<script src="/static/js/paq_interact.js?v=0.9"></script>
+<script src="/static/js/paq_project.js?v=1.0"></script>
 <script src="/static/js/cube_renderer.js?v=1.5"></script>

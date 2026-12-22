@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_project.js
-/* 路徑(./app/static/js/paq_project.js) #版本 v0.8（Fix 8 r3e M1：分類軸不完整時確認框列出缺什麼、鎖住定案鈕、可回去補） v0.7（r3a M4：轉正後開啟正式研究、正式研究顯示「下一步：找文獻」） #更版時間 20261219 */
+/* 路徑(./app/static/js/paq_project.js) #版本 v0.9（Fix 9 r3f H1：缺項說怎麼存、「回去補分類軸」焦點到「儲存分類軸」、正式研究隱藏存檔列） v0.8（Fix 8 r3e M1：分類軸不完整時確認框列出缺什麼、鎖住定案鈕、可回去補） v0.7（r3a M4：轉正後開啟正式研究、正式研究顯示「下一步：找文獻」） #更版時間 20261222 */
 /**
  * ==================================================================================
  * Roothinks-PAQ Project Manager (v0.5)從paq_interact.js v3.4 拆分 (1045 行 → 3 檔案)
@@ -424,6 +424,8 @@ function lockInterfaceForFormal() {
 
     if (btnFresh) btnFresh.classList.add('d-none');
     if (btnRefine) btnRefine.classList.add('d-none');
+    const saveBar = document.getElementById('tax-save-bar');  // Fix 9：正式研究的分類軸已固定，沒有東西可存
+    if (saveBar) saveBar.classList.add('d-none');
     if (btnCube) btnCube.classList.add('d-none');
     if (promoteBtn) promoteBtn.classList.add('d-none');
     
@@ -480,7 +482,7 @@ function showFormalNextStep() {
  * 之所以還是要鎖，是因為讓人打完一整段話才被 403 是更差的體驗。
  */
 function lockInterfaceForViewer() {
-    ['chat-input', 'btn-tax-fresh', 'btn-tax-refine', 'btn-run-cube'].forEach(id => {
+    ['chat-input', 'btn-tax-fresh', 'btn-tax-refine', 'btn-tax-save', 'btn-run-cube'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.disabled = true;
     });
@@ -513,7 +515,7 @@ function promoteMissingItems(taxonomy, dirty) {
         }
     });
     if (dirty) {
-        missing.push({axis: '', field: 'unsaved', text: '分類軸有還沒儲存的修改（轉正只會用已儲存的版本）'});
+        missing.push({axis: '', field: 'unsaved', text: '分類軸有還沒儲存的修改：先按「儲存分類軸」（或 Ctrl+S）再轉正（轉正只會用已儲存的版本）'});
     }
     return missing;
 }
@@ -557,7 +559,7 @@ function backToFixTaxonomy() {
         else if (target && target.field === 'tags') {
             const listEl = document.getElementById(`list-${target.axis}`);
             el = listEl ? (listEl.querySelector('input, button') || document.getElementById(`label-${target.axis}`)) : null;
-        } else if (target && target.field === 'unsaved') el = document.getElementById('btn-tax-refine');
+        } else if (target && target.field === 'unsaved') el = document.getElementById('btn-tax-save');  // Fix 9 r3f H1
         if (el) {
             el.scrollIntoView({block: 'center'});
             el.focus();

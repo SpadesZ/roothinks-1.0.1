@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_initial.js
-/* 路徑(./app/static/js/paq_initial.js) #版本 v0.4（r3a M4：唯讀快照提供「開啟正式研究」） #更版時間 20261212 */
+/* 路徑(./app/static/js/paq_initial.js) #版本 v0.5（Fix 9 r3f H1：「未儲存」徽章與存檔狀態行；唯讀快照也鎖存檔鈕） v0.4（r3a M4：唯讀快照提供「開啟正式研究」） #更版時間 20261222 */
 /**
  * ==================================================================================
  * Roothinks-PAQ Initial Setup & Layout Controller (v0.3)
@@ -226,7 +226,7 @@ async function enforceReadOnlyMode() {
             
             // 2. 禁用主要操作按鈕
             const actionButtons = [
-                'btn-tax-fresh', 'btn-tax-refine', 
+                'btn-tax-fresh', 'btn-tax-refine', 'btn-tax-save',
                 'btn-run-cube'
             ];
             actionButtons.forEach(id => {
@@ -336,49 +336,53 @@ function setupInputListeners() {
 }
 
 /**
- * 設定髒值狀態 (Dirty Flag)
- * @param {boolean} isDirty 
- */
-function setDirty(isDirty) {
-    taxonomyDirty = isDirty;
-    updateButtonStates();
-    
-    // 可選：在標題旁顯示未儲存提示 (Unsaved Changes Badge)
-    // 這裡實作一個簡單的視覺反饋
-    const headerTitle = document.querySelector('#panel-tax .panel-header span');
-    if (headerTitle) {
-        if (isDirty) {
-            if (!headerTitle.innerHTML.includes('*')) {
-                headerTitle.innerHTML += ' <span class="text-warning">*</span>';
-            }
-        } else {
-            headerTitle.innerHTML = headerTitle.innerHTML.replace(' <span class="text-warning">*</span>', '');
-        }
-    }
+ * 設定髒值狀態 (Dirty Flag)
+ * Fix 9（審查 r3f H1）：舊版要在 `#panel-tax .panel-header span` 後面加「*」，但標題是 <h2>，
+ * 所以從來沒顯示過。現在用標題裡的「未儲存」徽章與存檔列的狀態行（role=status）。
+ * @param {boolean} isDirty
+ * @param {boolean} [savedNow] 剛剛存到伺服器（狀態行顯示「已儲存」與時間）
+ */
+function setDirty(isDirty, savedNow = false) {
+    taxonomyDirty = isDirty;
+    updateButtonStates();
+    const badge = document.getElementById('tax-dirty-badge');
+    if (badge) badge.classList.toggle('d-none', !isDirty);
+    if (isDirty) setTaxSaveStatus('dirty');
+    else setTaxSaveStatus(savedNow ? 'saved' : '');
+}
+
+/** 存檔列的狀態行：dirty（未儲存）、saved（已儲存＋時間）、saving、error、''（清空）。 */
+function setTaxSaveStatus(state, detail) {
+    const el = document.getElementById('tax-save-status');
+    if (!el) return;
+    el.classList.remove('text-warning-emphasis', 'text-success', 'text-danger', 'text-muted');
+    if (state === 'dirty') {
+        el.textContent = '有未儲存的修改：按「儲存分類軸」或 Ctrl+S';
+        el.classList.add('text-warning-emphasis');
+    } else if (state === 'saved') {
+        const t = new Date();
+        const hhmm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+        el.textContent = `已儲存（${hhmm}）`;
+        el.classList.add('text-success');
+    } else if (state === 'saving') {
+        el.textContent = '儲存中…';
+        el.classList.add('text-muted');
+    } else if (state === 'error') {
+        el.textContent = '沒有存成功：' + (detail || '請稍後再試') + '。你寫的內容還在畫面上。';
+        el.classList.add('text-danger');
+    } else {
+        el.textContent = '';
+    }
 }
 
 /**
- * 根據狀態更新按鈕可用性 (Button A vs Button B) Fresh 生成與 Refine 優化的按鈕邏輯
- */
+ * 根據狀態更新按鈕可用性。
+ * Fix 9（審查 r3f H1）：有未儲存的修改時，主要動作是「儲存分類軸」；「AI 依我的修改優化」是真的 AI 補強
+ * （先預覽再採用），不再被標成存檔的地方。
+ */
 function updateButtonStates() {
-    const btnFresh = document.getElementById('btn-tax-fresh');
-    const btnRefine = document.getElementById('btn-tax-refine');
-    
-    if (!btnFresh || !btnRefine) return;
-
-    // 邏輯：
-    // Button A (Fresh): 隨時可用，但若 dirty 建議跳 Confirm
-    // Button B (Refine): 隨時可用 (只要有基礎資料即可 Refine)
-    
-    if (taxonomyDirty) {
-        btnRefine.classList.remove('btn-outline-success');
-        btnRefine.classList.add('btn-success', 'text-white'); // Highlight Refine
-        btnRefine.title = "您有未提交的修改，點此讓 AI 依據您的修改進行優化";
-    } else {
-        btnRefine.classList.remove('btn-success', 'text-white');
-        btnRefine.classList.add('btn-outline-success');
-        btnRefine.title = "基於當前內容進行優化";
-    }
+    const btnRefine = document.getElementById('btn-tax-refine');
+    if (btnRefine) btnRefine.title = 'AI 依你寫的軸向與標籤補強；先預覽，按「採用」才會取代';
 }
 
 // ==================================================================================

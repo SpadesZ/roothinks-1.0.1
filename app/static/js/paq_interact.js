@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_interact.js
-/* 路徑(./app/static/js/paq_interact.js) #版本 v4.1（r3a M4：立方體失敗依原因顯示白話訊息，不顯示 HTTP 代碼、不 console.error） #更版時間 20261212 */
+/* 路徑(./app/static/js/paq_interact.js) #版本 v4.2（Fix 9 r3f H1：白話的「儲存分類軸」只存檔不跑模型、Ctrl+S、離開提醒；「AI 依我的修改優化」改回真的 AI 補強並先預覽） v4.1（r3a M4：立方體失敗依原因顯示白話訊息） #更版時間 20261222 */
 /* v4.0（Round 3）：打字或增刪標籤不再默默鎖住「AI 全新生成」；全新生成一律先預覽、採用後可復原。 */
 /**
  * ==================================================================================
@@ -13,7 +13,7 @@
  * ==================================================================================
  * [v3.6 Critical Fix — 動態按鈕與純存檔通道]
  * 1. 新增: renderTaxonomyUI 內動態生成 "+ Add Tag" 按鈕，防止按鈕因 HTML 重繪而消失。
- * 2. 新增: saveManualTaxonomy() 專屬存檔通道，並攔截 Manual Modify 按鈕。
+ * 2. 新增: saveManualTaxonomy() 專屬存檔通道（Fix 9 起由「儲存分類軸」按鈕觸發，不再攔截 AI 按鈕、不再自動生成立方體）。
  * 3. 修正: runCubeTask 中傳送的 payload 參數精準校正為 labels 與 tags。
  * * [v0.1 Critical Fix — CubeRenderer 函式簽名修正]
  * cube_renderer.js v1.4 的 renderVoxels 期望 2 個參數: renderVoxels(containerId, { voxels: [...], axis_labels: {...} })
@@ -47,14 +47,8 @@ function escapeHtml(value) {
 // [v3.6 New] 事件攔截器與防呆 UI 鎖定機制
 // ==================================================================================
 document.addEventListener('DOMContentLoaded', () => {
-    // 攔截 Manual Modify 按鈕，阻斷原本打向 LLM 的舊邏輯，導向純存檔
-    const btnRefine = document.getElementById('btn-tax-refine');
-    if (btnRefine) {
-        btnRefine.onclick = (e) => {
-            e.preventDefault(); 
-            saveManualTaxonomy(); 
-        };
-    }
+    // Fix 9（審查 r3f H1）：舊版把「AI 依我的修改優化」攔截成「存檔＋自動生成立方體」，手寫分類軸沒有真正的存檔。
+    // 現在存檔是白話的「儲存分類軸」（#btn-tax-save，Ctrl+S 也可以），AI 按鈕回到真的 AI 補強（先預覽）。
 
     // 使用者打字只標記「有未儲存修改」。Round 3 起「AI 全新生成」一律先預覽、按採用才取代（可復原），
     // 不再偷偷把按鈕鎖起來（舊版鎖了又沒說原因，使用者以為壞掉）。
@@ -63,6 +57,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (input) {
             input.addEventListener('input', () => setDirty(true));
         }
+    });
+
+    // Ctrl+S／Cmd+S：存分類軸（不打開瀏覽器的「另存網頁」）。只在存檔鈕看得到、可以按時接手。
+    document.addEventListener('keydown', (e) => {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || String(e.key).toLowerCase() !== 's') return;
+        const btn = document.getElementById('btn-tax-save');
+        if (!btn || btn.disabled || btn.offsetParent === null) return;
+        e.preventDefault();
+        saveManualTaxonomy();
+    });
+
+    // 離開提醒：手寫的分類軸還沒存就離開（含導覽列連結、重新整理、關分頁）時，瀏覽器會先問。
+    window.addEventListener('beforeunload', (e) => {
+        if (!taxonomyDirty) return;
+        e.preventDefault();
+        e.returnValue = '';
     });
 });
 
@@ -168,59 +178,27 @@ function collectCurrentData() {
 }
 
 /**
- * [v3.6 New] 專屬手動儲存通道 (Manual Modify)
- * 繞過 AI，將使用者的修改直接覆寫至資料庫，並連鎖觸發 Cube 生成。
+ * 「儲存分類軸」（Fix 9，審查 r3f H1）：只把畫面上手寫的三個軸與標籤存到伺服器，然後說「已儲存」。
+ * 不呼叫任何模型、不自動生成立方體（舊版存檔後偷偷跑 task_2cubegen，又沒有任何「已儲存」的回饋）。
  */
+let _taxSaving = false;
 async function saveManualTaxonomy() {
-    const btnRefine = document.getElementById('btn-tax-refine');
-    const loading = document.getElementById('loading-taxonomy');
-    
-    if(btnRefine) btnRefine.disabled = true;
-    if(loading) loading.classList.remove('d-none');
-
+    if (_taxSaving) return;
+    const btnSave = document.getElementById('btn-tax-save');
+    _taxSaving = true;
+    if (btnSave) btnSave.disabled = true;
+    setTaxSaveStatus('saving');
     try {
-        const currentData = collectCurrentData();
-
-       // v3.7 增修起點 ======================================================
-        const res = await fetch('/api/paq/save_taxonomy', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                pid: currentPid,
-                labels: currentData.axis_labels,
-                tags: currentData.axis_tags
-            })
-        });
-        
-        // ==========================================
-        // [v3.7 Fix] 新增 HTTP 狀態碼防呆，避免解析 HTML 導致 SyntaxError
-        // ==========================================
-        if (!res.ok) {
-            throw new Error(`伺服器連線異常 (HTTP ${res.status})，確認後端存檔API已啟動。`);
-        }
-        // ==========================================
-        // 只有確定是 200 OK，才安全解析 JSON
-        const result = await res.json();    
-        // v3.7 增修終點 ==========================================       
-
-        if (result.success) {
-            console.log("[Save] Manual taxonomy saved successfully.");
-            setDirty(false);       
-            const btnFresh = document.getElementById('btn-tax-fresh');
-            if (btnFresh) btnFresh.disabled = false; // 解鎖 AI 按鈕
-            
-            // 存檔成功後，自動驅動 Task 2 重繪 3D Cube
-            runCubeTask();
-        } else {
-            throw new Error(result.message || 'Database save failed.');
-        }
-
+        await _persistTaxonomy(collectCurrentData());
+        setDirty(false, true);
+        RtUI.notify('已儲存分類軸。下一步：按「生成研究立方體」，或確認無誤後轉成正式研究。', 'success', {placement: 'bottom-start'});
     } catch (e) {
-        console.error(e);
-        RtUI.notify('儲存修改失敗: ' + e.message);
+        console.warn('[PAQ] save taxonomy failed', e);
+        setTaxSaveStatus('error', e.message);
+        RtUI.notify('分類軸沒有存成功：' + e.message + '。你寫的內容還在畫面上，可以再按一次「儲存分類軸」。', 'danger');
     } finally {
-        if(btnRefine) btnRefine.disabled = false;
-        if(loading) loading.classList.add('d-none');
+        _taxSaving = false;
+        if (btnSave) btnSave.disabled = false;
     }
 }
 
@@ -294,14 +272,16 @@ function _previewAxisBlock(axis, before, after) {
     return wrap;
 }
 
-function showTaxonomyPreview(data) {
+function showTaxonomyPreview(data, mode = 'fresh') {
     const box = document.getElementById('taxonomy-preview');
     if (!box) return;
     const before = _taxSnapshot();
     box.innerHTML = '';
     const title = document.createElement('div');
     title.className = 'fw-bold mb-1';
-    title.textContent = 'AI 產生了新的三個軸向（還沒有套用）';
+    title.textContent = mode === 'refine'
+        ? 'AI 依你寫的內容補強了三個軸向（還沒有套用）'
+        : 'AI 產生了新的三個軸向（還沒有套用）';
     const hint = document.createElement('div');
     hint.className = 'small text-muted mb-2';
     hint.textContent = '比較後再決定：採用會取代目前的軸向與標籤（之後仍可復原）；捨棄則保留你原本的內容。';
@@ -325,7 +305,7 @@ function showTaxonomyPreview(data) {
         try {
             await _persistTaxonomy(data);
             _applyTaxonomy(data);
-            setDirty(false);
+            setDirty(false, true);
             if (typeof CubeRenderer !== 'undefined') CubeRenderer.clear('cube-container');
             _hideTaxonomyPreview();
             RtUI.notify('已採用 AI 新版的軸向。下一步：按「生成研究立方體」。', 'success', {
@@ -333,10 +313,11 @@ function showTaxonomyPreview(data) {
                     try {
                         await _persistTaxonomy(before);
                         _applyTaxonomy(before);
-                        setDirty(false);
+                        setDirty(false, true);
                         RtUI.notify('已復原為原本的軸向。', 'success');
                     } catch (e) {
-                        RtUI.notify('復原失敗：' + e.message + '。你原本的內容仍顯示在畫面上，可按「AI 依我的修改優化」旁的儲存再試。', 'danger');
+                        RtUI.notify('復原失敗：' + e.message + '。你原本的內容仍顯示在畫面上，可以按「儲存分類軸」再存一次。', 'danger');
+                        setDirty(true);
                     }
                 } },
                 // r3a L3：右上角是「轉成正式研究」，提示放左下角才不會蓋住它。
@@ -351,13 +332,14 @@ function showTaxonomyPreview(data) {
         _hideTaxonomyPreview();
         RtUI.notify('已捨棄 AI 新版，保留你原本的內容。', 'info');
     }, 'btn-tax-preview-discard');
-    mk('再試一次', 'btn-outline-primary', () => runFreshPreview(), 'btn-tax-preview-retry');
+    mk('再試一次', 'btn-outline-primary', () => runFreshPreview(mode), 'btn-tax-preview-retry');
     box.appendChild(acts);
     box.classList.remove('d-none');
     accept.focus();
 }
 
-async function runFreshPreview() {
+async function runFreshPreview(mode = 'fresh') {
+    const refine = mode === 'refine';
     const btnFresh = document.getElementById('btn-tax-fresh');
     const btnRefine = document.getElementById('btn-tax-refine');
     const loading = document.getElementById('loading-taxonomy');
@@ -368,7 +350,9 @@ async function runFreshPreview() {
         const res = await fetch('/api/paq/run_task', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ pid: currentPid, task_id: 'task_1paqswot', input_data: { mode: 'fresh', preview: true } })
+            body: JSON.stringify({ pid: currentPid, task_id: 'task_1paqswot', input_data: refine
+                ? { mode: 'refine', preview: true, user_edits: _taxSnapshot() }
+                : { mode: 'fresh', preview: true } })
         });
         let result = {};
         try { result = await res.json(); } catch (e) { /* 非 JSON */ }
@@ -378,10 +362,10 @@ async function runFreshPreview() {
         showTaxonomyPreview({
             axis_labels: result.data.axis_labels || result.data.axis_definitions || {},
             axis_tags: result.data.axis_tags || {}
-        });
+        }, mode);
     } catch (e) {
-        console.warn('[PAQ] fresh preview failed', e);
-        RtUI.notify('AI 全新生成失敗：' + e.message + '。你目前的內容沒有被改動，可以稍後再試。', 'danger');
+        console.warn('[PAQ] taxonomy preview failed', mode, e);
+        RtUI.notify((refine ? 'AI 優化失敗：' : 'AI 全新生成失敗：') + e.message + '。你目前的內容沒有被改動，可以稍後再試。', 'danger');
         _hideTaxonomyPreview();
     } finally {
         if (loading) loading.classList.add('d-none');
@@ -393,7 +377,15 @@ async function runFreshPreview() {
  */
 async function runTaxonomyTask(mode = 'fresh') {
     if (mode === 'fresh') {
-        return runFreshPreview();
+        return runFreshPreview('fresh');
+    }
+    if (mode === 'refine') {
+        // Fix 9（審查 r3f H1）：真的 AI 補強（帶你寫的內容），和全新生成一樣先預覽、按採用才存。
+        const data = collectCurrentData();
+        if (!data.axis_labels.x && !data.axis_labels.y) {
+            if (!(await RtUI.confirm('目前的軸向名稱還是空的。建議先寫下一些想法，AI 才有東西可以優化。仍要繼續嗎？', {title: 'AI 優化', confirmLabel: '仍要優化'}))) return;
+        }
+        return runFreshPreview('refine');
     }
     const btnFresh = document.getElementById('btn-tax-fresh');
     const btnRefine = document.getElementById('btn-tax-refine');

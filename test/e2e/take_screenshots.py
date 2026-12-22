@@ -1,6 +1,6 @@
 # Roothinks source maintenance contract
 # 檔案路徑: test/e2e/take_screenshots.py
-# 建立時間: 2026-12-12 +08:00；版本: v1.2（Fix 8 r3e L1：寫作情境處理「插在游標處／取代」對話框；--strict；空構想轉正被擋的截圖）v1.1（Round 3 U1/U3；v1.1 r3a：寫作任務 T9、研究立方體與轉正、側欄比較、沒有研究的新帳號）
+# 建立時間: 2026-12-12 +08:00；版本: v1.3（Fix 9 r3f H1：手寫分類軸「未儲存／已儲存」兩張截圖，存檔改按「儲存分類軸」）v1.2（Fix 8 r3e L1：寫作情境處理「插在游標處／取代」對話框；--strict；空構想轉正被擋的截圖）v1.1（Round 3 U1/U3；v1.1 r3a：寫作任務 T9、研究立方體與轉正、側欄比較、沒有研究的新帳號）
 # 模組定位: UX 驗收截圖。對 e2e_server 的合成站（真的 app、假 LLM、暫存資料）走 UX_TASKS.md 的主要任務，
 #   每個主要畫面與狀態在 1280×800 與 390×844 各存一張 PNG，檔名 <nn>-<task>-<state>-<width>.png。
 # 主要責任:
@@ -272,8 +272,12 @@ def promote_shots(S, site, w, h):
         drv.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", label_x)
         label_x.clear()
         label_x.send_keys(good)
-        # 改過軸名要先存（轉正只用已儲存的分類軸）：這顆鈕存檔後接著生成立方體。
-        _click(drv, drv.find_element(By.ID, "btn-tax-refine"))
+        # 改過軸名要先存（轉正只用已儲存的分類軸）：Fix 9 起「儲存分類軸」只存檔，再按生成立方體。
+        S.shot(drv, 2, "paq", "manual-unsaved", w, "手寫分類軸：標題與存檔列都說「未儲存」，離開前會提醒")
+        _click(drv, drv.find_element(By.ID, "btn-tax-save"))
+        B.wait_for(drv, lambda d: "已儲存" in d.find_element(By.ID, "tax-save-status").text, 10)
+        S.shot(drv, 2, "paq", "manual-saved", w, "按「儲存分類軸」：只存檔，不呼叫模型，說「已儲存」")
+        _click(drv, drv.find_element(By.ID, "btn-run-cube"))
         B.wait_for(drv, lambda d: d.execute_script(
             "var c = document.getElementById('cube-container'); return !!(c && c.querySelector('.js-plotly-plot, canvas, svg'))"), 30)
         S.shot(drv, 2, "paq", "cube", w, "研究立方體（合成資料）")
