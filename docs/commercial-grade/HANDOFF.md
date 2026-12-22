@@ -13,6 +13,7 @@
 - 擁有者 rickiekuo 要先 audit。**不要合併、不要推到 main 或預設分支。**
 - 沒有開 PR。要不要開 PR，或要不要合併，由擁有者決定。
 - Roothinks：目前的輪次、最後一個改程式或 SAI 的 commit、CI 與下一步都只看 `PROJECT_STATE.md`（§2、§5、§7）；本檔不再寫會過時的輪次。通過門檻依 Owner 決策 OD-16 是連續兩位不同的全新審查者各自 >95 且無 Critical／High（程式審查與 SAI 稽核都一樣）。
+  Fix 9（2026-12-22）處理了 Round 3 審查 f 與 SAI 審查 r6 的發現（逐項見 `PROJECT_STATE.md` §7）；最後一個改程式或 SAI 的 commit `6954d6e`，CI run 50989405259 五個 job 都是 success（dependency-audit 只報告，新找到兩個 advisory，見 `PROJECT_STATE.md` §6）。第一次部署怎麼建立管理者見下面 §4。
   Fix 8（2026-12-19）處理了 Round 3 審查 e 與 SAI 審查 r5 的發現（逐項見 `PROJECT_STATE.md` §7）；最後一個改程式或 SAI 的 commit `c6f3b77`（SAI 文字最後改動 `b646166`），CI run 50500713991 五個 job 都是 success。2026-12-14 的歷史改寫讓文件裡較早的 SHA 都換了新的：對照表在 `SHA_MAP_2026-12-14.md`。
   Fix 7（2026-12-12；SHA 是改寫前的）處理了 Round 3 審查 d 與 SAI 審查 r4 的發現（逐項見 `PROJECT_STATE.md` §7）；最後一個改程式或 SAI 的 commit `ae4b6a6`，CI run 49010248870 五個 job 都是 success（Fix 6 是 `2b9832a`、run 48995337119）。本機沒有 Chrome，Chrome 只在 CI 的 e2e job 跑。本機跑瀏覽器測試的方法（WebKitGTK＋xvfb、CDN 被擋時的說明）見下面第 3 節與 `PROJECT_STATE.md` §13。
 
