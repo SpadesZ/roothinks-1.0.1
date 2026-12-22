@@ -148,7 +148,7 @@ async function loadPaqStatus() {
                             } else if (typeof en === 'string') {
                                 piName = en;
                             } else {
-                                piName = n.full || n.display || '未填寫負責人';
+                                piName = n.full || n.display || '未填寫';
                             }
                         } else if (typeof n === 'string') {
                             piName = n; // 單純字串
@@ -167,11 +167,11 @@ async function loadPaqStatus() {
 
         // 最終型別防呆：確保物件被轉化為乾淨的字串
         if (typeof piName === 'object' && piName !== null) {
-            piName = piName.zh || piName.en || piName.full || piName.display || '未填寫負責人';
+            piName = piName.zh || piName.en || piName.full || piName.display || '未填寫';
         }
         
         if (!piName || piName === 'Unknown' || piName === '[object Object]' || piName.trim() === '') {
-            piName = '未填寫負責人';
+            piName = '未填寫';
         }
 
         document.getElementById('header-pi').textContent = piName;

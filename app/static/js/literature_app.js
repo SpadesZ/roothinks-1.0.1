@@ -691,6 +691,7 @@ window.literatureApp = {
                 RtUI.notify(`已上傳「${file.name}」。下一步：在下方清單按「文獻解析」。`, 'success');
                 this.loadPipelineTable();
                 window.literatureLibrary?.loadLibrary();
+                window.literatureOrigins?.loadFileList();  // Fix 9 r3f L1：步驟 3「已上傳的檔案」也要更新
             } else {
                 RtUI.notify('上傳失敗: ' + data.message);
                 window.recoverLiteratureUpload?.(data,formData.get('pid'));

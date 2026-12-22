@@ -41,3 +41,13 @@ def test_page_copy_has_no_internal_codes(page):
 def test_study_init_failure_does_not_show_a_stack_trace():
     src = (TPL / "study.html").read_text(encoding="utf-8")
     assert "${error.stack}" not in src and "${error.message}" not in src, "初始化失敗頁把錯誤堆疊／訊息直接給使用者看"
+
+
+def test_new_study_header_and_study_badge_use_plain_words():
+    """Fix 9（審查 r3f L3）：PAQ 頁首已有「負責人」標籤，值不再重複寫成「未填寫負責人」；
+    Study 的檢視徽章不用「尚未開啟」這種說法。"""
+    js = TPL.parent / "static" / "js"
+    paq = (js / "paq_project.js").read_text(encoding="utf-8")
+    assert "未填寫負責人" not in paq, "PAQ 頁首顯示「負責人 未填寫負責人」"
+    for src in ((TPL / "study.html").read_text(encoding="utf-8"), (js / "study_view.js").read_text(encoding="utf-8")):
+        assert "尚未開啟" not in src, "Study 的徽章仍寫「尚未開啟」"

@@ -6,6 +6,10 @@
     const el = id => document.getElementById(id);
     const message = value => { el('collaboration-message').textContent = value; };
     const labels = {pending:'待接受',accepted:'已接受',revoked:'已撤銷',declined:'已婉拒'};
+    // Fix 9（審查 r3f L2）：角色、事件與時間用白話，不顯示 editor／created 與帶微秒的 ISO 時間。
+    const roleLabels = {viewer:'檢視者',editor:'編輯者',coauthor:'共同作者',owner:'負責人'}, actionLabels = {created:'建立',accepted:'接受',declined:'婉拒',revoked:'撤銷'};
+    const when = value => { const raw = String(value || ''); const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(raw) ? raw : raw + 'Z');  // 伺服器存 UTC
+        return Number.isNaN(d.getTime()) ? raw.replace('T', ' ').slice(0, 16) : d.toLocaleString('zh-TW', {hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'}); };
     async function api(path, body) {
         const response = await fetch(path, {method:body === undefined ? 'GET':'POST',
             headers:{'Content-Type':'application/json','X-CSRFToken':el('collaboration-csrf').value},
@@ -29,10 +33,10 @@
         for (const row of rows) {
             const card = document.createElement('div'); card.className = 'border rounded p-3 mb-2';
             const title = document.createElement('p');
-            title.textContent = `${row.pid} · ${row.invited_email} · ${row.kind === 'professor'?'教授審閱':'團隊協作'} · ${row.role}${row.sections.length?' / '+row.sections.join(', '):''} · ${labels[row.status] || row.status}${row.expired && row.status === 'pending'?'（邀請碼期限已過）':''}`;
+            title.textContent = `${row.pid} · ${row.invited_email} · ${row.kind === 'professor'?'教授審閱':'團隊協作'} · ${roleLabels[row.role] || row.role}${row.sections.length?' / '+row.sections.join(', '):''} · ${labels[row.status] || row.status}${row.expired && row.status === 'pending'?'（邀請碼期限已過）':''}`;
             card.append(title);
             const history = document.createElement('p'); history.className = 'small text-muted';
-            history.textContent = row.history.map(event => `${event.action} ${event.created_at}${event.detail.reason?'：'+event.detail.reason:''}`).join(' → ');
+            history.textContent = row.history.map(event => `${actionLabels[event.action] || event.action} ${when(event.created_at)}${event.detail.reason?'：'+event.detail.reason:''}`).join(' → ');
             card.append(history);
             if (inbox && row.status === 'pending' && !row.expired) {
                 const code = document.createElement('input'); code.type = 'password'; code.autocomplete = 'off'; code.className = 'form-control'; code.placeholder = '邀請者另行交付的邀請碼'; code.setAttribute('aria-label','一次性邀請碼'); card.append(code);

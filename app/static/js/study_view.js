@@ -829,7 +829,7 @@ class StudyView {
                 this.modeBadge.textContent = '比較矩陣';
             } else {
                 this.modeBadge.className = 'badge bg-secondary';
-                this.modeBadge.textContent = '尚未開啟';
+                this.modeBadge.textContent = '還沒打開文獻或比較';
             }
         }
     }

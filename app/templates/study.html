@@ -250,7 +250,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
         <div id="matrix-pane" class="d-flex flex-column position-relative" style="background-color: #f8f9fa;">
             <div class="bg-white border-bottom p-2 d-flex justify-content-between align-items-center shadow-sm matrix-toolbar">
                 <div class="d-flex align-items-center gap-2">
-                    <span id="matrix-mode-badge" class="badge bg-secondary"><i class="bi bi-display me-1"></i>尚未開啟</span>
+                    <span id="matrix-mode-badge" class="badge bg-secondary"><i class="bi bi-display me-1"></i>還沒打開文獻或比較</span>
                     <div class="btn-group btn-group-sm" role="group" aria-label="Study display mode">
                         <button id="btn-view-matrix" class="btn btn-outline-primary" onclick="window.studyView.switchToMatrixView()">
                             <i class="bi bi-grid-3x3-gap me-1"></i>比較矩陣
@@ -404,7 +404,7 @@ Study 的 Matrix/Fulltext 內嵌切換為階段性方案，後續請由人類團
     window.STUDY_REVIEW_SCOPE = {{ 'true' if review_scope else 'false' }};
 </script>
 <script src="{{ url_for('static', filename='js/study_split_prefs.js') }}?v=1.0"></script>
-<script src="{{ url_for('static', filename='js/study_view.js') }}?v=4.4"></script>
+<script src="{{ url_for('static', filename='js/study_view.js') }}?v=4.5"></script>
 <script src="{{ url_for('static', filename='js/study_core.js') }}?v=3.6"></script>
 <script src="{{ url_for('static', filename='js/study_chat.js') }}?v=2.0"></script>
 <script src="{{ url_for('static', filename='js/study_evidence.js') }}?v=1.2"></script>
