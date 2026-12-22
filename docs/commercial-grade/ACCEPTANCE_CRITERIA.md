@@ -68,7 +68,8 @@ Phase 1~4 的條件在進入該 phase 前補上（見下方）。
 <!-- 2026-12-12 SAI agent：下面的 Round 2 與 Round 3 兩節，從專案外的 root-phases/acceptance-criteria.md（2026-12-11 14:37Z 版）一字不改搬入，讓有約束力的條件都在 repo 內。沒有改寫、放寬或刪除任何條件。
      2026-12-12 Fix 6 修正代理：依 Owner 決策 OD-16（2026-12-12 15:04 UTC，原話「改成95分」），把兩處「通過」與輪數上限同步成專案外原檔的新文字（2026-12-12 15:45Z 版，sha256 67068e4d4c6683eacdddd746e302f0cf2dcc4dc90b9194a4030474b0dc7a3ff6），一字不改：門檻 >90 → >95、不設輪數上限但連續兩輪沒有進步就停下回報。只加嚴，沒有放寬或刪除其他條件；SAI 的登錄是 v1.2.0 提議稿 PA-07（§19.2）。
      2026-12-19 分支改名（`a512954`，OD-18）：G1 的分支名稱照專案外原檔（2026-12-19 12:59Z 版，sha256 4d62ed02e635602b82b5b9f760f2630153e347d9c4e0cb369cb8b6ce92dc8344）同步成 `commercial-grade-20261211`，只改名稱、不改條件（Fix 8 補記，SAI 審查 r5 L1）。
-     2026-12-19 Fix 8 註：G7 的凍結版本「RT b0e68bc」是 2026-12-14 歷史改寫前的 SHA（OD-17），改寫後同一個 tree 是 ba95f51（docs/commercial-grade/SHA_MAP_2026-12-14.md）；條文照原檔不改。 -->
+     2026-12-19 Fix 8 註：G7 的凍結版本「RT b0e68bc」是 2026-12-14 歷史改寫前的 SHA（OD-17），改寫後同一個 tree 是 ba95f51（docs/commercial-grade/SHA_MAP_2026-12-14.md）；條文照原檔不改。
+     2026-12-22 Fix 9 註（SAI 審查 r6 I1）：專案外原檔在 2026-12-19 15:08Z 由協調者在 G7 加註「（12-14 改寫歷史後同內容的 commit 是 ba95f51）」（sha256 153944d0…，v1.2.0 提議 §17.1）；這裡逐字同步。只加註，沒有改寫、放寬或刪除任何條件。 -->
 
 ---
 
@@ -79,7 +80,7 @@ Round 1（G1–G5、R0/D0/A0/M0、R1、D2、A3、M4）仍然有效；Round 2 加
 
 ## 共同條件（每個 repo）
 - G6 獨立審查裡這個 repo 的每一條 Critical / High / Medium 發現都要修好。只有 Low 可以延後，延後要寫理由。任何「不修」都要寫進 REPORT 第 5 節給擁有者決定，並且不能是 Critical / High。
-- G7 每個修正都有回歸測試，而且要證明在「凍結版本」（RT b0e68bc / DTM c912828 / ASR 31b1cfe / RM 68bdbcd）上會失敗，失敗原因必須是行為錯誤，不能只是「模組不存在」或 import 錯誤。證據寫進 commit message 或 PHASE_RESULTS。
+- G7 每個修正都有回歸測試，而且要證明在「凍結版本」（RT b0e68bc（12-14 改寫歷史後同內容的 commit 是 ba95f51） / DTM c912828 / ASR 31b1cfe / RM 68bdbcd）上會失敗，失敗原因必須是行為錯誤，不能只是「模組不存在」或 import 錯誤。證據寫進 commit message 或 PHASE_RESULTS。
 - G8 repo 內每一個部署入口（所有 compose 檔、啟動腳本、.cmd/.ps1/.sh 啟動器、override 檔）都要安全：只綁 127.0.0.1 或強制驗證；普通的 `docker compose up` 不能進 dev 模式或關驗證。要有測試掃描這些檔案。
 - G9 文件說法要和程式一致：REPORT / PHASE_RESULTS / HANDOFF / SECURITY 裡被審查指出誇大或錯誤的說法都要改正。
 - G10 CI 跑到所有新測試；DTM 要 Linux 和 Windows 都過。CI 加上依賴漏洞掃描（pip-audit 或同等工具，至少產出報告）。

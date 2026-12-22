@@ -9,13 +9,13 @@
 
 | 項目 | 內容 |
 |---|---|
-| 提議版本 | v1.2.0（提議稿，2026-12-12），**修訂 5**（2026-12-19，Fix 8：記錄 2026-12-14 歷史改寫與 2026-12-19 分支改名的勘誤，加 PA-08：不得有 AI 署名；§19.3、§19.4）。修訂 4（2026-12-12，Fix 7：§17.1 加稽核說明 `sai-audit-brief.md` 的 sha256；§18 C-06 已處理）。修訂 3（2026-12-12，Fix 6：§16 不再寫審查進度、OD-15 時間標 UTC；加 PA-07：通過門檻依 OD-16 提高到 >95，只加嚴）。修訂 2＝加 PA-06、記入 OD-15（`adc007f`）；修訂 1＝SAI 審查 r1 的修正（`00f726a`、`5efcb78`）。 |
+| 提議版本 | v1.2.0（提議稿，2026-12-12），**修訂 6**（2026-12-22，Fix 9：PA-08 檢查寫明例外——機器路徑與已推送歷史訊息裡的分支萬用字元 `claude/**` 不算 AI 署名、不得為此改寫已推送的歷史；§12 加 OD-19；§16 補 PA-08、OD-17～OD-19 與數量；§17.1 重量專案外來源；§3 行號改成常數名；§19.3 [verified] 句更正；§19.5）。修訂 5（2026-12-19，Fix 8：記錄 2026-12-14 歷史改寫與 2026-12-19 分支改名的勘誤，加 PA-08：不得有 AI 署名；§19.3、§19.4）。修訂 4（2026-12-12，Fix 7：§17.1 加稽核說明 `sai-audit-brief.md` 的 sha256；§18 C-06 已處理）。修訂 3（2026-12-12，Fix 6：§16 不再寫審查進度、OD-15 時間標 UTC；加 PA-07：通過門檻依 OD-16 提高到 >95，只加嚴）。修訂 2＝加 PA-06、記入 OD-15（`adc007f`）；修訂 1＝SAI 審查 r1 的修正（`00f726a`、`5efcb78`）。 |
 | 前一版 | v1.1.2（[科學完整性建議](roothinks_SAI_v1.1.2_2026-10-24.md)），承接凍結的 [v1.1.0](roothinks_SAI_v1.1.0_2026-10-23.md) 與 [v1.1.1](roothinks_SAI_v1.1.1_2026-10-24.md)。三份都**不改**。 |
 | 提議者 | SAI agent（依 Owner 2026-12-12 07:54Z 治理規則 OD-12） |
 | 規格基準 SHA | 有效條款檔（v1.1.0 的 md 與 pdf、v1.1.1、v1.1.2）最後一次改動在 `900394e`（2026-10-24）。可重現的指令（要完整歷史；`git rev-parse --is-shallow-repository` 必須是 `false`，淺層 clone 先 `git fetch --unshallow`，否則會量到 clone 邊界的合併 commit，舊記錄的 `a0f0c32` 就是這樣來的）：`git log -1 --format=%h -- docs/spec/roothinks_SAI_v1.1.0_2026-10-23.md docs/spec/roothinks_SAI_v1.1.0_2026-10-23.pdf docs/spec/roothinks_SAI_v1.1.1_2026-10-24.md docs/spec/roothinks_SAI_v1.1.2_2026-10-24.md`。blob（`git rev-parse HEAD:<路徑>`）：v1.1.0 md `0650fc3307133df081184b9f73cc1e7aee598026`、v1.1.0 pdf `f7caf683fda3c890557d7539fb96788b31ecebee`、v1.1.1 `46c4b75d98bc4c0203cecc49f8eb81f9c228f7bc`、v1.1.2 `75b9e319508062b97e69101410890bfba9d69a85`。`docs/SAI.md` 是入口與登錄表（不是條款檔），它的 blob 與最後改動 commit 記在 PROJECT_STATE.md §1。 |
 | 適用分支 | `commercial-grade-20261211`（2026-12-19 改名，OD-18；之前叫 `claude/commercial-grade-20261211`，同一條歷史）（起點 `codex/integration-hotfix-r7-20261102` @ `a0f0c32`；2026-12-14 歷史改寫後同一個 tree 是 `1b5c2ac`，見 [SHA 對照表](../commercial-grade/SHA_MAP_2026-12-14.md)） |
 | Owner 核准 | **未核准** |
-| 本檔修改紀錄 | 2026-12-12 初稿（`0f1b6e6`）；2026-12-12 依 SAI 獨立審查 r1（專案外 `reviews/sai-roothinks-r1.md`，85 分）修正：規格 SHA 改成可重現的定義、§6 加不變條件 9、§10 不重抄評分權重、§11 發佈關卡用詞、§12 加 OD-13 與 Owner 原話、§13 加禁止條款 12、§16 逐條對照改指向驗收矩陣、§17 prereg 權威用詞與專案外規範來源、§18 C-04 已更正。2026-12-12 修訂 2（Fix 5，依 SAI 獨立審查 r2，專案外 `reviews/sai-roothinks-r2.md`，83 分）：§12 加 OD-15 與逐字原話、寫明 v1.1.1／v1.1.2「已核准」的實際依據、OD-13 不再把改寫的句子放進引號；§13 加第 13 條（PA-06）；§16 加 OD-15、PA-06，v1.1.x 需求改指向驗收矩陣的測試函式對照；§17.1 更新 OWNER_DECISIONS.md 的 sha256；§19.1 是 PA-06 的修訂紀錄。2026-12-12 修訂 3（Fix 6，依 SAI 獨立審查 r3，專案外 `reviews/sai-roothinks-r3.md`）：§16「執行狀態」欄不再抄審查輪次、分數與「待審查」，改指向 PROJECT_STATE.md（r3 M1）；§12 OD-15 的時間標成 UTC，和 OWNER_DECISIONS.md 一致（r3 L1）；依 Owner 決策 OD-16（2026-12-12 15:04 UTC，「改成95分」）加提議 PA-07：§8、§10 的通過門檻由 >90 改成 >95、不設輪數上限，並寫明 SAI 治理稽核用同一門檻（§19.2 有第 7 節欄位），§12 加 OD-16、§16 加 OD-16 與 PA-07、§17.1 更新 OWNER_DECISIONS.md 與驗收條件原檔的 sha256。只加嚴，沒有放寬任何條件；v1.1.x 條款內容不變。**仍是提議，狀態不變。** 2026-12-12 修訂 4（Fix 7，依 SAI 獨立審查 r4，專案外 `reviews/sai-roothinks-r4.md`）：§17.1 加一列專案外稽核說明 `root-phases/sai-audit-brief.md`（九項權重的來源）與它的 sha256（r4 L2）；§18 C-06（README 的 Python 版本與規格依據）改為已處理：PROJECT_STATE.md §4 把 README.md 指給 SAI 維護者，README 改成指向 SAI.md §0 並寫明 3.12 開發基線（r4 L6）。只改文件權威與來源登錄，沒有改任何條件。**仍是提議，狀態不變。** 2026-12-19 `a512954`（分支改名，OD-18）把本表「適用分支」的名稱改成新名稱，當時沒有寫修改紀錄（SAI 審查 r5 L1），在此補記：只改分支名稱，不改條件。2026-12-19 修訂 5（Fix 8，依 SAI 獨立審查 r5，專案外 `reviews/sai-roothinks-r5.md`）：勘誤——2026-12-14 依 OD-17 改寫了分支歷史（tree 不變、SHA 全換新），本檔與 SAI.md 裡改寫前的 SHA 保留原文，新舊對照放在 `docs/commercial-grade/SHA_MAP_2026-12-14.md`；本表「適用分支」與 §3 加上改寫後的 SHA；§12 加 OD-17、OD-18；§13 加第 14 條（PA-08，提議）；§17.1 四份專案外來源重量 sha256（舊值保留）；§19.3 是 PA-08 的修訂紀錄，§19.4 是勘誤的修訂紀錄。沒有改任何條件。**仍是提議，狀態不變。** |
+| 本檔修改紀錄 | 2026-12-12 初稿（`0f1b6e6`）；2026-12-12 依 SAI 獨立審查 r1（專案外 `reviews/sai-roothinks-r1.md`，85 分）修正：規格 SHA 改成可重現的定義、§6 加不變條件 9、§10 不重抄評分權重、§11 發佈關卡用詞、§12 加 OD-13 與 Owner 原話、§13 加禁止條款 12、§16 逐條對照改指向驗收矩陣、§17 prereg 權威用詞與專案外規範來源、§18 C-04 已更正。2026-12-12 修訂 2（Fix 5，依 SAI 獨立審查 r2，專案外 `reviews/sai-roothinks-r2.md`，83 分）：§12 加 OD-15 與逐字原話、寫明 v1.1.1／v1.1.2「已核准」的實際依據、OD-13 不再把改寫的句子放進引號；§13 加第 13 條（PA-06）；§16 加 OD-15、PA-06，v1.1.x 需求改指向驗收矩陣的測試函式對照；§17.1 更新 OWNER_DECISIONS.md 的 sha256；§19.1 是 PA-06 的修訂紀錄。2026-12-12 修訂 3（Fix 6，依 SAI 獨立審查 r3，專案外 `reviews/sai-roothinks-r3.md`）：§16「執行狀態」欄不再抄審查輪次、分數與「待審查」，改指向 PROJECT_STATE.md（r3 M1）；§12 OD-15 的時間標成 UTC，和 OWNER_DECISIONS.md 一致（r3 L1）；依 Owner 決策 OD-16（2026-12-12 15:04 UTC，「改成95分」）加提議 PA-07：§8、§10 的通過門檻由 >90 改成 >95、不設輪數上限，並寫明 SAI 治理稽核用同一門檻（§19.2 有第 7 節欄位），§12 加 OD-16、§16 加 OD-16 與 PA-07、§17.1 更新 OWNER_DECISIONS.md 與驗收條件原檔的 sha256。只加嚴，沒有放寬任何條件；v1.1.x 條款內容不變。**仍是提議，狀態不變。** 2026-12-12 修訂 4（Fix 7，依 SAI 獨立審查 r4，專案外 `reviews/sai-roothinks-r4.md`）：§17.1 加一列專案外稽核說明 `root-phases/sai-audit-brief.md`（九項權重的來源）與它的 sha256（r4 L2）；§18 C-06（README 的 Python 版本與規格依據）改為已處理：PROJECT_STATE.md §4 把 README.md 指給 SAI 維護者，README 改成指向 SAI.md §0 並寫明 3.12 開發基線（r4 L6）。只改文件權威與來源登錄，沒有改任何條件。**仍是提議，狀態不變。** 2026-12-19 `a512954`（分支改名，OD-18）把本表「適用分支」的名稱改成新名稱，當時沒有寫修改紀錄（SAI 審查 r5 L1），在此補記：只改分支名稱，不改條件。2026-12-19 修訂 5（Fix 8，依 SAI 獨立審查 r5，專案外 `reviews/sai-roothinks-r5.md`）：勘誤——2026-12-14 依 OD-17 改寫了分支歷史（tree 不變、SHA 全換新），本檔與 SAI.md 裡改寫前的 SHA 保留原文，新舊對照放在 `docs/commercial-grade/SHA_MAP_2026-12-14.md`；本表「適用分支」與 §3 加上改寫後的 SHA；§12 加 OD-17、OD-18；§13 加第 14 條（PA-08，提議）；§17.1 四份專案外來源重量 sha256（舊值保留）；§19.3 是 PA-08 的修訂紀錄，§19.4 是勘誤的修訂紀錄。沒有改任何條件。**仍是提議，狀態不變。** 2026-12-22 修訂 6（Fix 9，依 SAI 獨立審查 r6，專案外 `reviews/sai-roothinks-r6.md`）：§13 第 14 條（PA-08）寫明檢查指令的例外：機器路徑與已推送的歷史 commit 訊息裡的 CI 分支萬用字元 `claude/**`（`055ab1a`）不算 AI 署名，不得為了這種命中改寫已推送的歷史（r6 M1）；§19.3 的 [verified] 句改成實際的檢查結果（r6 M1）；§12 加 OD-19；§16 加 PA-08 一列、Owner 決策列加 OD-17、OD-18、OD-19、數量段落補修訂 5 與修訂 6（r6 L2）；§3 的 `MODULE_ORDER` 改用常數名、註明行號是 `ff2a0bf` 時的位置（r6 L5）；§17.1 重量專案外來源的 sha256（舊值保留；r6 I1）；§19.5 是本修訂的第 7 節欄位。只放寬了 PA-08 的**檢查指令**對歷史訊息裡分支名稱的誤判，規則本身（不得有 AI 作者、提交者、Co-Authored-By、Generated with）一字不減；沒有改任何驗收條件。**仍是提議，狀態不變。** |
 | 動態進度 | 不寫在本檔。唯一動態入口是 repo 根目錄的 [PROJECT_STATE.md](../../PROJECT_STATE.md)。 |
 
 ### 0.1 各部分的啟用狀態
@@ -62,7 +62,7 @@
 
 ## 3. 系統架構與模組邊界
 
-（以下已在 `a730263` 的程式中核對，路徑可直接查。2026-12-12 在 `ff2a0bf` 重核（這兩個是 2026-12-14 歷史改寫前的 SHA；改寫後同一份內容是 `a1a04cc`、`72ec230`，見 [SHA 對照表](../commercial-grade/SHA_MAP_2026-12-14.md)）：`MODULE_ORDER`（`app/core_pro/workflow_status.py:18`）、`app/orchestration` 只被 `app/llm_service/ptsc_bridge.py` 匯入、三個網路 adapter 都有 `REPORTS_ATTEMPTS = True`，都沒變。）
+（以下已在 `a730263` 的程式中核對，路徑可直接查。2026-12-12 在 `ff2a0bf` 重核（這兩個是 2026-12-14 歷史改寫前的 SHA；改寫後同一份內容是 `a1a04cc`、`72ec230`，見 [SHA 對照表](../commercial-grade/SHA_MAP_2026-12-14.md)）：`MODULE_ORDER`（`app/core_pro/workflow_status.py` 的常數；`ff2a0bf` 時在第 18 行，之後的 commit 會讓行號偏移，以常數名為準，修訂 6）、`app/orchestration` 只被 `app/llm_service/ptsc_bridge.py` 匯入、三個網路 adapter 都有 `REPORTS_ATTEMPTS = True`，都沒變。）
 
 - **應用程式**：Flask ＋ Socket.IO（`main.py`、`app/__init__.py`）。正式映像以 gunicorn（eventlet）啟動，預設 1 個 worker（`Dockerfile`）。
 - **模組**：`app/core_pro/{paq,literature,study,manuscript}`；Submit 路由在 `app/routes.py`（`/submit`），Word 匯出在
@@ -203,6 +203,7 @@
 | OD-16 | 2026-12-12 15:04（UTC） | 通過門檻提高：程式審查與 SAI 稽核都要連續兩位不同的全新審查者各自 >95 且無 Critical／High 才算通過（原本 >90）；91–95 分不再算通過；取消 5 輪上限，繼續修，但某個 repo 連續兩輪沒有進步就停下回報；這個門檻不得降低。寫進 SAI 的文字是提議 PA-07（§19.2）；門檻本身依本決策即時運作，和 OD-08 一樣 | 「改成95分」 |
 | OD-17 | 2026-12-14（Owner 在主聊天室說，由主聊天室的 Claude 轉述；依 OWNER_DECISIONS.md） | 推上 GitHub 的東西都不得有 AI 署名：不得有 AI 作者或提交者、不得有 Co-Authored-By、不得有「Generated with Claude Code」。主聊天室隨後改寫了四個 repo 工作分支的歷史（tree 不變、SHA 全換新；本 repo 的對照表在 `docs/commercial-grade/SHA_MAP_2026-12-14.md`）。寫進 SAI 的禁止條文是提議 PA-08（§13 第 14 條、§19.3）；規則本身依本決策即時運作 | 「以後所有推上GitHub的都不準有Ai署名」 |
 | OD-18 | 2026-12-19 12:57（UTC） | 檢查每個 commit 的作者與提交者，任何 AI 身分改成 Owner；工作分支改名，名稱不再含「claude」（新分支 `commercial-grade-20261211`；舊分支保留到 Owner 同意刪除）；之後繼續第 5 輪 | 「同意 改完就可以開始你剛剛要做的動作了」（回答協調者「檢查作者並改分支名稱」的提議） |
+| OD-19 | 2026-12-22 05:35（UTC；Owner 在主聊天室說，由主聊天室的 Claude 轉述；依 OWNER_DECISIONS.md） | 第 6 輪後暫停，恢復時選方案 1：四個系統都繼續修，即使 DTM、ASR、Rootmedicals 連續兩輪沒有進步（OD-16 的「連續兩輪沒進步就停下回報」已回報，Owner 選擇繼續；Roothinks 第 6 輪也沒有進步，同樣繼續）。決策的 Rootmedicals 部分（沒有明確否定的出血字詞至少給黃燈）不適用本 repo | 「Great 那你可以繼續做了 root那邊的」（回答「1 全部繼續修 / 2 只修 Roothinks」，方案 1 是建議的那個） |
 | 既有 | 2026-10 | v1.1.0 凍結；v1.1.1、v1.1.2 標「規範，已核准」（SAI.md §0） | **repo 裡沒有 Owner 原話、日期或核准範圍。** 實際依據只有：三份條款檔都由 repo 擁有者的 `SpadesZ` 帳號提交（v1.1.0 `60cf9f7` 2026-10-23；v1.1.1 `52f7287` 2026-10-24；v1.1.2 `582e646`、`900394e` 2026-10-24）。這不符合 §14 第 2 點「核准要留下原話、日期、範圍」；在 Owner 確認前**不改變**它們的效力，只寫明依據，並請 Owner 確認（PROJECT_STATE.md §8）[verified：`git log --format='%h %ad %an' -- docs/spec/…`] |
 
 不適用本 repo：OD-11（ASR 工作搬到 Owner 私人 repo、不保留 LAVASR 工作分支）與 OD-14（Rootmedicals 的新 repo 與公開狀態）只關於那兩個系統；
@@ -226,7 +227,7 @@ OD-13 的另一部分（移植後刪掉 LAVA-Cowork/rootmedicals 的工作分支
 12. 不得改動 LAVA-Cowork 群組的任何 repo（OD-13）；只在 Owner 私人的 `SpadesZ/roothinks-1.0.1` 工作，動手前用 `git remote -v` 核對。
 13. **（PA-06，提議；Owner 核准啟用 SAI 的版本之後才生效）** 每一個做實作或審查的代理（含子代理、修正者、審查者）開始工作前，先照 PROJECT_STATE.md §13 的接手順序讀**有效的** SAI（SAI.md §0 標「規範」的版本，加上 Owner 核准啟用的部分），工作內容要對齊它。發現程式、文件、測試或任務說明和有效 SAI 不一致時，只能二選一：當成缺陷修正（附先紅的測試），或寫成提議的 SAI 修訂交給 Owner；不得默默改變行為或規格，也不得放寬條件（OD-15 (c)）。
 
-14. **（PA-08，提議；規則本身依 OD-17 即時運作，寫進 SAI 的文字在 Owner 核准啟用之後才是規範）** 推上 GitHub 的任何 commit 或 PR 都不得有 AI 署名：作者與提交者不得是 AI 身分；commit 訊息與 PR 說明不得有 AI 的 `Co-Authored-By`、「Generated with Claude Code」或其他 AI 名稱。作者與提交者用 Owner 的帳號（`SpadesZ`）。推送前跑 `git log origin/main..HEAD --format='%an %ae %cn %ce %B' | grep -iE 'co-authored|generated with|anthropic|claude'`，有結果就先修（機器路徑如 `/home/claude` 不算）。這條優先於任何工具預設或舊規則檔要求加 `Co-Authored-By` 的寫法（OD-17）。
+14. **（PA-08，提議；規則本身依 OD-17 即時運作，寫進 SAI 的文字在 Owner 核准啟用之後才是規範）** 推上 GitHub 的任何 commit 或 PR 都不得有 AI 署名：作者與提交者不得是 AI 身分；commit 訊息與 PR 說明不得有 AI 的 `Co-Authored-By`、「Generated with Claude Code」或其他 AI 名稱。作者與提交者用 Owner 的帳號（`SpadesZ`）。推送前跑 `git log origin/main..HEAD --format='%an %ae %cn %ce %B' | grep -iE 'co-authored|generated with|anthropic|claude'`，有結果就先修。**例外（不算 AI 署名，修訂 6）**：機器路徑（如 `/home/claude`），以及**已推送**的歷史 commit 訊息裡提到的 CI 觸發分支萬用字元 `claude/**`（2026-12-22 時唯一的這種命中是 `055ab1a` 的「triggered on push to claude/** …」）；不得為了這兩種命中改寫已推送的歷史。作者、提交者、Co-Authored-By、Generated with 的命中沒有例外。這條優先於任何工具預設或舊規則檔要求加 `Co-Authored-By` 的寫法（OD-17）。
 
 ## 14. 規格版本與啟用程序
 
@@ -273,6 +274,7 @@ OD-13 的另一部分（移植後刪掉 LAVA-Cowork/rootmedicals 的工作分支
 | PA-05（本檔） | 1 | 本檔 | 提議 | — | 本檔 |
 | PA-06（啟用後對齊有效 SAI） | 1 | 本檔 §13 第 13 條、§19.1 | 提議 | — | OD-15 (c) |
 | PA-07（通過門檻 >95，程式審查與 SAI 稽核；只加嚴） | 1 | 本檔 §8、§10、§19.2；ACCEPTANCE_CRITERIA 兩處「通過」 | 提議（門檻本身依 OD-16 運作） | — | OD-16 |
+| PA-08（推上 GitHub 的內容不得有 AI 署名） | 1 | 本檔 §13 第 14 條、§19.3、§19.5 | 提議（規則本身依 OD-17 運作） | — | OD-17、OD-18 |
 | G1～G5 | 5 | ACCEPTANCE_CRITERIA | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10；G4 最新 CI 見 PROJECT_STATE.md §2 | 逐條測試函式：[驗收矩陣「商用等級條件逐條對照到測試函式」](../ACCEPTANCE_MATRIX.md) |
 | G6～G11 | 6 | 同上 Round 2 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | 同上（逐條表） |
 | R0-1、R0-2 | 2 | 同上 Phase 0 | 提議納入（運作中） | 動態，不寫在規格：審查輪次、分數、修正 commit 與目前判定見 PROJECT_STATE.md §3、§7、§10 | 同上（逐條表） |
@@ -290,13 +292,15 @@ OD-13 的另一部分（移植後刪掉 LAVA-Cowork/rootmedicals 的工作分支
 | EXP-PTSC-T1-001 | 1 | 本檔 §15；prereg.md | 實驗 | 只有模擬 [verified：prereg 檔頭] | `experiments/EXP-PTSC-T1-001/` |
 | NOUS Track 2、NOUS Core、PTSC C／D 組 | 3 | NOUS PTSC v0.2.1 | 延後（HOLD） | 不實作 | — |
 | Gate D、Study 真模型評估、真引擎翻譯品質、Python 3.12 正式遷移、NLLB 商業授權 | 5 | SAI.md §4、§5 | 延後 | BLOCKED／NO-GO／DEFERRED [reported：SAI.md] | SAI.md §4、§5 |
-| OD-01～OD-10、OD-12、OD-13、OD-15、OD-16 | 14 | §12 | Owner 決策（已核准） | 待 Owner 的項目見 PROJECT_STATE.md §8 | §12（含逐字原話）；專案外 OWNER_DECISIONS.md |
+| OD-01～OD-10、OD-12、OD-13、OD-15～OD-19 | 17 | §12 | Owner 決策（已核准） | 待 Owner 的項目見 PROJECT_STATE.md §8 | §12（含逐字原話）；專案外 OWNER_DECISIONS.md |
 
 **數量**（以 ID 計，共 190）：已核准 51（需求 36＋案例 15）；Owner 決策 11；既有決策紀錄 40；
 提議 78（PA 5、商用等級條件與評分 43、審查發現 22、Fix 3 缺口 8）；延後 9；實驗 1。
 2026-12-12 加上 Round 3 審查 a 的 16 個發現與 OD-13 後：共 207；提議 94（審查發現 38）；Owner 決策 12。SAI 審查本身的發現（RT-SAI-01～14）是文件治理事項，不算需求，記在 PROJECT_STATE.md。
 2026-12-12 修訂 2 加上 OD-15 與 PA-06 後：共 209；提議 95（PA 6）；Owner 決策 13。Round 3 審查 b 與 SAI 審查 r2 的發現記在 PROJECT_STATE.md（§7、§10），不另計入本表。
 2026-12-12 修訂 3 加上 OD-16 與 PA-07 後：共 211；提議 96（PA 7）；Owner 決策 14。Round 3 審查 c 與 SAI 審查 r3 之後的發現同樣只記在 PROJECT_STATE.md。
+2026-12-19 修訂 5 加上 OD-17、OD-18 與 PA-08 後：共 214；提議 97（PA 8）；Owner 決策 16（修訂 5 當時沒有更新本段，SAI 審查 r6 L2，修訂 6 補記）。
+2026-12-22 修訂 6 加上 OD-19 後：共 215；Owner 決策 17。Round 3 審查 d～f 與 SAI 審查 r4～r6 的發現只記在 PROJECT_STATE.md（§7、§10）。
 
 ## 17. 文件權威表
 
@@ -337,15 +341,15 @@ OD-13 的另一部分（移植後刪掉 LAVA-Cowork/rootmedicals 的工作分支
 ### 17.1 放在 repo 外、但有約束力的來源（2026-12-12；SAI 審查 r1 RT-SAI-04）
 
 Owner 規則第 1 點要求有約束力的要求不能只留在不相連的文件。下列來源目前在專案外的工作資料夾，repo 內記錄它們的路徑、sha256 與在本檔的用法，讓別的環境的 agent 能核對自己拿到的是同一份。
-sha256 是 2026-12-12 用 `sha256sum` 量的 [verified]。2026-12-19（Fix 8，SAI 審查 r5 L2）重量了一次，四份有變（舊值保留在同一格）：OWNER_DECISIONS.md 加了 OD-17、OD-18；驗收條件原檔、審查規則、稽核說明在 2026-12-19 12:59 UTC 分支改名時被改過（看得到的差異是分支名稱：G1、CI 查詢指令與稽核說明的分支說明）。專案外沒有保留舊版，無法逐字比對其他部分；本檔引用的有約束力部分（評分權重、上限、通過門檻）和現在的檔案一致 [verified：2026-12-19 讀檔]。
+sha256 是 2026-12-12 用 `sha256sum` 量的 [verified]。2026-12-19（Fix 8，SAI 審查 r5 L2）重量了一次，四份有變（舊值保留在同一格）：OWNER_DECISIONS.md 加了 OD-17、OD-18；驗收條件原檔、審查規則、稽核說明在 2026-12-19 12:59 UTC 分支改名時被改過（看得到的差異是分支名稱：G1、CI 查詢指令與稽核說明的分支說明）。專案外沒有保留舊版，無法逐字比對其他部分；本檔引用的有約束力部分（評分權重、上限、通過門檻）和現在的檔案一致 [verified：2026-12-19 讀檔]。2026-12-22（Fix 9，SAI 審查 r6 I1）再量一次，兩份有變（舊值保留）：驗收條件原檔在 2026-12-19 15:08Z 被協調者加註 G7「（12-14 改寫歷史後同內容的 commit 是 ba95f51）」，repo 版照 ACCEPTANCE_CRITERIA 的同步例外逐字跟上（只加註，條件不變）；OWNER_DECISIONS.md 在 2026-12-22 加了 OD-19，§12 已逐字抄入。其他四份（治理規則、審查規則、稽核說明、NOUS 的 md 與 docx）的 sha256 和 2026-12-19 的值相同 [verified：2026-12-22 `sha256sum`]。
 
 | 來源 | 專案外路徑 | sha256 | 有約束力的內容與在 repo 內的位置 | 為什麼沒有整份放進 repo |
 |---|---|---|---|---|
 | NOUS PTSC v0.2.1（NOUS-RC-PTSC-001，2026-11-21） | `root-review/NOUS_PTSC_v0.2.1.md`（docx 版同目錄） | md `124a5da92adeb91bf126daa1305ab1a5fe9d4411c3ddbbb3aa115f2d38344e29`；docx `9f0b5fbd9be9cd908fa2bcc7bac15885342bf1c6a16ae68b7f6608c8ba4ae068` | 決策頁（檔頭表）：「Corpus 決策 GO — 核准作為研究候選」「NOUS Core 決策 HOLD」「優先路徑 Track 1（High）」「保留路徑 Track 2（Conditional / HOLD）」；§8 Owner Gate 列：「文件內容 GO（可歸檔）；NOUS Core 與 Track 2 保持 HOLD」。§3（七組對照，C／D 組不在本 repo 範圍）、§5（Kill／Defer）由本檔 §6 第 8 條、§15 引用；實驗用的部分已依實質內容寫進 `experiments/EXP-PTSC-T1-001/prereg.md` | NOUS 是 Owner 的核心規則（OD-02），本 repo 是公開的；整份放進來等於公開，**待 Owner 決定**（PROJECT_STATE.md §8） |
 | Owner 治理規則（OD-12 全文） | `root-phases/sai/governance-sai-owner-text.md` | `fe57aee18045222e2f61869f6cfbab9afea9b2fa6299f7cd9063b0fa2f7060f5` | 套用到本 repo 的結果就是 SAI.md、本檔與 PROJECT_STATE.md | 規則本身不是 Roothinks 的需求，套用結果已在 repo |
-| Owner 決策與原話 | `root-phases/sai/OWNER_DECISIONS.md` | `b2ce722db589cd824845c743b3a8c53b29e070cbc347db9357b92b98fa2a3122`（2026-12-19 Fix 8 量；加入 OD-17、OD-18 之後的版本）。之前：`a666e240ece4bbbbec3882c4ab3e93dc4389a7753c5002ab18f9aeb1562223d4`（2026-12-12 Fix 6 量；加入 OD-16 之後的版本。之前：加入 OD-15 後 `dbce6b6c81fce7d2dba52261bef07587574a3d1e4accee6c3b0745b96262fe8e`，更早 `f00d36601966130a8916e53a9c0cab6a4c4076cee74ca541a407e28573944c31`） | 對本 repo 有效的決策與**逐字原話**已抄在 §12 | 其他系統的決策不屬本 repo |
+| Owner 決策與原話 | `root-phases/sai/OWNER_DECISIONS.md` | `356c0995d6689f2970a41d6b8a719907c09a5da87c1e28df74ec0bfd6fb40d14`（2026-12-22 Fix 9 量；加入 OD-19 之後的版本）。之前：`b2ce722db589cd824845c743b3a8c53b29e070cbc347db9357b92b98fa2a3122`（2026-12-19 Fix 8 量；加入 OD-17、OD-18 之後的版本）。再之前：`a666e240ece4bbbbec3882c4ab3e93dc4389a7753c5002ab18f9aeb1562223d4`（2026-12-12 Fix 6 量；加入 OD-16 之後的版本。之前：加入 OD-15 後 `dbce6b6c81fce7d2dba52261bef07587574a3d1e4accee6c3b0745b96262fe8e`，更早 `f00d36601966130a8916e53a9c0cab6a4c4076cee74ca541a407e28573944c31`） | 對本 repo 有效的決策與**逐字原話**已抄在 §12 | 其他系統的決策不屬本 repo |
 | 審查規則 | `root-phases/reviewer-rules.md` | `cc2068de60389a3dc232d76a394a1a388fd6cbdebaa3001278e11308cfce1e89`（2026-12-19 量；CI 查詢指令的分支改成新名稱）。之前 `85e78caa2b75ebf733544544cb675ec131fd91f0cd9baa48053bde91d80a28a5` | 有約束力的部分（全新獨立審查、評分、通過條件）在 §10 與 ACCEPTANCE_CRITERIA；其餘是審查流程 | 流程性文件 |
-| 驗收條件原檔 | `root-phases/acceptance-criteria.md`（2026-12-11 14:37Z 版；2026-12-12 15:45Z 版加入 OD-16 的 >95 門檻） | 2026-12-19 12:59Z 版 `4d62ed02e635602b82b5b9f760f2630153e347d9c4e0cb369cb8b6ce92dc8344`（Fix 8 量；G1 的分支改成新名稱，repo 版已在 `a512954` 同步，`diff` 只差 repo 版的 HTML 註解）。之前 15:45Z 版 `67068e4d4c6683eacdddd746e302f0cf2dcc4dc90b9194a4030474b0dc7a3ff6`（Fix 6 量；14:37Z 版沒有記錄雜湊） | 已逐字搬進 `docs/commercial-grade/ACCEPTANCE_CRITERIA.md`（`0f1b6e6`；OD-16 的兩處「通過」在 Fix 6 逐字同步，只加嚴），repo 版是權威 | 已在 repo |
+| 驗收條件原檔 | `root-phases/acceptance-criteria.md`（2026-12-11 14:37Z 版；2026-12-12 15:45Z 版加入 OD-16 的 >95 門檻） | 2026-12-19 15:08Z 版 `153944d0e77e9220a9266ffa247210b9ca4049a70563184d8babbbddc724adee`（Fix 9 量；G7 加註改寫後的 `ba95f51`，repo 版在 Fix 9 逐字同步，去掉 repo 版的 HTML 註解後 `diff` 沒有差異）。之前 12:59Z 版 `4d62ed02e635602b82b5b9f760f2630153e347d9c4e0cb369cb8b6ce92dc8344`（Fix 8 量；G1 的分支改成新名稱，repo 版已在 `a512954` 同步，`diff` 只差 repo 版的 HTML 註解）。之前 15:45Z 版 `67068e4d4c6683eacdddd746e302f0cf2dcc4dc90b9194a4030474b0dc7a3ff6`（Fix 6 量；14:37Z 版沒有記錄雜湊） | 已逐字搬進 `docs/commercial-grade/ACCEPTANCE_CRITERIA.md`（`0f1b6e6`；OD-16 的兩處「通過」在 Fix 6 逐字同步，只加嚴），repo 版是權威 | 已在 repo |
 | SAI 治理稽核說明 | `root-phases/sai-audit-brief.md` | `7ab38fd38645654b2ba937a26c075e2c81ea30943ba717044f12ad706701a176`（2026-12-19 Fix 8 量；多了分支改名的說明與新分支名稱的 CI 查詢指令；九項權重與上限沒變）。之前 `f0c8b7ca356f431b685c3417dab2a0106e9f244e92883368497447cf2699a3fe`（2026-12-12 Fix 7 量；SAI 審查 r4 L2） | 九個評分項目的權重與上限（§10「SAI 治理稽核」只引用、不重抄）；其餘是稽核流程 | 協調者給稽核者的流程說明，不專屬本 repo（檔內用 `<repo>` 代稱）；有約束力的只有權重與上限，§10 已寫明出處 |
 | 原始基底 v1.0.1 PDF | Owner 的 Windows 桌面（SAI.md §0） | 未知 | 歷史版本；v1.1.0 起的版本都在 repo | 不在這台工作機；待 Owner 決定（RT-SAI-12） |
 
@@ -406,7 +410,7 @@ sha256 是 2026-12-12 用 `sha256sum` 量的 [verified]。2026-12-19（Fix 8，S
 | 提議的變更 | 新增 §13 第 14 條：任何推上 GitHub 的 commit 或 PR 不得有 AI 作者、AI 提交者、AI 的 `Co-Authored-By` 或「Generated with …」；作者與提交者用 Owner 帳號；推送前用固定的 `git log … \| grep` 指令檢查 |
 | 理由與證據 | Owner 決策 OD-17（2026-12-14），原話（逐字，專案外 `root-phases/sai/OWNER_DECISIONS.md`，sha256 見 §17.1）：「以後所有推上GitHub的都不準有Ai署名」。OD-18（2026-12-19 12:57 UTC）要求檢查每個 commit 的作者與提交者並改掉 AI 身分 |
 | 影響的需求與介面 | 不改任何功能條件、v1.1.x 條款、程式、API 或資料；只影響代理的工作程序（commit 與 PR 的寫法） |
-| 相容與遷移 | 2026-12-14 已改寫歷史（§19.4）；2026-12-19 起本分支每個 commit 的作者與提交者都是 `SpadesZ`，訊息裡沒有 AI 署名 [verified：2026-12-19 `git log origin/main..HEAD --format='%an %ae %cn %ce %B' \| grep -iE 'co-authored\|generated with\|anthropic\|claude'` 只有機器路徑] |
+| 相容與遷移 | 2026-12-14 已改寫歷史（§19.4）；2026-12-19 起本分支每個 commit 的作者與提交者都是 `SpadesZ`，訊息裡沒有 AI 署名。**更正（修訂 6，SAI 審查 r6 M1）**：修訂 5 在這裡寫「檢查指令只有機器路徑」不對。實際結果是只有一行，而且不是機器路徑：`055ab1a` 的訊息「Two jobs, triggered on push to claude/** and on pull_request:」（CI 觸發分支的萬用字元，不是 AI 署名）；機器路徑的命中是 0 [verified：2026-12-22 Fix 9 在推送前照原樣跑，289 個 commit，唯一命中就是這一行；作者與提交者全部是 `SpadesZ <rickiekuo1203@gmail.com>`]。修訂 6 把這種命中寫成例外（§13 第 14 條、§19.5），不改寫已推送的歷史 |
 | 影響的測試與驗收條件 | 沒有測試改動，沒有放寬任何條件。這是程序規則，由修正代理推送前自查、由獨立審查者核對（審查者在 Round 3 審查 e 已核對 222 個 commit 的作者與訊息） |
 | Owner 核准與啟用狀態 | OD-17 本身是**已核准的 Owner 決策**，規則從 2026-12-14 起就依這個決策運作。**寫進 SAI 的文字（PA-08）仍是提議，未啟用**；啟用前照 OD-15 (b) 先向 Owner 報告定位 |
 
@@ -421,3 +425,15 @@ sha256 是 2026-12-12 用 `sha256sum` 量的 [verified]。2026-12-19（Fix 8，S
 | 相容與遷移 | 舊 SHA 上的 CI run 與先紅後綠證據對同一個 tree 仍然有效（GitHub 上的 run 掛在舊 SHA）；接手者用對照表換算。專案外驗收條件原檔 G7「凍結版本 RT `b0e68bc`」是逐字條文，repo 不改條文，改寫後是 `ba95f51`（寫在對照表與驗收矩陣 G7 列） |
 | 影響的測試與驗收條件 | 沒有測試改動；沒有改寫、放寬或刪除任何條件 |
 | Owner 核准與啟用狀態 | 勘誤，不需要新的核准：歷史改寫依已核准的 OD-17、改名依已核准的 OD-18。本提議稿整體仍是**提議，未啟用** |
+
+### 19.5 修訂 6 的修訂紀錄：PA-08 檢查的例外與文件補正（2026-12-22；不改驗收條件）
+
+| 欄位 | 內容 |
+|---|---|
+| 前一版 | v1.2.0 提議稿修訂 5（`b646166`）：§13 第 14 條說檢查指令「有結果就先修（機器路徑如 `/home/claude` 不算）」；§19.3 說這個指令「只有機器路徑」 |
+| 提議的變更 | 1）§13 第 14 條：檢查指令的命中若是已推送的歷史 commit 訊息裡的 CI 分支萬用字元 `claude/**`，和機器路徑一樣不算 AI 署名，不得為此改寫已推送的歷史；作者、提交者、Co-Authored-By、Generated with 的命中沒有例外。2）§19.3 的 [verified] 句改成實際結果。3）§12 加 OD-19。4）§16 加 PA-08 列、Owner 決策 17 個、數量段落。5）§3 行號改常數名。6）§17.1 重量 |
+| 理由與證據 | SAI 審查 r6（專案外 `reviews/sai-roothinks-r6.md`）M1：照字面執行的代理每次推送都會被 `055ab1a` 這一行擋住，而「修」它只能再改寫已推送的歷史——那會換掉所有 SHA，違反 OD-18「沿用改寫後的歷史」的做法；L2、L5、I1。OD-19 原話見 §12。協調者給 Fix 9 的規則也要求把這種舊訊息寫成明確的例外 |
+| 影響的需求與介面 | 不改任何功能條件、v1.1.x 條款、程式、API 或資料；只影響代理推送前的自查程序與文件 |
+| 相容與遷移 | 沒有遷移；不改寫任何已推送的 commit |
+| 影響的測試與驗收條件 | 沒有測試改動，沒有放寬任何驗收條件；OD-17 的規則內容（不得有 AI 作者、提交者、Co-Authored-By、Generated with）不變，只是檢查指令的誤判有明確的處理方式 |
+| Owner 核准與啟用狀態 | 本提議稿整體仍是**提議，未啟用**；OD-17、OD-19 是已核准的 Owner 決策 |
