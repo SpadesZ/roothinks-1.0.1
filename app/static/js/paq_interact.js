@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_interact.js
-/* 路徑(./app/static/js/paq_interact.js) #版本 v4.2（Fix 9 r3f H1：白話的「儲存分類軸」只存檔不跑模型、Ctrl+S、離開提醒；「AI 依我的修改優化」改回真的 AI 補強並先預覽） v4.1（r3a M4：立方體失敗依原因顯示白話訊息） #更版時間 20261222 */
+/* 路徑(./app/static/js/paq_interact.js) #版本 v4.3（證據檢查：離開提醒改由 setDirty 只在未儲存時掛上；存檔鈕改用 addEventListener） v4.2（Fix 9 r3f H1：白話的「儲存分類軸」只存檔不跑模型、Ctrl+S、離開提醒；「AI 依我的修改優化」改回真的 AI 補強並先預覽） v4.1（r3a M4：立方體失敗依原因顯示白話訊息） #更版時間 20261222 */
 /* v4.0（Round 3）：打字或增刪標籤不再默默鎖住「AI 全新生成」；全新生成一律先預覽、採用後可復原。 */
 /**
  * ==================================================================================
@@ -49,6 +49,8 @@ function escapeHtml(value) {
 document.addEventListener('DOMContentLoaded', () => {
     // Fix 9（審查 r3f H1）：舊版把「AI 依我的修改優化」攔截成「存檔＋自動生成立方體」，手寫分類軸沒有真正的存檔。
     // 現在存檔是白話的「儲存分類軸」（#btn-tax-save，Ctrl+S 也可以），AI 按鈕回到真的 AI 補強（先預覽）。
+    // 點擊在這裡接上，不用模板裡的 inline onclick（嚴格的 CSP 會擋 inline 事件處理；EVIDENCE.md §RT-R3F-H1）。
+    document.getElementById('btn-tax-save')?.addEventListener('click', saveManualTaxonomy);
 
     // 使用者打字只標記「有未儲存修改」。Round 3 起「AI 全新生成」一律先預覽、按採用才取代（可復原），
     // 不再偷偷把按鈕鎖起來（舊版鎖了又沒說原因，使用者以為壞掉）。
@@ -68,12 +70,8 @@ document.addEventListener('DOMContentLoaded', () => {
         saveManualTaxonomy();
     });
 
-    // 離開提醒：手寫的分類軸還沒存就離開（含導覽列連結、重新整理、關分頁）時，瀏覽器會先問。
-    window.addEventListener('beforeunload', (e) => {
-        if (!taxonomyDirty) return;
-        e.preventDefault();
-        e.returnValue = '';
-    });
+    // 離開提醒（手寫的分類軸還沒存就離開時瀏覽器先問）由 paq_initial.js 的 setDirty 掛上與拿掉，
+    // 只在有未儲存的修改時存在（EVIDENCE.md §RT-R3F-H1）。
 });
 
 // ==================================================================================

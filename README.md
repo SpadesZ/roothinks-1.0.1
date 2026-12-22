@@ -65,7 +65,9 @@ password is asked twice and never goes on the command line:
 docker compose exec roothinks-paq flask create-user you@example.com --admin
 # later accounts (no --admin = regular user); an existing account + --admin = promote it
 docker compose exec roothinks-paq flask create-user colleague@example.com
-``` The current Dockerfile
+```
+
+The current Dockerfile
 also downloads and packages an NLLB model; the full image build was not rerun
 for this review.
 

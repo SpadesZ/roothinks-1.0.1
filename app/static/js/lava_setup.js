@@ -214,16 +214,19 @@ function renderConnection(container, conn) {
 
     const saveChanges = async (newStatus = 'draft') => {
         try {
+            const body = {
+                id: conn.id,
+                vendor: selectVendor.value,
+                model_name: selectModel.value,
+                status: newStatus
+            };
+            // 只有使用者真的輸入了新 key 才送 api_key；沒送代表「保留存著的 key」（伺服器端也這樣處理，
+            // EVIDENCE.md §RT-R3F-M1）。
+            if (typedKey()) body.api_key = typedKey();
             const res = await fetch('/api/llm/connection/update', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                // 只有使用者真的輸入了新 key 才送 api_key；空白代表「保留存著的 key」（伺服器端也這樣處理）。
-                body: JSON.stringify(Object.assign({
-                    id: conn.id,
-                    vendor: selectVendor.value,
-                    model_name: selectModel.value,
-                    status: newStatus
-                }, typedKey() ? { api_key: typedKey() } : {}))
+                body: JSON.stringify(body)
             });
             const data = await res.json();
             if (!data.success) throw new Error(data.message);

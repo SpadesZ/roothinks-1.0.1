@@ -33,6 +33,8 @@ def _fail(message: str) -> None:
 @with_appcontext
 def create_user_command(email: str, make_admin: bool, password_stdin: bool) -> None:
     """建立帳號（或用 --admin 建立／升級系統管理者）。密碼不從命令列參數拿。"""
+    # 用網頁註冊同一份規則（Email 格式、密碼最短長度），兩邊不會各寫一套而走樣。
+    # 為什麼密碼不能是命令列參數、為什麼這樣問密碼：EVIDENCE.md §RT-R3F-M2。
     from app.auth.routes import _PASSWORD_MIN_LEN, is_valid_email
 
     if not is_valid_email(email):

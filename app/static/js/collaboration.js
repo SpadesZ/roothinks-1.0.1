@@ -7,9 +7,20 @@
     const message = value => { el('collaboration-message').textContent = value; };
     const labels = {pending:'待接受',accepted:'已接受',revoked:'已撤銷',declined:'已婉拒'};
     // Fix 9（審查 r3f L2）：角色、事件與時間用白話，不顯示 editor／created 與帶微秒的 ISO 時間。
-    const roleLabels = {viewer:'檢視者',editor:'編輯者',coauthor:'共同作者',owner:'負責人'}, actionLabels = {created:'建立',accepted:'接受',declined:'婉拒',revoked:'撤銷'};
-    const when = value => { const raw = String(value || ''); const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(raw) ? raw : raw + 'Z');  // 伺服器存 UTC
-        return Number.isNaN(d.getTime()) ? raw.replace('T', ' ').slice(0, 16) : d.toLocaleString('zh-TW', {hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'}); };
+    // 證據見 docs/commercial-grade/EVIDENCE.md §RT-R3F-L2。
+    const roleLabels = {viewer:'檢視者', editor:'編輯者', coauthor:'共同作者', owner:'負責人'};
+    const actionLabels = {created:'建立', accepted:'接受', declined:'婉拒', revoked:'撤銷'};
+    // 伺服器存的是 UTC，但 ISO 字串沒有寫時區（例如 2026-12-19T15:27:04.004928）。
+    // JavaScript 會把「有日期也有時間、沒有時區」的字串當成瀏覽器當地時間（MDN Date.parse），
+    // 所以沒有時區時補上 Z（UTC），再用 toLocaleString 換成使用者的當地時間。
+    const hasTimeZone = raw => /[zZ]|[+-]\d\d:\d\d$/.test(raw);
+    const when = value => {
+        const raw = String(value || '');
+        const d = new Date(hasTimeZone(raw) ? raw : raw + 'Z');
+        if (Number.isNaN(d.getTime())) return raw.replace('T', ' ').slice(0, 16);  // 看不懂的值：至少去掉 T 與秒數
+        return d.toLocaleString('zh-TW', {hour12: false, year: 'numeric', month: '2-digit', day: '2-digit',
+                                          hour: '2-digit', minute: '2-digit'});
+    };
     async function api(path, body) {
         const response = await fetch(path, {method:body === undefined ? 'GET':'POST',
             headers:{'Content-Type':'application/json','X-CSRFToken':el('collaboration-csrf').value},

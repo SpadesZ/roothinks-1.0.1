@@ -5,7 +5,7 @@
 // 上下游: Jinja template 建立 DOM 與初始 PID；本檔呼叫 /api、Socket.IO 或鄰接前端 controller 後更新可見狀態。
 // 維護邊界: 前端狀態不是授權來源；外部文字必須 escape/sanitize，非同步回應須核對目前 PID/使用者後才能套用。
 // 驗證: node --check app/static/js/paq_initial.js
-/* 路徑(./app/static/js/paq_initial.js) #版本 v0.5（Fix 9 r3f H1：「未儲存」徽章與存檔狀態行；唯讀快照也鎖存檔鈕） v0.4（r3a M4：唯讀快照提供「開啟正式研究」） #更版時間 20261222 */
+/* 路徑(./app/static/js/paq_initial.js) #版本 v0.6（證據檢查：離開提醒只在有未儲存的修改時掛上） v0.5（Fix 9 r3f H1：「未儲存」徽章與存檔狀態行；唯讀快照也鎖存檔鈕） v0.4（r3a M4：唯讀快照提供「開啟正式研究」） #更版時間 20261222 */
 /**
  * ==================================================================================
  * Roothinks-PAQ Initial Setup & Layout Controller (v0.3)
@@ -345,10 +345,23 @@ function setupInputListeners() {
 function setDirty(isDirty, savedNow = false) {
     taxonomyDirty = isDirty;
     updateButtonStates();
+    // 離開提醒只在有未儲存的修改時掛上，存好就拿掉（MDN 與 Chrome Page Lifecycle 的建議；
+    // 證據見 docs/commercial-grade/EVIDENCE.md §RT-R3F-H1）。同一個函式重複 add 不會掛兩次。
+    if (isDirty) window.addEventListener('beforeunload', warnBeforeLeavingUnsavedAxes);
+    else window.removeEventListener('beforeunload', warnBeforeLeavingUnsavedAxes);
     const badge = document.getElementById('tax-dirty-badge');
     if (badge) badge.classList.toggle('d-none', !isDirty);
     if (isDirty) setTaxSaveStatus('dirty');
     else setTaxSaveStatus(savedNow ? 'saved' : '');
+}
+
+/**
+ * 手寫的分類軸還沒存就要離開（導覽列連結、重新整理、關分頁）時，讓瀏覽器先問一次。
+ * 寫法照 MDN：preventDefault()，另外設 returnValue 給舊瀏覽器。只由 setDirty 掛上與拿掉。
+ */
+function warnBeforeLeavingUnsavedAxes(event) {
+    event.preventDefault();
+    event.returnValue = '';
 }
 
 /** 存檔列的狀態行：dirty（未儲存）、saved（已儲存＋時間）、saving、error、''（清空）。 */

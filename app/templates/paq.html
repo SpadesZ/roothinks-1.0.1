@@ -129,9 +129,10 @@
                 </div>
 
                 {# Fix 9（審查 r3f H1）：手寫分類軸的白話存檔。只存檔，不呼叫模型、不自動生成立方體；
-                   黏在區塊底部，捲動時也看得到；狀態行說「未儲存／已儲存」。 #}
+                   黏在區塊底部，捲動時也看得到；狀態行說「未儲存／已儲存」。
+                   點擊由 paq_interact.js 用 addEventListener 接上（不用 inline onclick，CSP；EVIDENCE.md §RT-R3F-H1）。 #}
                 <div id="tax-save-bar" class="d-flex flex-wrap align-items-center gap-2 py-2 bg-white border-top" style="position: sticky; bottom: -1rem; z-index: 5;">
-                    <button type="button" id="btn-tax-save" class="btn btn-primary btn-sm" onclick="saveManualTaxonomy()" title="把你寫的三個軸與標籤存起來（快捷鍵 Ctrl+S）">
+                    <button type="button" id="btn-tax-save" class="btn btn-primary btn-sm" title="把你寫的三個軸與標籤存起來（快捷鍵 Ctrl+S）">
                         <i class="bi bi-save" aria-hidden="true"></i> 儲存分類軸
                     </button>
                     <span id="tax-save-status" class="small" role="status" aria-live="polite"></span>
@@ -238,7 +239,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 <script src="https://cdn.plot.ly/plotly-2.27.0.min.js" integrity="sha384-Hl48Kq2HifOWdXEjMsKo6qxqvRLTYqIGbvlENBmkHAxZKIGCXv43H6W1jA671RzC" crossorigin="anonymous"></script>
-<script src="/static/js/paq_initial.js?v=0.6"></script>
-<script src="/static/js/paq_interact.js?v=0.9"></script>
+<script src="/static/js/paq_initial.js?v=0.7"></script>
+<script src="/static/js/paq_interact.js?v=1.1"></script>
 <script src="/static/js/paq_project.js?v=1.0"></script>
 <script src="/static/js/cube_renderer.js?v=1.5"></script>

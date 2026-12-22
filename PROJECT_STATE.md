@@ -1,5 +1,8 @@
 # Roothinks 專案狀態（PROJECT_STATE）
 
+> **2026-12-22（UTC）證據檢查（Fix 9 的每個修正）**：依 Owner 的證據規則（專案外 `root-phases/evidence-rule.md`，2026-12-22，由主聊天室轉述：問題與修法要有多個去重的來源和論證、不准亂修、程式要讓人看得懂），Fix 9 的 14 個發現（審查 f 的 H1、M1、M2、L1～L3 各一部分、L5；SAI 稽核 r6 的 M1、L1～L5、I1）在 [docs/commercial-grade/EVIDENCE.md](docs/commercial-grade/EVIDENCE.md) 各有一節：問題與重現、來源（標題、發布者、網址、讀取日期）、論證、為什麼選這個修法。每項都有至少 2 個獨立來源（資安的 M1 有 5 個、M2 有 6 個）；**沒有任何修正因為找不到來源而還原，也沒有放寬任何安全收緊**。照來源調整了兩處（行為對使用者相同）：PAQ 的離開提醒只在有未儲存的修改時掛上（MDN、Chrome Page Lifecycle），「儲存分類軸」不用 inline `onclick`（MDN、web.dev、OWASP 的 CSP 建議；SAI 稽核 r7 L1 也指出這一顆）；另有只改可讀性的小修（README 的程式碼區塊沒關好、`collaboration.js`、`lava_setup.js`、兩處註解）。改程式的是這次的證據檢查 commit（SHA 與 CI run 由下一個只改本檔的 commit 補上，§2）。
+> **第 7 輪報告（都在 `3824ad1` 上，分數照報告檔，reported）**：程式審查 g **78**（0/1/3/13，有 High 所以上限 80）；SAI 稽核 r7 **96**（0/0/1/4）、r8 **97**（0/0/1/4）。**程式審查循環暫停，等 Owner**：依 OD-16，程式審查連續兩輪沒有進步（第 5～7 輪 85→80→78），停下回報；要不要繼續修由 Owner 決定（§5、§8 第 19 項）。SAI 稽核 r7、r8 是連續兩位不同的全新稽核者各自 >95 且沒有 Critical／High，**依報告分數符合 OD-16 的 SAI 稽核通過條件**；啟用仍要先做定位報告（OD-15 (b)）再過 Owner Gate（§8）。第 7 輪的發現這次沒有處理（範圍只限 Fix 9 的證據；r7 L1 的 Fix 9 那一顆 inline handler 除外），列在 §6 與 §10。
+
 > **2026-12-22（UTC）Fix 9**：Owner 在 2026-12-22 05:35 UTC 選擇繼續修（OD-19，「Great 那你可以繼續做了 root那邊的」，方案 1：四個系統都繼續修；OD-16 的「連續兩輪沒進步就停下回報」已回報，Owner 選擇繼續）。Fix 9 處理了第 6 輪的兩份報告（分數照報告檔，reported）：程式審查 f **80**（0/1/2/6，High 上限），SAI 稽核 r6 **95**（0/0/1/5，未 >95）。程式：H1 PAQ 手寫分類軸的「儲存分類軸」、未儲存狀態與離開提醒（`d006bd6`）；M1 /setup 不再把遮罩過的 API key 存回去（`0b5abea`）；M2 `flask create-user` 建立帳號與第一個管理者（`27f45c8`）；L1～L3 各一部分（`b33707b`）。SAI 文件：r6 的 M1、L1～L5、I1（v1.2.0 修訂 6）。逐項見 §7；沒修的進 §10。最後一個改程式或 SAI 的 commit `6954d6e`，CI run 50989405259 五個 job 都是 success；dependency-audit（只報告）新找到 `pillow`、`transformers` 兩個 advisory，相依沒改（§6、§10）。下一步：全新的審查 g 與 SAI 稽核 r7（§5）。
 
 > **2026-12-14 歷史改寫與 2026-12-19 分支改名（SAI 審查 r5 H1；Fix 8 更正本段）**：2026-12-14 Owner 在主聊天室訂了規則「以後所有推上GitHub的都不準有Ai署名」（OD-17），主聊天室隨後**改寫了整條工作分支的歷史**：每個 commit 的檔案內容（tree）不變，但 `900394e` 之後的 SHA 全部換新。本檔與 SAI 文件在 2026-12-14 以前寫下的 SHA 是改寫前的，不在任何遠端分支上；歷史紀錄保留原文，新舊對照（逐列核對 tree 相同）在 [docs/commercial-grade/SHA_MAP_2026-12-14.md](docs/commercial-grade/SHA_MAP_2026-12-14.md)。tree 相同，所以舊 SHA 上的 CI 與先紅證據對同一份內容仍然有效。2026-12-19 工作分支從 `claude/commercial-grade-20261211` 改名成 `commercial-grade-20261211`（OD-18，Owner 主頻道 12:57 UTC「同意 改完就可以開始你剛剛要做的動作了」），從改寫後的 `7a34a35` 開出，**沿用改寫後的歷史，沒有再改寫**；舊分支先保留，等 Owner 確認後再刪。改名 commit 是 `a512954`（只改分支名稱、CI 觸發條件與文件），CI run 50490279514 五個 job 都是 success [verified：2026-12-19 `gh api .../actions/runs/50490279514/jobs`]。所有 commit 的作者與提交者都是 Owner 帳號，沒有 AI 署名。**更正（Fix 9，SAI 審查 r6 M1）**：Fix 8 在這裡寫檢查指令「只有機器路徑」不對；照原樣跑 `git log origin/main..HEAD --format='%an %ae %cn %ce %B' | grep -iE 'co-authored|generated with|anthropic|claude'`，實際只有一行，而且不是機器路徑：`055ab1a` 的訊息「Two jobs, triggered on push to claude/** and on pull_request:」（CI 觸發分支的萬用字元，不是 AI 署名）；機器路徑的命中是 0 [verified：2026-12-22 Fix 9 推送前，289 個 commit，作者與提交者全部是 `SpadesZ <rickiekuo1203@gmail.com>`]。PA-08 已把這種命中寫成例外（v1.2.0 提議 §13 第 14 條、修訂 6）：不為它改寫已推送的歷史。
@@ -13,7 +16,7 @@
 > 為什麼選本檔、不用 SAI.md §3：SAI.md §3 停在 R7（2026-11-02），而且規格和進度混在同一檔，每次更新進度都會改到規格檔的 SHA。
 > 現在規格（SAI.md）與進度（本檔）分開，SAI.md §3 留作 R7 時點紀錄，並在檔頭指向這裡。只有一個進度入口。
 >
-> 本版（2026-12-22，UTC）由 Fix 9 修正代理更新：記錄 Round 3 審查 f、SAI 審查 r6、OD-19、Fix 9 的程式修正與 SAI 文件修正（v1.2.0 修訂 6）。前一版（2026-12-19）由 Fix 8 修正代理更新。本檔凡標 [verified] 的，都是 Fix 9 或更早的版本在完整歷史的 clone 上重跑過的（各處註明）；2026-12-14 以前寫的 SHA 見檔頭的對照表。
+> 本版（2026-12-22，UTC）由證據檢查代理更新：記錄 EVIDENCE.md、照來源做的兩個調整、第 7 輪的分數與程式審查循環暫停。前一版（2026-12-22）由 Fix 9 修正代理更新：記錄 Round 3 審查 f、SAI 審查 r6、OD-19、Fix 9 的程式修正與 SAI 文件修正（v1.2.0 修訂 6）。再前一版（2026-12-19）由 Fix 8 修正代理更新。本檔凡標 [verified] 的，都是 Fix 9 或更早的版本在完整歷史的 clone 上重跑過的（各處註明）；2026-12-14 以前寫的 SHA 見檔頭的對照表。
 > **不會過時的記法**（SAI 審查 r2 RT-SAI2-01）：§1、§2 記的是「**最後一個改程式或 SAI 的 commit**」與它的 CI run。之後只改本檔、REPORT.md、HANDOFF.md 的 commit 不會讓這兩節過時；任何改到程式、測試、`.github/`、`docs/SAI.md`、`docs/spec/` 或 `docs/commercial-grade/ACCEPTANCE_CRITERIA.md`（Fix 7 起，SAI 審查 r4 L1）的 commit，都要在同一個 commit 更新 §1、§2、§7、§14（commit 自己的 SHA 量不到，所以由下一個只改本檔的 commit 補上 SHA 與 CI）。
 
 ## 1. 有效 SAI 版本、啟用狀態與規格 SHA
@@ -32,16 +35,19 @@
 - **PA-01～PA-04**：仍是提議 [verified：SAI.md §8]，但**程式已在本分支執行**（起點 `a0f0c32` 帶進來；改寫後同一個 tree 是 `1b5c2ac`）；各自的修訂紀錄在 SAI.md §8.1。合併前必須由 Owner 逐一決定（§8）。
 - **PA-05**（v1.2.0 全文）、**PA-06**（Owner 核准啟用後，代理要對齊有效 SAI；OD-15 (c)）、**PA-07**（程式審查與 SAI 稽核的通過門檻 >95，只加嚴；OD-16）、**PA-08**（推上 GitHub 的內容不得有 AI 署名；OD-17，Fix 8 登錄，v1.2.0 §13 第 14 條、§19.3）：提議，未啟用 [verified：SAI.md §8；v1.2.0 §13 第 13 條、§19.1、§19.2]。
   PA-07 的門檻本身依已核准的 Owner 決策 OD-16 即時運作（2026-12-12 15:04 UTC 起），`docs/commercial-grade/ACCEPTANCE_CRITERIA.md` 兩處「通過」已逐字同步成專案外原檔的新文字 [verified：`diff`，只差 repo 版的 HTML 註解]。
+- **證據狀態**（Owner 證據規則，2026-12-22）：Fix 9 的每個修正都有 EVIDENCE.md 的一節與來源 [verified：讀 `docs/commercial-grade/EVIDENCE.md`]；更早的修正（Fix 3～Fix 8）不在這次範圍，還沒有 EVIDENCE.md 的節。這次沒有改 `docs/SAI.md`、`docs/spec/`、`ACCEPTANCE_CRITERIA.md`，上面三份的最後改動與 blob 不變（仍是 `6954d6e`）。
 - **實驗性科學候選**：NOUS PTSC Track 1 / EXP-PTSC-T1-001，未啟用（只有模擬）[verified：`experiments/EXP-PTSC-T1-001/prereg.md` 檔頭]。Track 2 與 NOUS Core：HOLD。
 
 ## 2. 目前階段、里程碑、分支與實作 SHA
 
-- **階段**：商用等級 Round 3（前端與 UX）評分循環中。最近一輪：Round 3 **審查 f（第 6 輪）80 分**（0/1/2/6，有 High 所以上限 80）、**SAI 審查 r6 95 分**（0/0/1/5）[reported：專案外 `root-phases/reviews/roothinks-r3f.md` 第 1 行、`sai-roothinks-r6.md` 第 1 行]。前一輪：審查 e 85（0/0/4/8）、SAI 審查 r5 80（0/1/1/3）[reported]。
-  依 **OD-16**（2026-12-12 15:04 UTC，「改成95分」）通過門檻是連續兩位不同的全新審查者各自 **>95** 且無 Critical／High，程式審查與 SAI 稽核都一樣。程式審查還沒有任何一輪 >95；SAI 稽核 r4 是 96，r5 是 80（有 High），r6 是 95（不是 >95），所以「連續兩位」要從下一位重新算。程式審查第 5、6 輪沒有進步（85→80）；依 OD-16 停下回報後，Owner 選擇繼續修（OD-19，2026-12-22 05:35 UTC）。
+- **階段**：商用等級 Round 3（前端與 UX）。**程式審查循環暫停，等 Owner**（OD-16：連續兩輪沒有進步，85→80→78）。最近一輪（第 7 輪，都在 `3824ad1` 上）：Round 3 **審查 g 78 分**（0/1/3/13，有 High 所以上限 80）、**SAI 稽核 r7 96 分**（0/0/1/4）、**SAI 稽核 r8 97 分**（0/0/1/4）[reported：專案外 `root-phases/reviews/roothinks-r3g.md`、`sai-roothinks-r7.md`、`sai-roothinks-r8.md` 第 1 行]。前一輪：審查 f（第 6 輪）80（0/1/2/6）、SAI 審查 r6 95（0/0/1/5）[reported]；再前一輪：審查 e 85、SAI 審查 r5 80。
+  依 **OD-16**（2026-12-12 15:04 UTC，「改成95分」）通過門檻是連續兩位不同的全新審查者各自 **>95** 且無 Critical／High，程式審查與 SAI 稽核都一樣。程式審查還沒有任何一輪 >95（最高 86）。SAI 稽核 r4 96、r5 80（有 High）、r6 95、**r7 96、r8 97**：r7 與 r8 是連續兩位全新稽核者各自 >95 且沒有 Critical／High，依報告分數符合 OD-16 的通過條件 [reported]。程式審查第 5、6 輪沒有進步（85→80）時依 OD-16 停下回報，Owner 選擇繼續修（OD-19，2026-12-22 05:35 UTC）；Fix 9 後第 7 輪是 78，**又連續兩輪沒有進步，再次停下回報、等 Owner**。
+  **證據檢查**（2026-12-22）：Fix 9 每個修正的來源與論證在 `docs/commercial-grade/EVIDENCE.md`（§1）。
   **Fix 9**（2026-12-22）處理了審查 f 的 H1、M1、M2、L1～L3 各一部分、L5，SAI 審查 r6 的 M1、L1～L5 與資訊項 I1（§3、§7）；L4、L6 與 L1～L3 的其餘部分進待辦（§10）。下一步是全新的 Round 3 審查 g 與全新的 SAI 審查 r7（§5）。
   **Fix 8** 處理了審查 e 的 M1～M4、L1、L2、L4、L6、L8，SAI 審查 r5 的 H1、M1、L1～L3（§3、§7）；L3、L5、L7 與 M3 的「每人 AI 額度」進待辦（§10）。下一步是全新的 Round 3 審查 f 與全新的 SAI 審查 r6（§5）。
 - **工作分支**：`commercial-grade-20261211`（origin＝`SpadesZ/roothinks-1.0.1`）。
-- **最後一個改程式或 SAI 的 commit**：**`6954d6e`**（Fix 9 的 SAI 文件 commit；同一次推送的程式與測試 commit 是 `d006bd6` H1、`0b5abea` M1、`27f45c8` M2、`b33707b` L1～L3），CI run **50989405259 success**，五個 job 都是 success（e2e 157416107411、unit 157416107772、dependency-audit 157416107876、security-regressions 157416107909、frontend-js 157416107971）；unit job log「2309 passed, 51 skipped」，e2e（Chrome）「89 passed」且 `take_screenshots.py --strict`「91 screenshots, 0 failures」，security-regressions「63 passed」[verified：2026-12-22 gh api 與 job log；`git log -1 --format=%h -- app test tests .github docs/SAI.md docs/spec docs/commercial-grade/ACCEPTANCE_CRITERIA.md` → `6954d6e`]。**dependency-audit 這次找到 2 個已知漏洞**（這個 job 只報告、不擋，所以是 success）：`pillow 13.0.0` GHSA-rr9w-vmjp-9cg9（報告沒有列修正版本）、`transformers 5.10.4` GHSA-p9cj-vqc4-6qf6（修正版本 5.25.0）；`424e91e` 的 run 50505348254（2026-12-19）兩次都是 “No known vulnerabilities found”，Fix 9 沒有改任何相依，是之後新公布的 advisory（§6）。之後只改本檔、REPORT.md、HANDOFF.md 的 commit 不會讓這一行過時。
+- **最後一個改程式或 SAI 的 commit**：**證據檢查 commit**（2026-12-22；改 `app/static/js/paq_initial.js`、`paq_interact.js`、`collaboration.js`、`lava_setup.js`、`app/templates/paq.html`、`app/llm_service/llm_routes.py`、`app/auth/cli.py`，新增兩個測試，加 `docs/commercial-grade/EVIDENCE.md`）。它的 SHA 與 CI run 由下一個只改本檔的 commit 補上（commit 量不到自己的 SHA）[verified 方法：`git log -1 --format=%h -- app test tests .github docs/SAI.md docs/spec docs/commercial-grade/ACCEPTANCE_CRITERIA.md`]。
+  前一個記錄：**`6954d6e`**（Fix 9 的 SAI 文件 commit；同一次推送的程式與測試 commit 是 `d006bd6` H1、`0b5abea` M1、`27f45c8` M2、`b33707b` L1～L3），CI run **50989405259 success**，五個 job 都是 success（e2e 157416107411、unit 157416107772、dependency-audit 157416107876、security-regressions 157416107909、frontend-js 157416107971）；unit job log「2309 passed, 51 skipped」，e2e（Chrome）「89 passed」且 `take_screenshots.py --strict`「91 screenshots, 0 failures」，security-regressions「63 passed」[verified：2026-12-22 gh api 與 job log；`git log -1 --format=%h -- app test tests .github docs/SAI.md docs/spec docs/commercial-grade/ACCEPTANCE_CRITERIA.md` → `6954d6e`]。**dependency-audit 這次找到 2 個已知漏洞**（這個 job 只報告、不擋，所以是 success）：`pillow 13.0.0` GHSA-rr9w-vmjp-9cg9（報告沒有列修正版本）、`transformers 5.10.4` GHSA-p9cj-vqc4-6qf6（修正版本 5.25.0）；`424e91e` 的 run 50505348254（2026-12-19）兩次都是 “No known vulnerabilities found”，Fix 9 沒有改任何相依，是之後新公布的 advisory（§6）。`3824ad1`（只改本檔、REPORT、HANDOFF）的 CI run 50991387833 五個 job 都是 success [reported：roothinks-r3g §5、sai-roothinks-r7 表頭]。
   前一個記錄：**`c6f3b77`**（只改 `test/e2e/test_e2e_paq_promote_guard.py` 與 `test/e2e/take_screenshots.py`：等轉正確認框淡入結束再操作），CI run **50500713991 success**，五個 job 都是 success（frontend-js 155823212049、security-regressions 155823212261、dependency-audit 155823212324、unit 155823212376、e2e 155823212407）；unit job log「2294 passed, 51 skipped」，e2e（Chrome）「85 passed」且 `take_screenshots.py --strict`「87 screenshots, 0 failures」，dependency-audit 兩次 “No known vulnerabilities found” [verified：2026-12-19T14:56Z gh api 與 job log；`git log -1 --format=%h -- app test tests .github docs/SAI.md docs/spec docs/commercial-grade/ACCEPTANCE_CRITERIA.md` → `c6f3b77`]。之後只改本檔、REPORT.md、HANDOFF.md 的 commit 不會讓這一行過時。原因：只改本檔的 `b70f1ad` 的 CI run 50499709087 **e2e 失敗**（e2e job 155820101145：1 failed、84 passed；其他 4 個 job 成功）——`test_e2e_paq_promote_guard.py` 第 3 步按「取消」後確認框沒有關。Bootstrap 在淡入動畫還沒結束時會忽略關閉（`hide()` 在 `_isTransitioning` 時直接 return），測試只等「看得見」就按，Chrome 上偶爾太快。改成等 `shown.bs.modal` 再操作；截圖腳本的同一步也改 [verified：gh api 與 job log；本機 WebKitGTK 連跑 3 次都過]。CI 的失敗截圖 artifact 這台機器下載不到（下載主機被擋，不繞過）。
   前一個記錄：**`b646166`**（Fix 8 的 SAI 文件 commit；同一次推送的 9 個程式與測試 commit（`abbb512`..`5fb7dc7`） 見 §3、§7 的 Fix 8 表），CI run **50497559082 success**，五個 job 都是 success（frontend-js 155813482648、e2e 155813482847、security-regressions 155813482855、unit 155813482869、dependency-audit 155813482937）；unit job log「2294 passed, 51 skipped」，e2e（Chrome）job log「85 passed」且 `take_screenshots.py --strict`「87 screenshots, 0 failures」，security-regressions「63 passed」，dependency-audit 兩次 pip-audit 都是 “No known vulnerabilities found” [verified：2026-12-19T14:25Z `gh api .../actions/runs/50497559082/jobs` 與 job log；`git log -1 --format=%h -- app test tests .github docs/SAI.md docs/spec docs/commercial-grade/ACCEPTANCE_CRITERIA.md` → `b646166`]。之後只改本檔、REPORT.md、HANDOFF.md 的 commit 不會讓這一行過時。
   前一個記錄：`a512954`（2026-12-19 分支改名：`ci.yml` 觸發條件、SAI.md、v1.2.0 提議稿、ACCEPTANCE_CRITERIA 的分支名稱），CI run **50490279514 success**，五個 job 都是 success（dependency-audit 155791221117、frontend-js 155791221297、security-regressions 155791221302、unit 155791221332、e2e 155791221368）[reported：sai-roothinks-r5 的表頭；Fix 8 用 `gh api .../runs/50490279514/jobs` 重查五個都是 success]。
@@ -88,9 +94,10 @@
 
 ## 4. 目前的工作、負責 agent 與寫入權
 
-- **現在沒有 agent 在改 Roothinks**：Fix 9 修正代理（本次）推完收尾的本檔就結束 [verified：本次工作]。
+- **現在沒有 agent 在改 Roothinks**：證據檢查代理（2026-12-22，本次）推完收尾的本檔就結束；程式審查循環暫停等 Owner [verified：本次工作]。Fix 9 修正代理在 2026-12-22 06:33Z 推完 `3824ad1` 後結束。
 - **2026-12-14 的歷史改寫**由 Owner 主聊天室的 Claude 依 OD-17 做；**2026-12-19 的改名**（`a512954`、`92b8ebf`）由協調者派的工作代理依 OD-18 做（OD-18 的內容就是「檢查作者、改分支名稱、然後繼續第 5 輪」）[reported：專案外 `root-phases/sai/OWNER_DECISIONS.md` OD-17、OD-18；兩個 commit 的訊息]。SAI 審查 r5 L3 指出本節當時沒有記錄這兩件事，Fix 8 補上。
-- **Round 3 審查 f、SAI 審查 r6**：已做完（80、95 分，§7）。**審查 g、SAI 審查 r7**：還沒開始，由協調者派全新獨立的 agent（OD-07）。
+- **Round 3 審查 f、SAI 審查 r6**：已做完（80、95 分，§7）。**審查 g、SAI 審查 r7、r8**：已做完（78、96、97 分，§7）[reported]。下一輪要不要派，等 Owner（§5）。
+- **證據檢查**（2026-12-22）：依據是協調者的任務說明與專案外 `root-phases/evidence-rule.md`；只做 Fix 9 的證據、照來源的調整與可讀性小修，不加功能。
 - **Fix 5～Fix 9 同時改了程式與 SAI 文件**：依據是協調者的修正規則（專案外 `root-phases/fix5-rules.md`、`root-phases/fix6-rules.md`、`root-phases/fix7-rules.md`、`root-phases/fix8-rules.md`；Fix 9 是 `root-phases/fix9-rules.md`（另外要求記錄 OD-19、把 PA-08 對舊訊息的例外寫明）；Fix 8 規則另有「History rewrite fix」一節，要求做 SHA 對照表、記錄 OD-17／OD-18、把禁止 AI 署名寫成提議的禁止行為；Fix 7 規則：「You fix one repo. You get two review reports for it」），規則要求修正代理處理程式審查與 SAI 稽核兩份報告；Fix 6 規則另外要求把 OD-16 記進 Owner 決策表、驗收條件與 SAI（提議、只加嚴）。改到的 SAI 文字都仍是提議（PA-06、PA-07、PA-08），沒有啟用任何東西 [verified：讀規則檔]。
 - **寫入權**：
 
@@ -110,7 +117,8 @@
 
 ## 5. 待辦與優先順序
 
-1. **Round 3 審查 g**（全新獨立審查者，依 ACCEPTANCE_CRITERIA Round 3 評分，要跑真畫面截圖）與 **SAI 審查 r7**（全新獨立審查者，不能是 r4～r6 的稽核者）。**這是下一個已授權的工作**，由協調者派出。
+1. **程式審查循環暫停，等 Owner 決定**（OD-16：連續兩輪沒有進步就停下回報；第 5～7 輪 85→80→78）。**現在沒有已授權的修正工作**：要不要修審查 g（78 分，H1 直接新增的正式研究不見、M1 正式研究分類軸伺服器不擋、M2 檢視者文獻頁、M3 引用與參考文獻）與 SAI 稽核 r7／r8 的 Medium，由 Owner 決定（§8 第 19 項）。SAI 稽核依報告分數已符合 OD-16 的通過條件（r7 96、r8 97），下一步是第 2 項的定位報告。
+   之前的第 1 項（審查 g 與 SAI 審查 r7）已做完 [reported]。
    通過條件（**OD-16**，2026-12-12 15:04 UTC，Owner 原話「改成95分」）：程式審查與 SAI 稽核都要連續兩位不同的全新審查者各自 **>95** 且無 Critical／High；91–95 分不算通過；不設輪數上限，但連續兩輪沒有進步就停下回報。原本是 >90、最多 5 輪（OD-08）。審查 a～f 是第 1～6 輪，程式審查還沒有任何一輪 >95（最高 86）；SAI 稽核 r4 96、r5 80（有 High）、r6 95，連續兩位要重新算 [reported：各報告的分數]。
    **OD-16 的「連續兩輪沒有進步就停下回報」已觸發並由 Owner 覆蓋**：程式審查第 5、6 輪是 85→80（沒有進步）；協調者在第 6 輪後停下回報，Owner 在 2026-12-22 05:35 UTC 選擇繼續修（**OD-19**，原話「Great 那你可以繼續做了 root那邊的」，回答「1 全部繼續修 / 2 只修 Roothinks」，選方案 1）。所以 Fix 9 照常進行；之後再連續兩輪沒進步，仍照 OD-16 停下回報。
 2. **Owner Gate 之前**：依 OD-15 (b)，先把 Roothinks 在 SAI 裡寫的**定位**報告給 Owner，讓 Owner 檢查有沒有偏離原本目標（OD-02）（§8 第 1 項）。
@@ -120,6 +128,11 @@
 6. 評分循環通過後：Owner 外部 audit → Owner 決定合併方式（v1.2.0 提議 §18 C-01、C-02）。
 
 ## 6. 已知缺陷、未解風險與外部阻礙
+
+**第 7 輪列出、還沒處理的缺陷（SAI 治理第 3 點：開著的缺陷要寫；證據檢查只處理 Fix 9 的證據，這些等 Owner 決定是否繼續修）** [reported：專案外 `root-phases/reviews/roothinks-r3g.md` §4、`sai-roothinks-r7.md`、`sai-roothinks-r8.md` 的發現表]：
+- 審查 g H1：直接「新增正式研究」建立後清單看不到，建立者不是成員；M1：正式研究的「分類軸已固定」只在前端，伺服器的 `save_taxonomy` 照樣改寫；M2：檢視者在文獻頁看不到「唯讀」，按了得到英文「Forbidden」；M3：「加引用」採用只記錄，匯出的 Word 沒有參考文獻。另有 13 個 Low（L1～L13，其中 L13 已在 EVIDENCE.md §RT-R3F-M2 補上說明）。
+- 本機觀察（證據檢查，2026-12-22，[verified]）：`test_e2e_flows.py::test_focus_lands_on_the_step_4_title_after_a_paper_is_deleted` 在 CPU 很忙時（unit 套件同時在跑）等文獻刪除確認框逾時一次；單獨重跑與整套重跑都通過。CI 的 run 都沒有出現過。可能是偶發（等待時間太緊），還沒查證原因，沒有改。
+- SAI 稽核 r7：M1（v1.2.0 §11、§18 與 HANDOFF §5 對照 SAI.md §5 階段 3 的說法）、L1～L4（L1 的 Fix 9 那一顆 inline handler 已在證據檢查改掉，模板現在是 100 個 inline `onclick`；其他 L1 的數字句與 L2～L4 未處理）。SAI 稽核 r8：RT-SAI8-M1（歷史改寫的描述）、L1～L4，未處理。
 
 **Round 3 審查 f 列出、Fix 9 前在本檔沒有寫的缺陷（SAI 治理第 3 點：開著的缺陷要寫）**：H1 PAQ 手寫分類軸沒有真正的存檔、看不出沒存、離開就不見；M1 /setup 重新載入後會把遮罩過的 API key 存回去；M2 邀請制或關閉註冊時沒有建立帳號或第一個管理者的方法。三項都在 Fix 9 修好（`d006bd6`、`0b5abea`、`27f45c8`，§7），**待審查 g 核對**。審查 f 的 Low 還開著的部分：
 - Literature 上傳 PDF 時預設的對應「建立獨立候選文獻」，同一篇已經納入時仍會多一筆未篩的候選（審查 f L1 第二部分）[reported：roothinks-r3f `B09`]。
@@ -131,7 +144,7 @@
 **前端與 UX（仍開著；Fix 7 後，依 Round 3 審查 d 逐條列出）**
 - **狀態前後不一致**（審查 d L7）：Literature 步驟 3 的上傳紀錄顯示「待處理」，同一份文件在步驟 4 是「失敗」；投稿頁寫「已解析 0」，Study 卻有 2 篇「可閱讀」。三個畫面讀三種來源（`progress_state`、`workflow_status` 的 flow_a 計數、`paper_parse_state`），Fix 7 沒有改 [reported：roothinks-r3d §3、§4]。
 - **PAQ AI 生成（10–30 秒）與立方體不能取消**（U5；審查 a L8、審查 b L7、審查 c L1、審查 d L8）；翻譯只在篇與篇之間停（UI 有說明）[reported：審查 d；Fix 4～Fix 7 都沒有處理，理由見 §7 Fix 7 表]。
-- **CSP `script-src` 仍允許 `'unsafe-inline'`**，模板約 99 個 inline `onclick`；沒有測試擋 `'unsafe-inline'`（F7 部分；審查 a H1 的建議之一；審查 b L5；審查 d L4）[verified：`app/__init__.py` 的 CSP；grep]。Fix 7 補上了 KaTeX、bootstrap.bundle、403 頁 CSS 的 SRI；Google Drive 的兩個載入程式沒有版本，無法加 SRI（`test/unit/test_cdn_sri.py` 明列例外）。
+- **CSP `script-src` 仍允許 `'unsafe-inline'`**，模板 100 個 inline `onclick`（2026-12-22 證據檢查 commit 量的，`git grep -n 'onclick=' -- app/templates | wc -l`；`92b8ebf` 99、`6954d6e` 101，SAI 稽核 r7 L1）；沒有測試擋 `'unsafe-inline'`（F7 部分；審查 a H1 的建議之一；審查 b L5；審查 d L4）[verified：`app/__init__.py` 的 CSP；grep]。Fix 7 補上了 KaTeX、bootstrap.bundle、403 頁 CSS 的 SRI；Google Drive 的兩個載入程式沒有版本，無法加 SRI（`test/unit/test_cdn_sri.py` 明列例外）。
 - **用詞**（審查 d L9；審查 b L3 的剩餘部分）：專案／研究構想混用、「RPI Score」沒有說明、英文章節名、內部任務代碼；Literature 與 Manuscript 工具列「目前研究：<研究代碼>」、Manuscript 右側面板「已讀取伺服器版本／下載本機草稿／核對伺服器版本」[reported：審查 b、d]。設定頁的「線路」、Literature 的「取消鎖定」（改成「切換研究」）與搜尋鈕、Manuscript 沒有作用的「取消鎖定」鈕（改成「回到我的研究」）已由 Fix 8 改（審查 e L6，`bd91475`）。
 - **沒有每人／每研究的 AI 額度**（審查 e M3 的一部分）：Fix 8 加了註冊開關（正式 compose 預設邀請制、沒設定邀請碼就等於關閉），陌生人不能再自己註冊來用共用的付費模型連線；但已有帳號的人用量沒有上限。理由與條件見 §10。
 - **註冊仍可從「成功／失敗」看出 Email 是否已註冊**（審查 e M3 的剩餘部分）：Fix 8 把訊息統一成「無法用這個 Email 註冊…」，不再寫「已被使用」，也不把 Email 寫進錯誤；但成功會直接登入、失敗不會，要完全不透露得先做 Email 驗證信流程（G11 把完整帳號系統排除在外）。正式 compose 預設邀請制，只有拿到邀請碼的人碰得到這個差別。
@@ -163,6 +176,11 @@
 
 ## 7. 最新測試結果、CI、審查分數與證據連結
 
+- **證據**：Fix 9 每個修正的來源與論證在 [docs/commercial-grade/EVIDENCE.md](docs/commercial-grade/EVIDENCE.md)（14 節加可讀性一節；來源數、判定與調整見它的總表）。
+- **最後一個改程式或 SAI 的 commit 的 CI**：證據檢查 commit 的 CI run 由下一個只改本檔的 commit 補上（§2）。
+- **本機**（證據檢查，2026-12-22，Python 3.12 venv，一次性紀錄，不作為現況）：`pytest tests test/unit` 2310 passed、50 skipped（在加兩個新測試之前跑完整套件；新的 `test_paq_save_button_no_inline_handler.py` 另外跑 2 passed）；`test/js` 25 個檔全過；`test/e2e`（WebKitGTK＋`xvfb-run`、必跑模式、本機同版本 CDN 副本代理）全部改完後 **89 passed**；`take_screenshots.py --strict` **91 張、0 個失敗**。第一次 e2e（和 unit 套件同時跑、CPU 很忙）有 1 個失敗：`test_e2e_flows.py::test_focus_lands_on_the_step_4_title_after_a_paper_is_deleted` 等確認框逾時（文獻頁，證據檢查沒有改到）；單獨重跑與整套重跑都通過，記在 §6。先紅：`test_paq_leave_guard_only_while_unsaved.cjs` 與 `test_paq_save_button_no_inline_handler.py` 在 `3824ad1` 上因行為原因失敗、改完後通過（訊息見 EVIDENCE.md §RT-R3F-H1）。
+- **第 7 輪審查分數**（reported，各報告第 1 行；都在 `3824ad1` 上）：Round 3 審查 g **78**（Critical 0、High 1、Medium 3、Low 13）；SAI 稽核 r7 **96**（0/0/1/4）；SAI 稽核 r8 **97**（0/0/1/4）。程式審查連續兩輪沒有進步（85→80→78），依 OD-16 暫停等 Owner。
+- **CI run 50991387833**（`3824ad1`，Fix 9 的收尾，只改本檔、REPORT、HANDOFF）：五個 job 都是 success [reported：roothinks-r3g §5、sai-roothinks-r7 表頭]。
 - **最後一個改程式或 SAI 的 commit 的 CI**：**CI run 50989405259**（`6954d6e`，Fix 9）**success**，五個 job 都是 success（job id 見 §2）；unit「2309 passed, 51 skipped」，e2e（Chrome）「89 passed」，UX 截圖 `--strict`「91 screenshots, 0 failures」；dependency-audit（只報告）找到 2 個新的已知漏洞（§6）[verified：gh api 與 job log]。
 - **CI run 50505348254**（`424e91e`，暫停點，只改本檔）：五個 job 都是 success [verified：gh api]。
 - **CI run 50500713991**（`c6f3b77`，Fix 8 最後一個改程式或 SAI 的 commit）**success**，五個 job 都是 success（job id 見 §2）；unit「2294 passed, 51 skipped」，e2e（Chrome）「85 passed」，UX 截圖 `--strict`「87 screenshots, 0 failures」，dependency-audit 兩次 “No known vulnerabilities found” [verified：gh api 與 job log]。SAI 文字最後改動仍是 `b646166`（§1）。
@@ -415,6 +433,8 @@ OD-11、OD-14 只關於 ASR 與 Rootmedicals，不適用。
 16. **舊工作分支 `claude/commercial-grade-20261211`**：改名後保留在 origin，等 Owner 同意再刪（OD-18）；修正代理不碰它，也不能刪 GitHub 分支。
 17. **專案外驗收條件原檔 G7「凍結版本 RT `b0e68bc`」**：這是改寫前的 SHA，改寫後是 `ba95f51`（tree 相同）。協調者已在原檔加註（2026-12-19 15:08Z：「（12-14 改寫歷史後同內容的 commit 是 ba95f51）」），repo 版在 Fix 9 逐字同步（SAI 審查 r6 I1）；條文本身沒改。已處理，留作紀錄。
 18. PA-08（不得有 AI 署名寫進 SAI）是否啟用：規則本身依 OD-17 已在運作，和第 4 項一起決定。
+19. **程式審查循環暫停（OD-16 連續兩輪沒有進步：85→80→78）**：要不要繼續修審查 g 與 SAI 稽核 r7／r8 的發現（§6），由 Owner 決定。協調者向 Owner 回報；在 Owner 回答前不派修正代理。
+20. **密碼最短長度**：網頁註冊與 `flask create-user` 都是至少 8 字。OWASP Authentication Cheat Sheet 說沒有 MFA 時短於 15 字算弱（有 MFA 時短於 8 字算弱）；Roothinks 沒有 MFA。要不要一起提高（會影響之後註冊的使用者），是產品決定；證據檢查只報告、沒有改（EVIDENCE.md §RT-R3F-M2）。
 
 ## 9. 研究結果（含負結果）
 
@@ -449,8 +469,11 @@ OD-11、OD-14 只關於 ASR 與 Rootmedicals，不適用。
 | Fix 7：SAI 審查 r4 的 RT-SAI4-L1～L6 | Implemented and verified（SAI 審查 r5 核對 ACCEPTANCE_CRITERIA 釘點、§17.1、§11 欄位與 README；它的 H1 是 12-14 改寫造成的新問題）[reported：sai-roothinks-r5] | §7 SAI 審查 r4 表 |
 | Fix 8：審查 e 的 M1～M4、L1、L2、L4、L6、L8 | Implemented and verified（審查 f 在 Fix 8 的基底 `92b8ebf` 上重跑 3 個 Fix 8 測試檔都是行為失敗，T3 轉正被擋、註冊開關與帳號頁都走通；沒有逐項點名每一條）[reported：roothinks-r3f「G2/G7」列與 T3、F3] | §7 審查 e 表 |
 | Fix 8：SAI 審查 r5 的 H1、M1、L1～L3；PA-08 | Implemented and verified（SAI 審查 r6 逐列核對 SHA 對照表 115／115、改寫與改名的紀錄屬實；它的 M1 是 PA-08 [verified] 句的新問題，Fix 9 修）[reported：sai-roothinks-r6] | §7 SAI 審查 r5 表 |
-| Fix 9：審查 f 的 H1、M1、M2、L1～L3（各一部分）、L5 | Under evaluation（待 Round 3 審查 g） | §7 審查 f 表 |
-| Fix 9：SAI 審查 r6 的 M1、L1～L5、I1；OD-19 的記錄 | Under evaluation（待 SAI 審查 r7） | §7 SAI 審查 r6 表 |
+| Fix 9：審查 f 的 H1、M1、M2、L1～L3（各一部分）、L5 | Under evaluation（審查 g 評過整體、78 分，T3 手寫→未儲存→Ctrl+S→已儲存在真畫面走通，沒有回報 Fix 9 的修正有問題，但沒有逐項點名；證據見 EVIDENCE.md）[reported：roothinks-r3g §3] | §7 審查 f 表；EVIDENCE.md |
+| Fix 9：SAI 審查 r6 的 M1、L1～L5、I1；OD-19 的記錄 | Under evaluation（SAI 稽核 r7 96、r8 97 評過整體，沒有逐項點名每一條；證據見 EVIDENCE.md）[reported：sai-roothinks-r7、r8] | §7 SAI 審查 r6 表；EVIDENCE.md |
+| 證據檢查的調整：PAQ 離開提醒只在有未儲存時掛上；「儲存分類軸」改用 `addEventListener`；可讀性小修 | Under evaluation（等下一位審查者；Owner 決定是否繼續循環） | EVIDENCE.md §RT-R3F-H1、§EV-READ |
+| 第 7 輪的發現（審查 g H1、M1～M3、L1～L12；SAI 稽核 r7 M1、L1 其餘、L2～L4；r8 M1、L1～L4） | Deferred（程式審查循環依 OD-16 暫停，等 Owner 決定是否繼續修；§8 第 19 項） | 專案外 `reviews/roothinks-r3g.md`、`sai-roothinks-r7.md`、`sai-roothinks-r8.md` |
+| 網頁註冊與 `flask create-user` 的密碼最短長度提高到 15 字（沒有 MFA 時） | Proposed（OWASP Authentication Cheat Sheet；產品決定，§8 第 20 項） | EVIDENCE.md §RT-R3F-M2 |
 | 上傳 PDF 的預設對應：同一篇已在文獻庫（已納入）時不再建立新的未篩候選（審查 f L1 第二部分） | Approved for implementation（是缺陷：篩選數字變多、同一篇出現兩次；OD-09）。理由：要先比對 DOI／標題決定預設對應，並加測試，不是一兩行 | 審查 f |
 | 首頁提示待接受的協作邀請；接受後給去該研究的連結（審查 f L2 其餘） | Approved for implementation（U1「主要任務能完成」的可發現性；OD-09）。理由：首頁要多讀一個 API、接受後的導向要改兩個頁面，不是一兩行 | 審查 f |
 | Literature／Manuscript 顯示研究名稱而不是只有代碼；Study 沒有已解析文獻時的空狀態指向找文獻步驟 4（審查 f L3 其餘） | Approved for implementation（U4「清楚的文字」；OD-09）。理由：兩個頁面要讀研究名稱、Study 空狀態要依文獻數分支，不是一兩行；和上面「目前研究：<代碼>」一列一起做 | 審查 f |
@@ -559,6 +582,7 @@ for f in test/js/*.cjs test/js/*.js; do node "$f" || echo "FAIL $f"; done
 
 ## 14. 最後核對時間
 
+2026-12-22（UTC，證據檢查代理，推送前）：最後一個改程式或 SAI 的 commit 是本次的證據檢查 commit（SHA 與 CI run 由下一個只改本檔的 commit 補上）；它之前是 `6954d6e`（CI run 50989405259 success）與只改文件的 `3824ad1`（CI run 50991387833 success [reported]）；有效條款檔最後改動 `900394e`；本機 `pytest tests test/unit` 2310 passed、50 skipped，`test/js` 25 個檔全過，`test/e2e` 89 passed（WebKitGTK），`take_screenshots.py --strict` 91 張、0 個失敗 [verified：本機執行]。
 2026-12-22T06:33Z（UTC，Fix 9 修正代理）：最後一個改程式或 SAI 的 commit `6954d6e`（CI run 50989405259 五個 job 都是 success；dependency-audit 只報告，找到 2 個新的已知漏洞，§6）；`424e91e` 的 run 50505348254 五個 job 都是 success；有效條款檔最後改動 `900394e`；`main` 是 `9655546`，origin 沒有 `sai/*` 分支；本機 `pytest tests test/unit` 2310 passed、50 skipped，`test/e2e` 89 passed（WebKitGTK）[verified：git、gh api、本機執行]。
 前幾版：2026-12-19T14:56Z（UTC，Fix 8 修正代理）：最後一個改程式或 SAI 的 commit `c6f3b77`（CI run 50500713991 五個 job 都是 success；SAI 文字最後改動 `b646166`，run 50497559082 success；中間只改本檔的 `b70f1ad` 的 run 50499709087 e2e 失敗、已修，見 §2）；`a512954` 的 run 50490279514 與 `92b8ebf` 的 run 50491436971 五個 job 都是 success；有效條款檔最後改動 `900394e`；`main` 是 `9655546`，origin 沒有 `sai/*` 分支 [verified：git、gh api]。
 前幾版：2026-12-12T18:38Z（UTC，Fix 7 修正代理；SHA 是改寫前的）：最後一個改程式或 SAI 的 commit `ae4b6a6`，CI run 49010248870 五個 job 都是 success；SAI.md 與 v1.2.0 提議最後改動 `0d1c23a`；有效條款檔最後改動 `900394e`；`main` 是 `9655546`，origin 沒有 `sai/*` 分支 [verified：git、gh api]。

@@ -124,14 +124,17 @@ TASK_BINDING_ORDER_MAP = {task_id: idx for idx, task_id in enumerate(TASK_BINDIN
 
 
 # LLMModel._mask_secret 的輸出：一串 * 加上最後至多 4 個字元。真的 key 不會以 * 開頭。
+# 為什麼伺服器端也要擋遮罩文字（不只靠前端不送）：EVIDENCE.md §RT-R3F-M1。
 _MASKED_KEY = re.compile(r"^\*+[^*]{0,4}$")
 
 
 def _is_masked_key(value: str) -> bool:
+    """是不是清單回給頁面的遮罩文字（例如 "****abcd"），而不是使用者新輸入的 key。"""
     return bool(_MASKED_KEY.match(str(value or "").strip()))
 
 
 def _conn_id_from(data) -> "int | None":
+    """請求裡的連線 id（conn_id，舊欄位名 id）；沒有或不是整數就回 None。"""
     raw = (data or {}).get("conn_id", (data or {}).get("id"))
     if raw is None or str(raw).strip() == "":
         return None
